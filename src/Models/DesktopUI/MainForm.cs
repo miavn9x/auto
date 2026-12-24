@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using AutoDock.DeviceResearch.Models;
 using AutoDock.DeviceResearch.Persistence;
 using AutoDock.DeviceResearch.Services;
@@ -46,6 +47,7 @@ internal sealed class MainForm : Form
     private readonly Label deviceCountLabel = new();
     private readonly Label activeDeviceBadge = new();
     private readonly ToolTip toolTip = new();
+    private Button? saveListButton;
     private readonly BlueStacksInstanceService blueStacksInstances = new();
     private DeviceResearchService deviceResearchService = null!;
     private bool listDirty;
@@ -210,11 +212,13 @@ internal sealed class MainForm : Form
             Cursor = Cursors.Hand,
             TabStop = false
         };
+        saveListButton = saveListBtn;
         saveListBtn.FlatAppearance.BorderColor = BorderColor;
         saveListBtn.FlatAppearance.BorderSize = 1;
         saveListBtn.FlatAppearance.MouseOverBackColor = RowHoverBg;
         toolTip.SetToolTip(saveListBtn, "Lưu danh sách giả lập và thứ tự hiện tại");
         saveListBtn.Click += (_, _) => SaveDeviceList();
+        UpdateSaveButton();
 
         var minBtn = TitleIconButton("—", "Thu nhỏ");
         minBtn.Click += (_, _) => WindowState = FormWindowState.Minimized;
@@ -568,7 +572,7 @@ internal sealed class MainForm : Form
         RenderActiveLogs();
     }
 
-    private void DeviceList_MouseClick(object? sender, MouseEventArgs e)
+    private async void DeviceList_MouseClick(object? sender, MouseEventArgs e)
     {
         const int rowHeight = 28;
         var scrollY = -deviceListPanel.AutoScrollPosition.Y;
@@ -596,7 +600,9 @@ internal sealed class MainForm : Form
         if (e.X <= 32)
         {
             row.Selected = !row.Selected;
+            MarkListDirty();
             UpdateCount();
+            await HandleAutoRequestChangedAsync(row);
         }
         deviceListPanel.Invalidate();
     }
@@ -629,9 +635,11 @@ internal sealed class MainForm : Form
 
     private void RemoveDeviceRow(DeviceRow row)
     {
-        hiddenDeviceKeys.Add(row.Key);
-        if (savedProfiles.Remove(row.Key)) PersistSavedEmulators();
+        deviceResearchService.Remove(row.Key);
+        startRequestedKeys.Remove(row.Key);
+        unsupportedAutoLoggedKeys.Remove(row.Key);
         rows.Remove(row);
+        MarkListDirty();
         if (activeDeviceKey == row.Key) SelectActiveDevice(null);
         hoveredDeviceIndex = -1;
         hoveredDeviceDeleteIndex = -1;
@@ -642,42 +650,44 @@ internal sealed class MainForm : Form
         AddLog($"Đã xóa khỏi danh sách: {row.Name}");
     }
 
-    private void SaveDeviceRow(DeviceRow row)
+    private void SaveDeviceList()
     {
-        savedProfiles[row.Key] = new SavedEmulatorProfile(
-            row.Key,
-            row.Name,
-            row.Serials,
-            row.Game,
-            row.Activities.Where(a => a.Enabled).Select(a => a.Title).ToArray());
-        PersistSavedEmulators();
-        AddLog($"Đã lưu giả lập: {row.Name}", row);
+        try
+        {
+            foreach (var row in rows)
+            {
+                row.Profile.EnabledActivities = row.Activities.Where(activity => activity.Enabled)
+                    .Select(activity => activity.Title).ToArray();
+            }
+            deviceResearchService.Save();
+            listDirty = false;
+            UpdateSaveButton();
+            AddLog($"Đã lưu {rows.Count} giả lập theo thứ tự hiện tại.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            AddLog("Không lưu được danh sách giả lập: " + ex.Message);
+            MessageBox.Show(this, "Không lưu được danh sách giả lập. File trước đó vẫn được giữ.\n\n" + ex.Message,
+                "AutoDock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void LoadSavedEmulators()
     {
+        deviceResearchService = new DeviceResearchService(new DeviceResearchStore());
         try
         {
-            if (!File.Exists(SavedEmulatorsPath)) return;
-            var json = File.ReadAllText(SavedEmulatorsPath);
-            var loaded = JsonSerializer.Deserialize<List<SavedEmulatorProfile>>(json);
-            if (loaded is null) return;
-
-            foreach (var profile in loaded)
+            deviceResearchService.Load();
+            foreach (var profile in deviceResearchService.Devices)
             {
-                if (string.IsNullOrWhiteSpace(profile.Key)) continue;
-                savedProfiles[profile.Key] = profile;
+                profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(profile.Serials);
                 var acts = CreateDefaultActivities();
                 var enabledSet = profile.EnabledActivities?.ToHashSet(StringComparer.Ordinal) ?? [];
                 foreach (var act in acts)
                 {
                     if (enabledSet.Contains(act.Title)) act.Enabled = true;
                 }
-                var row = new DeviceRow(profile.Key, profile.Name, profile.Serials, "OFFLINE", profile.Game, acts)
-                {
-                    Name = profile.Name
-                };
-                rows.Add(row);
+                rows.Add(new DeviceRow(profile, acts));
             }
             UpdateCount();
         }
@@ -687,19 +697,41 @@ internal sealed class MainForm : Form
         }
     }
 
-    private void PersistSavedEmulators()
+    private void MarkListDirty()
     {
-        try
+        listDirty = true;
+        UpdateSaveButton();
+    }
+
+    private void UpdateSaveButton()
+    {
+        if (saveListButton is null) return;
+        saveListButton.Text = listDirty ? "Lưu *" : "Lưu";
+        saveListButton.BackColor = listDirty ? RowSelectedBg : PillBg;
+    }
+
+    private async Task HandleAutoRequestChangedAsync(DeviceRow row)
+    {
+        if (!row.Selected)
         {
-            var dir = Path.GetDirectoryName(SavedEmulatorsPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var json = JsonSerializer.Serialize(savedProfiles.Values.ToArray(), new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(SavedEmulatorsPath, json);
+            startRequestedKeys.Remove(row.Key);
+            unsupportedAutoLoggedKeys.Remove(row.Key);
+            AddLog($"Đã bỏ yêu cầu auto cho {row.Name}; giả lập vẫn tiếp tục chạy nếu đang mở.", row);
+            return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+        AddLog($"Đã nhận yêu cầu auto cho {row.Name}.", row);
+        if (row.State == "ONLINE")
         {
-            AddLog("Không lưu được giả lập: " + ex.Message);
+            ReportAutoUnsupported(row);
+            return;
         }
+        if (row.State == "OFFLINE")
+        {
+            await EnsureRequestedEmulatorStartedAsync(row);
+            return;
+        }
+        AddLog($"ADB chưa xác nhận trạng thái {row.State}; chưa gửi lệnh mở để tránh gọi nhầm instance.", row);
     }
 
     private void OpenDeviceMenu(DeviceRow row, Point screenLocation)
@@ -711,31 +743,75 @@ internal sealed class MainForm : Form
             ShowImageMargin = false,
             Renderer = new DarkMenuRenderer()
         };
+        menu.Items.Add("Bật giả lập", null, async (_, _) => await StartEmulatorAsync(row));
         menu.Items.Add(row.Selected ? "Bỏ chọn giả lập" : "Chọn giả lập", null, (_, _) =>
         {
             row.Selected = !row.Selected;
+            MarkListDirty();
             if (row.Selected) SelectActiveDevice(row.Key);
             deviceListPanel.Invalidate();
             UpdateCount();
+            _ = HandleAutoRequestChangedAsync(row);
         });
-        menu.Items.Add("Lưu giả lập", null, (_, _) => SaveDeviceRow(row));
-        menu.Items.Add("Khởi động lại giả lập", null, async (_, _) =>
-        {
-            hiddenDeviceKeys.Clear();
-            await RefreshDevicesAsync();
-        });
-        menu.Items.Add("Tắt giả lập", null, (_, _) =>
-        {
-            if (row is not null)
-            {
-                AddLog($"Đang tắt giả lập: {row.Name}");
-                // TODO: Implement BlueStacks shutdown command when API is verified
-                AddLog("Tắt giả lập - chờ xác minh API BlueStacks");
-            }
-        });
+        menu.Items.Add("Đưa lên một bậc", null, (_, _) => MoveDevice(row, -1));
+        menu.Items.Add("Đưa xuống một bậc", null, (_, _) => MoveDevice(row, 1));
+        var restart = new ToolStripMenuItem("Khởi động lại giả lập");
+        restart.Click += async (_, _) => await RestartEmulatorAsync(row);
+        menu.Items.Add(restart);
+        var stop = new ToolStripMenuItem("Tắt giả lập");
+        stop.Click += async (_, _) => await StopEmulatorAsync(row);
+        menu.Items.Add(stop);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Xóa khỏi danh sách", null, (_, _) => RemoveDeviceRow(row));
         menu.Show(screenLocation);
+    }
+
+    private async Task StartEmulatorAsync(DeviceRow row)
+    {
+        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
+        var result = blueStacksInstances.Start(row.Profile.BlueStacksInstanceName);
+        AddLog(result.Message, row);
+        if (result.Succeeded && row.Selected) startRequestedKeys.Add(row.Key);
+        if (result.Succeeded) await RefreshDevicesAsync();
+    }
+
+    private async Task StopEmulatorAsync(DeviceRow row)
+    {
+        if (row.Selected)
+        {
+            row.Selected = false;
+            MarkListDirty();
+            UpdateCount();
+            startRequestedKeys.Remove(row.Key);
+        }
+        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
+        deviceListPanel.Invalidate();
+        var result = await blueStacksInstances.StopAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials);
+        AddLog(result.Message, row);
+        if (result.Succeeded) await RefreshDevicesAsync();
+    }
+
+    private async Task RestartEmulatorAsync(DeviceRow row)
+    {
+        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
+        if (row.Selected) startRequestedKeys.Add(row.Key);
+        var result = await blueStacksInstances.RestartAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials);
+        AddLog(result.Message, row);
+        if (!result.Succeeded) startRequestedKeys.Remove(row.Key);
+        if (result.Succeeded) await RefreshDevicesAsync();
+    }
+
+    private void MoveDevice(DeviceRow row, int direction)
+    {
+        var previousRows = rows.ToDictionary(item => item.Key, StringComparer.Ordinal);
+        deviceResearchService.Move(row.Key, direction);
+        rows.Clear();
+        foreach (var profile in deviceResearchService.Devices)
+        {
+            if (previousRows.TryGetValue(profile.Key, out var existing)) rows.Add(existing);
+        }
+        MarkListDirty();
+        deviceListPanel.Invalidate();
     }
 
     private void PaintLeftList(object? sender, PaintEventArgs e)
@@ -868,6 +944,7 @@ internal sealed class MainForm : Form
         if (checkboxRect.Contains(e.Location))
         {
             item.Enabled = !item.Enabled;
+            MarkListDirty();
             leftListPanel.Invalidate();
             AddLog($"{(item.Enabled ? "Đã bật" : "Đã tắt")} chức năng: {item.Title}", GetActiveDevice());
             return;
@@ -1166,7 +1243,43 @@ internal sealed class MainForm : Form
     }
 
     private void UpdateCount() =>
-        deviceCountLabel.Text = $"{rows.Count(row => row.State == "ONLINE")} online · {rows.Count(row => row.Selected)} chọn";
+        deviceCountLabel.Text = $"{rows.Count(row => row.State == "ONLINE")} online · {rows.Count(row => row.Selected)} auto";
+
+    private async Task EnsureRequestedEmulatorStartedAsync(DeviceRow row)
+    {
+        if (!row.Selected || row.State != "OFFLINE" || !startRequestedKeys.Add(row.Key)) return;
+
+        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
+        var result = blueStacksInstances.Start(row.Profile.BlueStacksInstanceName);
+        AddLog(result.Message, row);
+        await Task.CompletedTask;
+    }
+
+    private void ReportAutoUnsupported(DeviceRow row)
+    {
+        if (!unsupportedAutoLoggedKeys.Add(row.Key)) return;
+        AddLog("Giả lập đã kết nối; auto nhiệm vụ đang Unsupported vì chưa có connector game đã xác minh.", row);
+    }
+
+    private void SyncDeviceRows()
+    {
+        var previousRows = rows.ToArray();
+        rows.Clear();
+        foreach (var profile in deviceResearchService.Devices)
+        {
+            var row = previousRows.FirstOrDefault(candidate => ReferenceEquals(candidate.Profile, profile));
+            if (row is null)
+            {
+                var activities = CreateDefaultActivities();
+                var enabledActivities = profile.EnabledActivities.ToHashSet(StringComparer.Ordinal);
+                foreach (var activity in activities) activity.Enabled = enabledActivities.Contains(activity.Title);
+                row = new DeviceRow(profile, activities);
+                if (profile.IsPresent)
+                    row.Logs.Add($"[{DateTime.Now:HH:mm:ss}] {row.Name} · {row.State} ({row.Game})");
+            }
+            rows.Add(row);
+        }
+    }
 
     private async Task RefreshDevicesAsync()
     {
@@ -1177,41 +1290,34 @@ internal sealed class MainForm : Form
 
         try
         {
-            var found = (await new AdbDeviceService(AdbPath).DiscoverAsync())
-                .Where(device => !hiddenDeviceKeys.Contains(device.Key))
-                .ToArray();
-            var keys = found.Select(device => device.Key).ToHashSet(StringComparer.Ordinal);
-            foreach (var old in rows.Where(row => !keys.Contains(row.Key)).ToArray())
+            var found = (await new AdbDeviceService(AdbPath).DiscoverAsync()).ToArray();
+            var observations = found.Select(device =>
             {
-                if (savedProfiles.ContainsKey(old.Key))
-                {
-                    old.State = "OFFLINE";
-                    old.Selected = false;
-                }
-                else
-                {
-                    rows.Remove(old);
-                }
-            }
+                var serials = device.Aliases.Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                return new DeviceResearchObservation(
+                    device.Key,
+                    device.IdentityKind,
+                    device.Key,
+                    "BlueStacks · " + device.Serial,
+                    serials,
+                    device.State == "device" ? "ONLINE" : device.State.ToUpperInvariant(),
+                    device.GameInstalled ? device.GameVersion ?? "Đã cài" : "Chưa cài",
+                    blueStacksInstances.ResolveInstanceName(serials));
+            }).ToArray();
+            deviceResearchService.ApplySuccessfulDiscovery(observations);
+            SyncDeviceRows();
 
-            foreach (var device in found)
+            foreach (var row in rows.Where(item => item.Selected).ToArray())
             {
-                var row = rows.FirstOrDefault(item => item.Key == device.Key);
-                var game = device.GameInstalled ? device.GameVersion ?? "Đã cài" : "Chưa cài";
-                var state = device.State == "device" ? "ONLINE" : device.State.ToUpperInvariant();
-                if (row is null)
+                if (row.State == "ONLINE")
                 {
-                    var created = new DeviceRow(device.Key, device.Serial, device.Aliases, state, game, CreateDefaultActivities());
-                    created.Logs.Add($"[{DateTime.Now:HH:mm:ss}] {created.Name} · {state} ({game})");
-                    rows.Add(created);
-                    continue;
+                    startRequestedKeys.Remove(row.Key);
+                    ReportAutoUnsupported(row);
                 }
-
-                row.Name = "BlueStacks · " + device.Serial;
-                row.Serials = device.Aliases;
-                row.State = state;
-                row.Game = game;
-                if (state != "ONLINE") row.Selected = false;
+                else if (row.State == "OFFLINE")
+                {
+                    await EnsureRequestedEmulatorStartedAsync(row);
+                }
             }
 
             var previousActive = activeDeviceKey;
@@ -1243,7 +1349,7 @@ internal sealed class MainForm : Form
                 lastDeviceSummary = summary;
             }
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or JsonException)
         {
             adbBadge.Text = "ADB chưa sẵn sàng";
             adbBadge.ForeColor = AccentRed;
@@ -1392,27 +1498,15 @@ internal sealed class MainForm : Form
         }
     }
 
-    private sealed record SavedEmulatorProfile(
-        string Key,
-        string Name,
-        string Serials,
-        string Game,
-        string[] EnabledActivities);
-
-    private sealed class DeviceRow(
-        string key,
-        string serial,
-        string aliases,
-        string state,
-        string game,
-        List<ActivityItem> activities)
+    private sealed class DeviceRow(DeviceResearchRecord profile, List<ActivityItem> activities)
     {
-        public bool Selected { get; set; }
-        public string Key { get; } = key;
-        public string Name { get; set; } = "BlueStacks · " + serial;
-        public string Serials { get; set; } = aliases;
-        public string State { get; set; } = state;
-        public string Game { get; set; } = game;
+        public DeviceResearchRecord Profile { get; } = profile;
+        public bool Selected { get => Profile.AutoRequested; set => Profile.AutoRequested = value; }
+        public string Key => Profile.Key;
+        public string Name => Profile.DisplayName;
+        public string Serials => string.Join(" · ", Profile.Serials);
+        public string State => !Profile.IsPresent ? "OFFLINE" : Profile.LastKnownState;
+        public string Game => Profile.Game;
         public List<ActivityItem> Activities { get; } = activities;
         public List<string> Logs { get; } = [];
     }

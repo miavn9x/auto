@@ -21,9 +21,17 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
             if (document.ExcludedKeys.Contains(observation.Key)) continue;
 
             var record = document.Devices.FirstOrDefault(candidate =>
-                candidate.Key == observation.Key ||
+                (candidate.IdentityKind == "LegacyKey" && candidate.Key == observation.Key) ||
                 (candidate.IdentityKind == observation.IdentityKind &&
                  candidate.IdentityValue == observation.IdentityValue));
+            var identityConfirmed = record is not null;
+
+            if (record is null)
+            {
+                var serialMatches = document.Devices.Where(candidate =>
+                    candidate.Serials.Intersect(observation.Serials, StringComparer.OrdinalIgnoreCase).Any()).ToArray();
+                if (serialMatches.Length == 1) record = serialMatches[0];
+            }
 
             if (record is null)
             {
@@ -38,13 +46,16 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
                 document.Devices.Add(record);
             }
 
-            record.Key = observation.Key;
-            record.IdentityKind = observation.IdentityKind;
-            record.IdentityValue = observation.IdentityValue;
+            if (identityConfirmed || record.IdentityKind == "LegacyKey")
+            {
+                record.Key = observation.Key;
+                record.IdentityKind = observation.IdentityKind;
+                record.IdentityValue = observation.IdentityValue;
+            }
             record.DisplayName = observation.DisplayName;
             record.Serials = observation.Serials;
             record.LastKnownState = observation.State;
-            record.Game = observation.Game;
+            if (observation.State == "ONLINE") record.Game = observation.Game;
             record.BlueStacksInstanceName = observation.BlueStacksInstanceName ?? record.BlueStacksInstanceName;
             record.LastSeenUtc = DateTimeOffset.UtcNow;
             record.IsPresent = true;

@@ -28,10 +28,20 @@ public sealed class AdbDeviceService(string adbPath)
             if (device.State != "device")
                 return new AdbDevice(device.Serial, "AdbSerial", device.Serial, device.Serial, device.State, null, false);
 
-            var details = await Task.WhenAll(
-                RunAsync(["-s", device.Serial, "shell", "settings", "get", "secure", "android_id"], cancellationToken),
-                RunAsync(["-s", device.Serial, "shell", "getprop", "ro.boot.serialno"], cancellationToken),
-                RunAsync(["-s", device.Serial, "shell", "dumpsys", "package", GamePackage], cancellationToken));
+            string[] details;
+            try
+            {
+                details = await Task.WhenAll(
+                    RunAsync(["-s", device.Serial, "shell", "settings", "get", "secure", "android_id"], cancellationToken),
+                    RunAsync(["-s", device.Serial, "shell", "getprop", "ro.boot.serialno"], cancellationToken),
+                    RunAsync(["-s", device.Serial, "shell", "dumpsys", "package", GamePackage], cancellationToken));
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException)
+            {
+                // A device can disappear after `adb devices` reports it. Keep the scan useful
+                // for other instances and let DeviceResearch match this serial to its saved ID.
+                return new AdbDevice(device.Serial, "AdbSerial", device.Serial, device.Serial, "offline", null, false);
+            }
             var androidId = details[0].Trim();
             var bootSerial = details[1].Trim();
             var identityKind = !string.IsNullOrWhiteSpace(androidId) && androidId != "null" ? "AndroidId"
