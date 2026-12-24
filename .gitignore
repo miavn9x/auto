@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+checks/
+doc/logs/*.log
+!doc/logs/kiem-thu-2026-12-24.log
+Data/
+*.user
+*.suo

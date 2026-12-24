@@ -1,0 +1,1 @@
+{"Version":1,"Name":"Nhận thưởng theo chữ","Steps":[{"Kind":7,"Name":"Chạm đúng dòng Nhận","X":65,"Y":980,"EndX":540,"EndY":500,"Width":950,"Height":760,"Duration":500,"Timeout":3000,"OnMiss":-1,"Score":94,"White":0,"Picture":"","Text":"Nhận","Operator":"\u003e=","WholeScreen":true}],"Loops":1,"Interval":800}

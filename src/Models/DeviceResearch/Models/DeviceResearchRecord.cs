@@ -1,0 +1,23 @@
+using System.Text.Json.Serialization;
+
+namespace AutoDock.DeviceResearch.Models;
+
+public sealed class DeviceResearchRecord
+{
+    public string Key { get; set; } = "";
+    public string IdentityKind { get; set; } = "AdbSerial";
+    public string IdentityValue { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string[] Serials { get; set; } = [];
+    public string LastKnownState { get; set; } = "OFFLINE";
+    public string Game { get; set; } = "Chưa cài";
+    public string[] EnabledActivities { get; set; } = [];
+    public string? BlueStacksInstanceName { get; set; }
+    public bool AutoRequested { get; set; }
+    public int Order { get; set; }
+    public DateTimeOffset FirstSeenUtc { get; set; }
+    public DateTimeOffset? LastSeenUtc { get; set; }
+
+    [JsonIgnore]
+    public bool IsPresent { get; set; }
+}

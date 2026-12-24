@@ -1,0 +1,71 @@
+{
+  "source": "mock",
+  "observedAt": "2026-12-24T16:00:00Z",
+  "serverTime": "2026-12-24T23:00:00+07:00",
+  "periodKey": "daily-2026-12-24",
+  "sequence": 1,
+  "gameVersion": "1.2.4",
+  "session": {
+    "serverId": "sv-01",
+    "characterId": "char-A",
+    "sessionId": "sess-01",
+    "generation": 1
+  },
+  "activity": {
+    "daily": {
+      "score": 160,
+      "thresholds": [20, 40, 60, 80, 100],
+      "checked": [20, 40, 60, 80, 100],
+      "claimConfirmed": null
+    },
+    "weekly": {
+      "score": 960,
+      "thresholds": [120, 240, 360, 480, 600],
+      "checked": [120, 240, 360, 480, 600],
+      "claimConfirmed": null
+    }
+  },
+  "quests": [
+    {
+      "questId": "q-collect-01",
+      "category": "daily",
+      "title": "Thu thập mảnh vụn",
+      "progress": { "current": 2, "target": 3 },
+      "status": "in_progress",
+      "actions": [
+        { "actionId": "act-collect-once", "cost": "free", "supported": true }
+      ],
+      "reward": { "claimState": "not_ready", "claimable": false, "claimKey": "ck-001" }
+    },
+    {
+      "questId": "q-complete-01",
+      "category": "daily",
+      "title": "Đã xong chưa rõ quà",
+      "progress": { "current": 3, "target": 3 },
+      "status": "completed",
+      "actions": [],
+      "reward": { "claimState": "unknown", "claimable": null }
+    },
+    {
+      "questId": "q-claim-01",
+      "category": "daily",
+      "title": "Có thể nhận thưởng",
+      "progress": { "current": 3, "target": 3 },
+      "status": "completed",
+      "actions": [],
+      "reward": { "claimState": "available", "claimable": true, "claimKey": "ck-004" }
+    },
+    {
+      "questId": "q-factory-05",
+      "category": "daily",
+      "title": "Nâng cấp Nhà Máy Kim Loại lên cấp 5",
+      "verb": "upgrade",
+      "progress": { "current": 0, "target": 1 },
+      "status": "in_progress",
+      "actions": [
+        { "actionId": "act-upgrade-factory", "cost": "unknown", "supported": false }
+      ],
+      "reward": { "claimState": "not_ready", "claimable": false }
+    }
+  ]
+}
