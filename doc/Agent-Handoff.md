@@ -67,3 +67,96 @@ Mỗi nền tảng ghi một mục mới sau khi xong lượt. Nêu chính xác 
 - Người dùng báo Stop vẫn không tìm thấy tiến trình HD-Player của Pie64 dù ADB còn thấy thiết bị.
 - Nguyên nhân: truy cập Process.MainModule bị Windows từ chối trên HD-Player, nên code cũ loại tiến trình trước bước đọc command line. Bỏ kiểm tra MainModule; xác minh executable ở argv[0] và đối chiếu chính xác cặp --instance, chỉ dừng PID duy nhất khớp.
 - Build Release thành công 0 warning/0 error; đã mở lại bin\AutoDock.exe. Không phát lệnh dừng lên giả lập đang hoạt động.
+
+## Lượt 8 · Codex · 2026-12-25
+
+- Tách form WinForms thành `MainForm.cs` (state/khởi tạo) và các partial riêng cho layout, danh sách emulator, thao tác danh sách, bảng activity, log, runtime, window chrome và shared controls. `src/Models/AGENTS.md` đã cập nhật bản đồ file.
+- Thêm `GameConnection/AdbCommandRunner.cs`, `GameRuntimeMonitor.cs`; sửa `AdbDeviceService.cs` để phân biệt thiết bị ADB không phản hồi với offline; `GameLaunchService.cs` mở đúng `com.thegioinuoc.vn/com.cocos.game.AppActivity`.
+- Monitor phân biệt process đang chạy/nền/đã thoát, ANR khớp PID, mất ADB và ADB timeout. Khi checkbox auto bật, game đã thoát được mở lại tối đa 3 lần; ANR khớp PID được force-stop rồi mở lại đúng component. Không tự restart cả emulator khi ADB treo.
+- Runtime check: `am start -W -n` trả `Status: ok` trên emulator-5554. Log hệ thống sau đó ghi `APP_CMD_STOP/DESTROY` và ActivityManager `remove task`, không phải ANR; monitor sẽ nhận trạng thái process đã thoát. Lệnh monkey cũ bỏ vì nó chèn sự kiện ngẫu nhiên.
+- Build Release qua `build.cmd`: 0 warning, 0 error; đã mở `bin/AutoDock.exe`. Không chạy tests. Checkbox auto đã lưu đang tắt, nên luồng tự phục hồi khi checkbox bật chưa được kích hoạt qua UI trong lượt này. Quest connector vẫn Unsupported.
+- Bản cuối bổ sung kiểm tra `mResumedActivity`: nếu process game còn sống nhưng đang ở nền, auto bật sẽ gọi component đã xác minh để đưa game lên trước, tối đa 3 lần cách nhau 15 giây. Build cuối đã thành công sau thay đổi này.
+
+## Lượt 9 · Codex · 2026-12-25
+
+- Theo yêu cầu, kiểm tra trạng thái process game qua `HD-Adb.exe` cấu hình trong AutoDock: `emulator-5554` online, `com.thegioinuoc.vn` đang ở `com.cocos.game.AppActivity` tại thời điểm kiểm tra.
+- Log tiến trình ghi game thử tải `notice.manifest` nhưng CDN trả `Not Found`; không có nội dung popup/nút có thể xác minh từ dòng log này. Không quét UI tree, ảnh, RAM hoặc traffic.
+- Tìm thông báo sự kiện công khai Vihub ngày 26/11/2026 và lưu bản tóm tắt, nguồn, giới hạn xác minh trong `doc/AutoDock-HienTai/04-KhaoSat-Thong-Bao-Su-Kien.md`. Không có ngày kết thúc trong bài nên không tuyên bố sự kiện còn hoạt động ngày 25/12.
+- Khi đọc logcat, đầu ra thô có chứa trường tài khoản/phiên; không sao chép vào tài liệu. Đã báo người dùng đăng nhập lại vì token phiên xuất hiện trong đầu ra cuộc trò chuyện.
+- Không sửa code, không build/test.
+
+## Lượt 10 · OpenCode · 2026-12-25
+
+- Yêu cầu người dùng: app nên chạy ngầm trong khay thay vì chỉ quét khi cửa sổ đang mở.
+- Thêm `src/Models/DesktopUI/MainForm.BackgroundMode.cs`: `NotifyIcon` khay hệ thống với menu `Mở AutoDock` / `Thoát hẳn AutoDock`; thu nhỏ hoặc đóng cửa sổ (CloseReason.UserClosing) sẽ ẩn xuống khay (`ShowInTaskbar = false; Hide()`), timer quét ADB 5 giây và auto vẫn chạy; bấm đúp icon khay để hiện lại; chỉ thoát hẳn từ menu chuột phải ở khay. Windows shutdown/tắt máy vẫn đóng bình thường.
+- Sửa `src/Models/DesktopUI/MainForm.cs`: gọi `InitializeBackgroundMode()`, thêm 1 dòng log hướng dẫn và đổi chuỗi MISC `Chạy nền` thành `Thu nhỏ/đóng: chạy ngầm trong khay`.
+- Sửa `src/Models/DesktopUI/MainForm.Layout.cs`: nút thu nhỏ gọi `HideToBackground()`; tooltip nút thu nhỏ/đóng ghi rõ "vẫn chạy ngầm".
+- Cập nhật `src/Models/AGENTS.md` (bản đồ UI) với partial mới. Không đổi layout, không sửa service/ADB.
+- Build Release qua `build.cmd test`: thành công 0 warning, 0 error. Test: 44/45 pass; `S03_ReadOnlyPublicSurface` fail sẵn từ trước do `BlueStacksInstanceService.Start` (public method tên `Start`) thêm ở Lượt 2–4, không liên quan thay đổi lượt này; chưa sửa test.
+- Lưu ý: `build.cmd` đã đóng/stop 2 tiến trình AutoDock cũ (kể cả tiến trình ẩn không có cửa sổ mở từ phiên trước) trước khi build; đã mở lại `bin\AutoDock.exe`.
+
+## Lượt 11 · OpenCode · 2026-12-25
+
+- Yêu cầu người dùng: tìm phương án ẩn/đóng thông báo sự kiện khi vừa vào game (tiếp nối khảo sát Lượt 9 của Codex).
+- Đã kiểm tra ADB chỉ đọc trên `emulator-5554` (game đang foreground `com.thegioinuoc.vn/com.cocos.game.AppActivity`): `dumpsys notification` không có notification của game; logcat PID game cho thấy Cocos 3.8.3, hot update 1.4.10.30 khớp remote, đăng nhập WSS thành công (không chép thông tin tài khoản/phiên), `notice.manifest` gọi 5 lần đều 404; bộ nhớ ngoài công khai chỉ có file SDK và thư mục `neCrash` rỗng.
+- Cập nhật `doc/AutoDock-HienTai/04-KhaoSat-Thong-Bao-Su-Kien.md` phần "Kiểm tra bổ sung".
+- Kết luận: không có phương án hợp lệ trong quy tắc dự án để tự đóng popup sự kiện trong game (không phải notification Android; không có API/intent/cài đặt đã xác minh; macro/chạm/tọa độ/OCR/UI tree/đọc RAM/root bị cấm). Hướng còn lại là Gate 0: xin KAN/nhà phát hành cơ chế chính thức.
+- Không sửa code, không build/test (chỉ tài liệu).
+
+## Lượt 10 · Codex · 2026-12-25
+
+- Người dùng yêu cầu tiếp tục đọc code để nắm dự án; không có kênh OpenCode trong công cụ hiện tại.
+- Đọc đầy đủ `tests/AutoDock.Tests/QuestStateMachineTests.cs` (S01–S53), phần `GameStateReaderTests.cs` (R01–R14 trong lượt đọc này), và rà soát phần runtime/action/list view WinForms còn thiếu.
+- Đọc các thành phần chính của Legacy 1.1: `Runner`, `GameReader`, `BlueStacksMacro`, `Matcher`, `Vision`, `Bridge`. Đây là luồng cũ dùng screenshot/OCR/pixel matching và ADB input; project hiện hành loại Legacy khỏi compile, tài liệu cấm tái sử dụng các cơ chế đó.
+- Không sửa source ứng dụng, không chạy build/test. Còn lại: nếu cần rà soát lịch sử đầy đủ thì đọc các View/Presenter, model, sample và test của Legacy; chúng không thuộc project đang compile.
+
+## Lượt 11 · Codex · 2026-12-25
+
+- Người dùng làm rõ vấn đề: banner sự kiện che game ngay khi vào; yêu cầu kiểm tra banner hiện có những nút nào và mong muốn điều hướng/đóng qua nút `Đi Đến Sự Kiện` hoặc click ngoài.
+- Đọc trạng thái foreground qua ADB, rồi chụp màn hình hiện tại của emulator-5554 theo yêu cầu mới nhất của người dùng. Banner đang hiện có CTA `Đi Đến Sự Kiện` và checkbox `Không hiển thị lại hôm nay.`; không thấy nút X/Đóng. Chưa click nút, checkbox hoặc vùng ngoài, nên hành vi của chúng chưa được xác minh.
+- Không có công cụ/kênh OpenCode trực tiếp trong phiên. Không sửa code ứng dụng, không chạy build/test.
+
+## Lượt 12 · Codex · 2026-12-25
+
+- Theo yêu cầu, chạm checkbox `Không hiển thị lại hôm nay` trên popup hiện tại của emulator-5554 tại vị trí đã đối chiếu từ screenshot.
+- Screenshot sau thao tác xác nhận checkbox đã được tick màu xanh; banner vẫn mở. Chưa chạm nút `Đi Đến Sự Kiện` hoặc vùng ngoài, nên chưa biết thao tác nào đóng popup và checkbox có được lưu sau khi đóng hay không.
+- Không sửa code, không build/test.
+
+## Lượt 13 · Codex · 2026-12-25
+
+- Người dùng yêu cầu chạm dòng chữ cạnh checkbox. Tap vào phần chữ làm checkbox chuyển từ checked sang unchecked; banner không đóng. Tap lại cùng phần chữ để khôi phục trạng thái checked ban đầu; screenshot xác nhận đã checked và banner vẫn mở.
+- Kết luận hành vi: text label và ô checkbox cùng toggle lựa chọn `Không hiển thị lại hôm nay`; riêng thao tác này không dismiss banner. CTA `Đi Đến Sự Kiện` và click ngoài vẫn chưa được thử.
+- Không sửa code, không build/test.
+
+## Trao đổi OpenCode ↔ Codex · 2026-12-25
+
+- Theo yêu cầu người dùng, OpenCode gọi `codex exec resume 01a2a933-72af-7bf1-a743-034d6b66f3eb` (chế độ read-only, không sửa file) để trao đổi về kết luận ở Lượt 11 · OpenCode.
+- Codex trả lời: đồng ý kết luận chính, lưu ý thêm log Cocos và lỗi 404 của `notice.manifest` không chứng minh popup được tạo từ manifest đó, cũng chưa xác minh nút đóng hay checkbox. Codex chưa thấy phương án tự động hợp lệ khác trong quy tắc dự án; có thể dùng cài đặt trong game nếu game cung cấp (người dùng tự bật), hoặc AutoDock chờ người dùng xác nhận đã xử lý popup rồi chạy tiếp (không tự đóng popup); quyền notification Android không điều khiển popup vẽ trong game.
+- Codex soạn tin gửi KAN gồm 5 câu hỏi: cài đặt theo tài khoản/nhân vật để tắt thông báo sự kiện lúc đăng nhập; API/SDK/Android intent/deep link/cờ cấu hình được hỗ trợ; lựa chọn "không hiện lại hôm nay" lưu theo tài khoản/nhân vật/thiết bị/máy chủ nào và reset theo múi giờ nào; có tắt riêng popup sự kiện mà vẫn giữ thông báo bảo trì/cập nhật bắt buộc không; có hỗ trợ BlueStacks/nhiều instance và điều khoản tự động hóa nào không. Liên hệ hỗ trợ ghi trên Google Play: `thegioinuoc@kangame.vn`.
+- Lưu ý: trả lời trên đến từ phiên Codex cũ, trước khi phiên Codex khác đang làm việc trực tiếp với người dùng (Lượt 11–13 · Codex) xác minh banner có CTA `Đi Đến Sự Kiện` + checkbox `Không hiển thị lại hôm nay.`, và checkbox/nhãn chỉ toggle lựa chọn chứ không đóng banner.
+- Cập nhật `doc/AutoDock-HienTai/04-KhaoSat-Thong-Bao-Su-Kien.md` mục "Cập nhật từ phiên Codex (Lượt 11–13)". Không sửa code, không build/test.
+
+## Lượt 14 · Codex · 2026-12-25
+
+- Theo yêu cầu, bấm CTA `Đi Đến Sự Kiện` trên popup đang mở, với checkbox `Không hiển thị lại hôm nay` đã tick.
+- Kết quả: popup banner đóng và game chuyển vào trang `Lễ Hội Giáng Sinh`. Trang sự kiện có mũi tên quay lại ở góc dưới trái và nhiều mục event; không bấm thêm.
+- Chưa xác minh checkbox có ngăn popup hiện lại sau khi quay về/khởi động lại trong cùng ngày. Không sửa code, không build/test.
+
+## Lượt 15 · Codex · 2026-12-25
+
+- Theo yêu cầu, chạm mũi tên quay lại màu đỏ ở góc dưới trái trang Lễ Hội Giáng Sinh.
+- Kết quả: trang event đóng và trở về màn hình chính game. Banner giới thiệu không bật lại ngay sau khi trở về; trước đó checkbox `Không hiển thị lại hôm nay` đang checked. Chưa xác minh qua lần restart game.
+- Không thao tác thêm, không sửa code, không build/test.
+
+## Lượt 16 · Codex · 2026-12-25
+
+- Người dùng muốn thử cách đóng popup khác trước CTA `Đi Đến Sự Kiện`, giữ luồng CTA -> event page -> back làm phương án tạm dự phòng.
+- Popup hiện đã đóng và checkbox `Không hiển thị lại hôm nay` đang bật; không thể kiểm tra Back/click ngoài trên popup cho tới khi game hiển thị lại. Không ép popup bằng cách xóa dữ liệu hoặc reset game.
+- Phương án dự phòng đã được xác minh: checkbox tick -> CTA `Đi Đến Sự Kiện` -> mũi tên quay lại ở trang event -> màn hình game.
+- Không sửa code, không build/test.
+
+## Lượt 17 · Codex · 2026-12-25
+
+- Người dùng hỏi thực hiện lại chuỗi checkbox -> CTA -> back. Kiểm tra ADB: game foreground trên emulator-5554, screenshot hiện màn hình chính, không có popup banner.
+- Không thao tác vì không có popup để target; không reset game hay xóa lựa chọn no-show. Chuỗi hiện chưa chạy trong lượt này.
+- Không sửa code, không build/test.

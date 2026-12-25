@@ -58,3 +58,10 @@ Một lần khảo sát BlueStacks Android 9, game 1.2.4, package `com.thegioinu
 - Android background execution: https://developer.android.com/about/versions/oreo/background — Android giới hạn hoạt động nền của app; phạm vi AutoDock P1 là game còn chạy, bảng nhiệm vụ đóng, không phải bảo đảm tiến trình game bị suspend vẫn cập nhật.
 - Kết quả trên là ghi chép khảo sát cục bộ; không phải cam kết áp dụng mọi bản game.
 
+
+## Kiểm tra runtime thụ động · 2026-12-25
+
+- Trên serial emulator-5554, package com.thegioinuoc.vn cài versionName 1.2.4, versionCode 14, targetSdk 36; pkgFlags không có DEBUGGABLE. run-as bị từ chối quyền setegid.
+- Đã mở app bằng package launcher, PID 20465 ở com.cocos.game.AppActivity. Package Manager chỉ liệt kê launcher/deep-link và provider của AndroidX/Firebase/Facebook/EwFileProvider; chưa thấy provider công khai trả trạng thái nhiệm vụ.
+- Đọc logcat giới hạn theo PID sau khi mở app: 438 dòng, không có từ khóa nhiệm vụ chính xác. Log không chứng minh game không gửi state nội bộ; chỉ xác nhận chưa có quest snapshot trong log hệ thống.
+- Không hook tiến trình, cài chứng chỉ proxy hay thu payload mạng. Kết luận hiện tại: chưa có nguồn đọc nhiệm vụ được hỗ trợ/xác minh; giữ UnverifiedGameStateReader ở Unsupported.

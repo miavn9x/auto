@@ -39,9 +39,16 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 
 ## Bản đồ UI hiện tại
 
-Đọc `DesktopUI/MainForm.cs` trước khi sửa giao diện. Đây là một WinForms form tự vẽ, không dùng designer:
+Đọc `DesktopUI/MainForm.cs` và partial liên quan trước khi sửa giao diện. Đây là một WinForms form tự vẽ, không dùng designer. `MainForm.cs` giữ state/khởi tạo; các partial chia layout, danh sách emulator, hoạt động, log, runtime và window chrome:
 
-- Cửa sổ tối, không viền hệ thống; title bar tự vẽ có làm mới ADB, thu nhỏ, phóng to/khôi phục, đóng và kéo cửa sổ.
+- `DesktopUI/MainForm.Layout.cs`: thanh tiêu đề, danh sách emulator và vùng làm việc.
+- `DesktopUI/MainForm.DeviceListView.cs` / `MainForm.DeviceListActions.cs`: render/tương tác danh sách và thao tác từng emulator.
+- `DesktopUI/MainForm.ActivityPanel.cs` / `MainForm.ActivityLog.cs`: bảng hoạt động/cấu hình và log.
+- `DesktopUI/MainForm.DeviceRuntime.cs`: discovery, theo dõi process game, recovery và trạng thái ADB.
+- `DesktopUI/MainForm.WindowChrome.cs` / `MainForm.SharedControls.cs`: chrome cửa sổ và control dùng chung.
+- `DesktopUI/MainForm.BackgroundMode.cs`: icon khay hệ thống; thu nhỏ/đóng cửa sổ thì ẩn xuống khay nhưng timer quét ADB và auto vẫn chạy; bấm đúp icon khay để mở lại, menu chuột phải có `Thoát hẳn AutoDock`.
+
+- Cửa sổ tối, không viền hệ thống; title bar tự vẽ có làm mới ADB, thu nhỏ (ẩn xuống khay), phóng to/khôi phục, đóng (ẩn xuống khay) và kéo cửa sổ.
 - Vùng trên là danh sách giả lập có cuộn. Mỗi dòng cao 28 px, vẽ checkbox, biểu tượng BlueStacks, tên, trạng thái, serial/aliases và trạng thái package game. Click dòng để chọn dòng hiện hành; click checkbox để bật/tắt `Selected`.
 - Vùng dưới chia hai cột: trái có tab `ACTIVITIES`/`MISC`; phải là `ACTIVITY LOG`.
 - `ACTIVITIES` hiện chỉ có bốn mục placeholder: đọc nhiệm vụ ngày, theo dõi tiến độ nền, tự làm mục tiêu, nhận thưởng. Toggle và hộp cài đặt hiện chỉ đổi trạng thái UI/chu kỳ quét ADB; chúng không chạy thao tác game.
@@ -62,6 +69,8 @@ Chức năng đầu tiên cần triển khai là danh sách giả lập nghiên 
 - `DeviceResearch/Services/`: nạp kết quả discovery, đối chiếu định danh, cập nhật hiện diện của bản ghi đã lưu và giữ thiết bị đã lưu nhưng hiện không thấy.
 - `DeviceResearch/Persistence/`: contract kho và phần đọc/ghi file. Dữ liệu runtime được lưu tại `%LOCALAPPDATA%\AutoDock\device-research.json`; đây là dữ liệu app, không phải mã nguồn.
 - `GameConnection/AdbDeviceService.cs`: chỉ discovery/diagnostic ADB. Không để service này tự ghi file hoặc phụ thuộc UI.
+- `GameConnection/GameLaunchService.cs`: mở đúng component game đã xác minh trên một serial online duy nhất; recovery ANR chỉ khi PID còn khớp.
+- `GameConnection/GameRuntimeMonitor.cs`: kiểm tra process, foreground activity, mất kết nối, ADB không phản hồi và ANR Android.
 - `DesktopUI/`: hiển thị danh sách nghiên cứu, thứ tự, trạng thái lần quét gần nhất, nút `Xóa` và nút `Lưu danh sách`. UI gọi service, không tự hợp nhất hay ghi file.
 
 ### Quy tắc dữ liệu thiết bị
