@@ -17,7 +17,7 @@ src/Models/
     Services/           Điều phối thao tác theo đúng instance
     BlueStacks/         Adapter lệnh được xác minh cho BlueStacks cục bộ
   GameConnection/       ADB discovery, điều phối thao tác theo serial và contract đọc trạng thái game
-  DailyQuests/          Model, kiểm tra và state machine nhiệm vụ
+  NhiemVuNgay/          Model, kiểm tra và state machine nhiệm vụ
   Session/              Điều phối phiên/nhân vật; chỉ tạo khi bắt đầu triển khai
   Persistence/          Hạ tầng lưu trữ dùng chung; chỉ tạo khi nhiều module thực sự cần
   DesktopUI/            WinForms, điều khiển hiển thị và nối service với UI
@@ -33,9 +33,9 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - `GameConnection/AdbDeviceService.cs` liệt kê thiết bị qua ADB, lấy serial, alias, trạng thái và thông tin package/version khi đọc được.
 - `AdbDevice.Key` hiện được chọn theo Android ID, rồi boot serial, rồi serial ADB. Khi thiết bị không ở trạng thái `device`, code hiện chỉ có serial. Vì vậy không được coi chuỗi `Key` trần là cùng một loại định danh trong mọi trường hợp.
 - `IGameStateReader` có reader mặc định `Unsupported` và reader dữ liệu ngoại tuyến. Chưa có connector game đã xác minh.
-- `DailyQuests/QuestStateMachine.cs` phân loại snapshot; nó không đọc trực tiếp game và không thực hiện hành động.
+- `NhiemVuNgay/QuestStateMachine.cs` phân loại snapshot; nó không đọc trực tiếp game và không thực hiện hành động.
 - Chưa có kho danh sách thiết bị bền vững, session coordinator, semantic executor hoặc journal SQLite dùng bởi app.
-- `GameConnection/DeviceOperationCoordinator.cs` xếp hàng tuần tự các thao tác runtime/banner/recovery/account-conflict theo serial ADB; các serial khác nhau vẫn chạy song song. `GameAccountConflictService` chỉ nhận diện popup đã quan sát có nội dung "Tài khoản của bạn đã đăng nhập trên thiết bị khác" cùng nút "Khởi Động Lại".
+- `GameConnection/DeviceOperationCoordinator.cs` xếp hàng tuần tự thao tác runtime/banner/recovery/account-conflict theo serial ADB; các serial khác nhau vẫn chạy song song. `GameAccountConflictService` chỉ nhận diện popup đã quan sát có nội dung "Tài khoản của bạn đã đăng nhập trên thiết bị khác" cùng nút "Khởi Động Lại".
 - `Legacy/` chứa mã lịch sử gồm công nghệ đã loại khỏi bản hiện tại. `AutoDock.csproj` loại `Legacy/**/*.cs` khỏi compile. Không copy macro, OCR, xử lý ảnh, thao tác tọa độ hoặc quét UI cũ vào module mới.
 - Ngoại lệ được người dùng yêu cầu riêng: cấu hình `CloseEventBanner` theo từng hồ sơ giả lập được phép dò mẫu banner sự kiện đã quan sát và chạm checkbox, nút đi đến, nút quay lại để đóng banner. Chỉ dùng cho banner khởi động này; không dùng để đọc nhiệm vụ hoặc thao tác gameplay. Nếu mẫu giao diện không khớp, dừng mà không gửi chạm.
 - Ngoại lệ được người dùng yêu cầu riêng: cấu hình `RestartAfterOtherDeviceLogin` theo từng hồ sơ giả lập được dò đúng mẫu popup đã quan sát gồm dòng "Tài khoản của bạn đã đăng nhập trên thiết bị khác" và nút "Khởi Động Lại". Chỉ sau số phút cấu hình, đưa thao tác vào hàng đợi serial, xác nhận cùng PID/serial và popup vẫn khớp rồi mới chạm nút. Không dùng popup chung, OCR hoặc nhận diện khác để kích hoạt; nếu mẫu không khớp thì không chạm.
@@ -114,10 +114,10 @@ Project hiện chưa có dependency database. Với danh sách nhỏ ở chức 
 
 ```text
 Danh sách thiết bị: DesktopUI -> DeviceResearch service -> GameConnection ADB discovery
-Theo dõi nhiệm vụ (khi có connector): DesktopUI -> Session -> GameConnection reader -> DailyQuests -> UI
+Theo dõi nhiệm vụ (khi có connector): DesktopUI -> Session -> GameConnection reader -> NhiemVuNgay -> UI
 ```
 
-Domain models và state machine không phụ thuộc WinForms. `GameConnection` không phụ thuộc `DesktopUI`, `DailyQuests` hoặc kho danh sách nghiên cứu. UI chỉ hiển thị state/result và gửi yêu cầu qua service; không gọi executor hoặc shell ADB trực tiếp từ event handler. Tránh dependency vòng và tránh đưa logic nghiệp vụ vào `MainForm`.
+Domain models và state machine không phụ thuộc WinForms. `GameConnection` không phụ thuộc `DesktopUI`, `NhiemVuNgay` hoặc kho danh sách nghiên cứu. UI chỉ hiển thị state/result và gửi yêu cầu qua service; không gọi executor hoặc shell ADB trực tiếp từ event handler. Tránh dependency vòng và tránh đưa logic nghiệp vụ vào `MainForm`.
 
 ## Quy trình khi OpenCode thêm chức năng
 
@@ -138,3 +138,9 @@ Domain models và state machine không phụ thuộc WinForms. `GameConnection` 
 - Mất thiết bị khỏi lần quét sau không xóa bản ghi; lỗi ADB không làm sai trạng thái lịch sử.
 - Có thể xóa bản ghi chủ động từ UI và lưu việc xóa; thao tác xóa không gửi lệnh tới game.
 - Bản ghi không chứa hoặc suy diễn danh tính nhân vật, tiến độ nhiệm vụ hay trạng thái thưởng.
+
+
+
+- NhiemVuNgay/ gom catalog, state, state machine và checkbox cấu hình, mỗi phần ở file riêng. Không quét ảnh hoặc tự điều hướng UI để xử lý quest. Chỉ triển khai đọc/auto quest qua connector dữ liệu game đã xác minh.
+
+- NhiemVuNgay/DailyQuestFlowCatalog.cs chứa ánh xạ taskId/JumpModuleId đọc từ client 1.2.4; DailyQuestProtocolContract.cs ghi tên request/response/event và field live. Đây là metadata nội bộ client, không phải connector external. DailyQuestFlowCatalog giữ task không khớp client ở trạng thái unresolved, không tự gán ID.

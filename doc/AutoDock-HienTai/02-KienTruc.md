@@ -19,7 +19,7 @@ ADB là transport/thiết bị, không phải nguồn nghiệp vụ mặc địn
 src/Models/
   AutoDock.csproj                 một executable WinForms
   GameConnection/                ADB device adapter + supported connector contracts
-  DailyQuests/                   quest models, validator, state machine, policies
+  NhiemVuNgay/                   quest models, validator, state machine, policies
   Session/                       character/session coordinator và bounded queues
   Persistence/                   SQLite journal, migrations, recovery
   DesktopUI/                     views và presenters
@@ -76,4 +76,13 @@ Một lần khảo sát BlueStacks Android 9, game 1.2.4, package `com.thegioinu
 
 ## Gear hoạt động và cấu hình quest ngày
 
-Click gear cạnh một hoạt động trong ACTIVITIES sẽ chuyển sang CẤU HÌNH và mở phần cài đặt của hoạt động đó. Với `Làm nhiệm vụ ngày`, checkbox lấy tên từ `DailyQuests/DailyQuestCatalog.cs`; lựa chọn lưu riêng vào `DeviceResearchRecord.EnabledDailyQuestIds`. Danh sách tên được quan sát thủ công từ bảng Daily Quests hiện tại, không dùng để suy ra tiến độ hoặc tự động thao tác nhiệm vụ.
+Click gear cạnh một hoạt động trong ACTIVITIES sẽ chuyển sang CẤU HÌNH và mở phần cài đặt của hoạt động đó. Với `Làm nhiệm vụ ngày`, checkbox lấy tên từ `NhiemVuNgay/DailyQuestCatalog.cs`; lựa chọn lưu riêng vào `DeviceResearchRecord.EnabledDailyQuestIds`. Danh sách tên được quan sát thủ công từ bảng Daily Quests hiện tại, không dùng để suy ra tiến độ hoặc tự động thao tác nhiệm vụ.
+
+### Cập nhật giao diện nhiệm vụ
+
+Tab `CẤU HÌNH` hiển thị setting giả lập mặc định; khi bấm gear một activity, cùng panel thay bằng cấu hình của activity đó. Hàng đợi runtime theo serial vẫn xử lý các thao tác ADB đã có. Các quest được tick chưa được đưa vào executor vì chưa có handler thao tác game cho từng loại.
+
+
+### Kết quả rà luồng nhiệm vụ ngày trong client 1.2.4
+
+NhiemVuNgay/DailyQuestFlowCatalog.cs giữ map 17 taskId sang JumpModuleId; DailyQuestProtocolContract.cs ghi DailyTaskInfoRequest/Response, update/reset events và DrawDailyTaskRewardRequest. Bản đồ route đầy đủ nằm tại [NhiemVuNgay-FlowMap.md](NhiemVuNgay-FlowMap.md). Mục tiêu hao Thể Lực trong UI quan sát được không có taskId trong bảng cài kèm, nên chưa map. Client nội bộ biết cách điều hướng nhưng package không cung cấp public IPC để AutoDock gọi các module này; live connector và executor vẫn Unsupported.

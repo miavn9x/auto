@@ -50,11 +50,13 @@ internal sealed partial class MainForm : Form
     private readonly DeviceOperationCoordinator deviceOperations = new();
     private DeviceResearchService deviceResearchService = null!;
     private bool listDirty;
+    private bool shuttingDown;
 
     private TabButtonControl? activitiesTab;
     private TabButtonControl? configurationTab;
     private IMessageFilter? wheelFilter;
-    private bool showingActivities = true;
+    private enum LeftPanelTab { Activities, Configuration }
+    private LeftPanelTab activeLeftPanelTab = LeftPanelTab.Activities;
     private string? activeDeviceKey;
     private int hoveredDeviceIndex = -1;
     private int hoveredDeviceDeleteIndex = -1;
@@ -133,7 +135,11 @@ internal sealed partial class MainForm : Form
 
         Shown += async (_, _) =>
         {
-            MaximizedBounds = Screen.FromHandle(Handle).WorkingArea;
+            var workingArea = Screen.PrimaryScreen?.WorkingArea ?? Screen.FromHandle(Handle).WorkingArea;
+            MaximizedBounds = workingArea;
+            Location = new Point(
+                workingArea.Left + Math.Max(0, (workingArea.Width - Width) / 2),
+                workingArea.Top + Math.Max(0, (workingArea.Height - Height) / 2));
             wheelFilter ??= new MouseWheelFilter(this);
             Application.AddMessageFilter(wheelFilter);
             await RefreshDevicesAsync();

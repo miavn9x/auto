@@ -167,7 +167,7 @@ internal sealed partial class MainForm
         hoveredActivityIndex = -1;
         UpdateActiveDeviceBadge();
         leftListPanel.Invalidate();
-        if (!showingActivities) RebuildConfigurationPanel();
+        if (activeLeftPanelTab == LeftPanelTab.Configuration) RebuildConfigurationPanel();
         RenderActiveLogs();
     }
 

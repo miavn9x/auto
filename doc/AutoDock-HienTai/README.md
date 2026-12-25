@@ -12,9 +12,9 @@ Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét m
 
 - App WinForms .NET 10: `src/Models/DesktopUI/`.
 - Một project hiện hành: `src/Models/AutoDock.csproj`; output `bin/AutoDock.exe`.
-- Thư mục chức năng: `GameConnection`, `DailyQuests`, `DesktopUI`.
+- Thư mục chức năng: `GameConnection`, `NhiemVuNgay`, `DesktopUI`.
 - `GameConnection` hiện có model và interface reader. `UnverifiedGameStateReader` trả `Unsupported`; `OfflineGameStateReader` chỉ đọc fixture JSON.
-- `DailyQuests` xác thực snapshot mô phỏng/ngoại tuyến và phân loại nhiệm vụ. Chưa có connector game, executor, SQLite journal hay service điều phối nhiều nhân vật.
+- `NhiemVuNgay` xác thực snapshot mô phỏng/ngoại tuyến và phân loại nhiệm vụ. Chưa có connector game, executor, SQLite journal hay service điều phối nhiều nhân vật.
 - `src/Models/Legacy/AutoDock-1.1/` giữ mã 1.1 ngoài compile của project hiện hành.
 - Build gần nhất đã đạt 0 cảnh báo/0 lỗi. Điều đó chỉ xác minh biên dịch, không chứng minh app đọc được game.
 
@@ -38,3 +38,8 @@ Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét m
 Tab CẤU HÌNH có lựa chọn đóng banner và lựa chọn restart khi popup báo tài khoản đăng nhập ở thiết bị khác, mỗi lựa chọn gói trên một hàng. Tính năng restart nhận diện riêng popup test đã quan sát, chờ delay cài đặt rồi xếp nút Khởi Động Lại vào hàng đợi theo serial; setting mặc định tắt.
 
 Tab ACTIVITIES có gear theo từng hoạt động. Gear mở cài đặt hoạt động trong CẤU HÌNH. Mục `Làm nhiệm vụ ngày` có checkbox cho 18 tên quest đã chép từ bảng Daily Quests; lựa chọn lưu riêng theo hồ sơ giả lập. Việc lưu lựa chọn này chưa tự đọc tiến độ hoặc chạy thao tác trong game.
+
+Gear của `Làm nhiệm vụ ngày` mở danh sách checkbox 18 quest bên trong tab `CẤU HÌNH`; phần activity được chọn ẩn tạm nội dung cấu hình giả lập. Queue hiện có tuần tự hóa runtime/game ADB; chưa chạy quest được tick vì chưa có executor từng nhiệm vụ.
+
+
+Đã rà bundle Cocos client 1.2.4: DailyTaskCfg có 17 taskId; DailyTaskItem ánh xạ chúng tới JumpModuleId và route nội bộ. Xem [bản đồ luồng nhiệm vụ ngày](NhiemVuNgay-FlowMap.md). Đây chưa phải live data connector; AutoDock hiện chưa có API/IPC để đọc response hoặc gọi route nội bộ.

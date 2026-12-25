@@ -1,4 +1,5 @@
-using AutoDock.DailyQuests;
+using AutoDock.NhiemVuNgay;
+using AutoDock.NhiemVuNgay.DesktopUI;
 
 namespace AutoDock.App;
 
@@ -63,7 +64,7 @@ internal sealed partial class MainForm
 
     private void LeftList_MouseMove(object? sender, MouseEventArgs e)
     {
-        if (!showingActivities) return;
+        if (activeLeftPanelTab != LeftPanelTab.Activities) return;
         var activities = ActiveActivities;
         const int rowHeight = 28;
         var scrollY = -leftListPanel.AutoScrollPosition.Y;
@@ -89,7 +90,7 @@ internal sealed partial class MainForm
 
     private void LeftList_MouseClick(object? sender, MouseEventArgs e)
     {
-        if (!showingActivities) return;
+        if (activeLeftPanelTab != LeftPanelTab.Activities) return;
         var activities = ActiveActivities;
         const int rowHeight = 28;
         var scrollY = -leftListPanel.AutoScrollPosition.Y;
@@ -102,7 +103,7 @@ internal sealed partial class MainForm
         if (settingsRect.Contains(e.Location))
         {
             selectedActivitySettingsTitle = item.Title;
-            SwitchLeftTab(false);
+            SwitchLeftTab(LeftPanelTab.Configuration);
             return;
         }
 
@@ -148,6 +149,12 @@ internal sealed partial class MainForm
 
     private void RebuildConfigurationPanel()
     {
+        if (selectedActivitySettingsTitle is not null)
+        {
+            RebuildSelectedActivityConfigurationPanel();
+            return;
+        }
+
         configurationPanel.SuspendLayout();
         configurationPanel.Controls.Clear();
 
@@ -278,59 +285,52 @@ internal sealed partial class MainForm
             restartRow.Controls.Add(delayLabel);
             body.Controls.Add(restartRow);
 
-            if (selectedActivitySettingsTitle is not null)
-            {
-                body.Controls.Add(new Label
-                {
-                    Text = "CÀI ĐẶT CHỨC NĂNG · " + selectedActivitySettingsTitle,
-                    AutoSize = true,
-                    ForeColor = OnlineBlue,
-                    Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                    Margin = new Padding(0, 14, 0, 8)
-                });
+        }
 
-                if (selectedActivitySettingsTitle == "Làm nhiệm vụ ngày")
-                {
-                    var enabledQuestIds = row.Profile.EnabledDailyQuestIds.ToHashSet(StringComparer.Ordinal);
-                    foreach (var quest in DailyQuestCatalog.All)
+        configurationPanel.Controls.Add(body);
+        configurationPanel.ResumeLayout();
+    }
+
+    private void RebuildSelectedActivityConfigurationPanel()
+    {
+        configurationPanel.SuspendLayout();
+        configurationPanel.Controls.Clear();
+
+        var body = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            BackColor = PanelBg,
+            Padding = new Padding(10, 12, 8, 8),
+            Margin = new Padding(0)
+        };
+        var row = GetActiveDevice();
+        if (row is null)
+        {
+            body.Controls.Add(new Label
+            {
+                Text = "Chọn một giả lập và mở cài đặt của activity cần cấu hình.",
+                AutoSize = true,
+                ForeColor = TextMuted,
+                Margin = new Padding(0, 0, 0, 8)
+            });
+        }
+        else
+        {
+            if (selectedActivitySettingsTitle == "Làm nhiệm vụ ngày")
+            {
+                body.Controls.Add(DailyQuestConfigurationPanel.Create(
+                    row.Profile,
+                    () =>
                     {
-                        var questCheck = new CheckBox
-                        {
-                            Text = quest.Title,
-                            AutoSize = true,
-                            Checked = enabledQuestIds.Contains(quest.Id),
-                            ForeColor = TextPrimary,
-                            BackColor = PanelBg,
-                            FlatStyle = FlatStyle.Flat,
-                            Font = new Font("Segoe UI", 9f),
-                            Margin = new Padding(0, 1, 0, 4),
-                            Cursor = Cursors.Hand
-                        };
-                        toolTip.SetToolTip(questCheck, quest.Title);
-                        questCheck.CheckedChanged += (_, _) =>
-                        {
-                            if (questCheck.Checked) enabledQuestIds.Add(quest.Id);
-                            else enabledQuestIds.Remove(quest.Id);
-                            row.Profile.EnabledDailyQuestIds = DailyQuestCatalog.All
-                                .Where(option => enabledQuestIds.Contains(option.Id))
-                                .Select(option => option.Id)
-                                .ToArray();
-                            MarkListDirty();
-                            SaveDeviceList();
-                        };
-                        body.Controls.Add(questCheck);
-                    }
-                }
-                else
-                {
-                    body.Controls.Add(new Label
-                    {
-                        Text = "Chức năng này chưa có tuỳ chọn riêng.",
-                        AutoSize = true,
-                        ForeColor = TextMuted,
-                        Margin = new Padding(0, 0, 0, 6)
-                    });
-                }
+                        MarkListDirty();
+                        SaveDeviceList();
+                    },
+                    toolTip,
+                    PanelBg,
+                    TextPrimary));
             }
         }
 

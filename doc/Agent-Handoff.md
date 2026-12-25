@@ -278,3 +278,89 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Giữ hai thiết lập banner/account restart ở phần thiết lập thiết bị phía trên, tách heading với cấu hình của hoạt động.
 - Build Release vào `bin/AutoDock-current/` thành công, 0 warning/0 error. Không chạy test suite.
 - Đã xóa screenshot tạm khỏi workspace. AutoDock process đang chạy là binary cũ; đóng hẳn process cũ rồi mở `bin/AutoDock-current/AutoDock.exe` để thấy gear và danh sách cấu hình mới.
+
+## Lượt 26 · Codex · 2026-12-25 · Tab nhiệm vụ tách khỏi cấu hình giả lập
+
+- Người dùng yêu cầu cấu hình quest là tab riêng, không gộp với thiết lập giả lập, và hỏi hàng đợi có lấy các nhiệm vụ đã tick làm input không.
+- Thêm tab `NHIỆM VỤ` độc lập bên cạnh `ACTIVITIES` và `CẤU HÌNH GIẢ LẬP`. Gear của hoạt động `Làm nhiệm vụ ngày` mở tab nhiệm vụ trực tiếp. Settings banner/account vẫn ở tab giả lập; gear các activity khác mở phần cài đặt activity trong tab giả lập.
+- Chuyển danh sách 18 checkbox sang `RebuildQuestConfigurationPanel`; checkbox lưu `EnabledDailyQuestIds` riêng theo profile. Bổ sung cuộn chuột cho panel riêng.
+- Hàng đợi hiện tại vẫn là `DeviceOperationCoordinator` cho kiểm tra runtime, banner, ANR/account restart và menu emulator. Chưa có queue worker/executor nào lấy `EnabledDailyQuestIds` để làm quest; việc đó chưa thể hoạt động vì không có handler game cho 18 quest. Không tạo worker giả để báo completed.
+- Build Release sang `bin/AutoDock-current/` thành công, 0 warning/0 error; không chạy tests. Process AutoDock đang mở là binary cũ; bản mới cần được mở để thấy tab tách.
+
+
+## Lượt 27 · Codex · 2026-12-25 · Mở bảng nhiệm vụ khi bật activity
+
+- Nối activity Làm nhiệm vụ ngày vào runtime foreground. Mỗi game PID có cửa sổ dò 30 giây; thao tác đi qua DeviceOperationCoordinator theo serial. Bật activity khi game đang chạy cũng mở lại cửa sổ dò.
+- Thêm GameDailyQuestPanelService: so khớp mẫu clipboard ở home trước khi chạm, rồi xác nhận bằng mẫu tab Nhiệm Vụ Hàng Ngày. Nếu tab đã mở thì không chạm; nếu giao diện không khớp thì không chạm. Chỉ mở bảng, không thao tác quest.
+- Checkbox quest trong tab NHIỆM VỤ vẫn chỉ lưu phạm vi cấu hình. Chưa có handler/executor cho từng quest.
+- Hai mẫu PNG mới nằm trong src/Models/GameConnection/Resources/. Build Release sẽ được ghi vào in/AutoDock-current/ sau thay đổi này.
+
+
+## Lượt 28 · Codex · 2026-12-25 · Sửa chớp cửa sổ lúc đóng
+
+- HideToBackground giờ ẩn form trước khi đổi ShowInTaskbar, tránh Windows dựng lại cửa sổ khi nó vẫn đang hiện.
+- Khi thoát hẳn, FormClosing dừng timer và hủy tác vụ restart đang chờ ngay lập tức. Runtime/refresh có cờ shuttingDown để ngăn tiếp tục cập nhật UI sau khi bắt đầu thoát.
+- Nút X vẫn ẩn xuống khay theo hành vi hiện có; menu khay Thoát hẳn AutoDock mới dừng ứng dụng.
+
+
+
+## Lượt 29 · Codex · 2026-12-25 · Gom cấu hình theo activity được chọn
+
+- Đổi tab NHIỆM VỤ thành CẤU HÌNH HOẠT ĐỘNG, dùng một panel duy nhất cho cài đặt activity đang chọn. Bánh răng của bất kỳ activity nào đều chuyển tới panel đó và ẩn các panel khác.
+- Cấu hình giả lập vẫn nằm riêng trong tab CẤU HÌNH GIẢ LẬP; đã bỏ mục placeholder activity khỏi panel giả lập.
+- Cấu hình activity Làm nhiệm vụ ngày hiển thị danh sách checkbox quest ở panel chung. Các activity khác hiện chưa có tuỳ chọn riêng nên panel chỉ nêu trạng thái đó, không trộn setting của giả lập.
+
+
+
+## Lượt 30 · Codex · 2026-12-25 · Gộp cấu hình activity vào tab CẤU HÌNH
+
+- Theo phản hồi người dùng, bỏ tab riêng CẤU HÌNH HOẠT ĐỘNG. Chỉ còn tab ACTIVITIES và CẤU HÌNH ở khu vực này.
+- Bánh răng activity đặt activity được chọn rồi mở nội dung đó ngay trong panel CẤU HÌNH; nội dung cấu hình giả lập được ẩn khi đang xem cấu hình activity. Bấm tab CẤU HÌNH trực tiếp sẽ bỏ chọn activity và hiện lại thiết lập giả lập.
+- Danh sách quest vẫn là phần cấu hình của activity Làm nhiệm vụ ngày, nằm trong cùng panel cấu hình.
+
+
+
+## Lượt 31 · Codex · 2026-12-25 · Bỏ chữ giải thích khỏi cấu hình activity
+
+- Gỡ tên thiết bị, tiêu đề lặp CẤU HÌNH HOẠT ĐỘNG · ... và dòng hướng dẫn trên danh sách quest. Panel nhiệm vụ chỉ còn các checkbox; activity chưa có option thì panel trống.
+
+
+
+## Lượt 32 · Codex · 2026-12-25 · Tách module nhiệm vụ ngày
+
+- Gom code nhiệm vụ ngày vào src/Models/NhiemVuNgay/: DailyQuestCatalog.cs, QuestState.cs, QuestStateMachine.cs, DailyQuestPanelService.cs, DailyQuestPanelRuntime.cs, DailyQuestConfigurationPanel.cs; mỗi phần trách nhiệm một file.
+- MainForm chỉ nối module runtime/cấu hình, không còn chứa vòng lặp tạo checkbox hoặc state điều phối panel quest.
+- DailyQuestPanelService giữ nguyên tài nguyên ảnh embedded trong GameConnection/Resources; module dùng chung hàng đợi thao tác serial mà runtime gọi bên ngoài.
+
+
+
+## Lượt 33 · Codex · 2026-12-25 · Tài nguyên quest và UI riêng theo module
+
+- Đưa hai PNG nhận diện thẻ/panel vào NhiemVuNgay/Resources và nhúng bằng resource path riêng của module.
+- Đưa checkbox view vào NhiemVuNgay/DesktopUI/DailyQuestConfigurationPanel.cs; phần runtime/catalog/state giữ độc lập khỏi WinForms trong thư mục gốc module.
+
+
+
+## Lượt 34 · Codex · 2026-12-25 · Dùng dữ liệu game, bỏ quét ảnh quest
+
+- Theo yêu cầu mới, bỏ GameDailyQuestPanelService/runtime và hai ảnh mẫu mở panel. Activity nhiệm vụ ngày không còn chạm/tìm UI bằng ảnh.
+- Kiểm tra gói cài: package version 1.2.4, native Cocos (libcocos.so, libNetHTProtect.so), không thấy public activity/service cho đọc quest; un-as com.thegioinuoc.vn bị từ chối do app không debuggable. ADB hiện chưa cung cấp direct quest data.
+- Giữ catalog, state machine và checkbox settings. Chưa bật auto từ danh sách tick cho tới khi có reader/connector dữ liệu thật. IGameStateReader hiện mặc định Unsupported.
+
+
+
+## Lượt 35 · Codex · 2026-12-25 · Rà luồng task trong Cocos bundle
+
+- Cây Android accessibility rỗng cho nội dung Cocos. Tiếp tục đọc trực tiếp bundle tĩnh main/index.js và config_vi/DailyTaskCfg từ gói cài, không quét ảnh.
+- Tìm thấy DailyTaskInfoRequest/Response, các event update/reset, DrawDailyTaskRewardRequest, logic nút của DailyTaskItem, và map 17 taskId sang 17 JumpModuleId trong code client. Ghi map/gates ở DailyQuestFlowCatalog.cs và doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md.
+- 18th mục tiêu hao Thể Lực trong catalog không có taskId trong bảng client 1.2.4. Giữ unresolved, không đoán.
+- Map là logic nội bộ của game; chưa có public IPC, external reader hoặc cách gọi JumpProxy từ AutoDock. Không gửi protocol/action từ AutoDock khi chưa có transport adapter được xác minh.
+
+
+
+## Lượt 36 · Codex · 2026-12-25 · Rà lại task đăng nhập
+
+- Xác nhận task 1001: type 登录游戏, mô tả tiếng Việt Đăng nhập vào trò chơi., 5 activity points, 100 EXP, không có module gate.
+- Client gửi DailyTaskInfoRequest trong luồng login, nhận DailyTaskInfoResponse vào DailyTaskModel, sau đó gửi LoginFinishRequest. Task item route fallback khi progress còn thiếu là JumpModuleId.MainlineBattle (0). Đánh dấu CompletesOnGameLogin trong DailyQuestFlowCatalog và cập nhật flow map.
+- Không đọc được tiến độ live của task 1001 từ AutoDock vì chưa có external game-data connector.
+

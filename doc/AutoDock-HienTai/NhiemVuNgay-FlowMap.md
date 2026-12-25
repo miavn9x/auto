@@ -1,0 +1,43 @@
+﻿# Luồng nhiệm vụ ngày đã rà từ client 1.2.4
+
+Nguồn rà là bundle Cocos `main/index.js` và bảng `config_vi/DailyTaskCfg` trong gói game cài trên emulator. Không dựa vào ảnh để suy ra target.
+
+## Luồng dữ liệu
+
+1. Client gửi `DailyTaskInfoRequest`; `DailyTaskInfoResponse` đưa `dailyTask` vào `DailyTaskModel`.
+2. Mỗi dòng mang `id`, `progress`, `targetProgress` và `rewardClaimed`. `SCDailyTaskUpdate` cập nhật một dòng; `SCDailyTaskReset` và `SCDailyWeeklyReset` làm mới kỳ tương ứng.
+3. Nếu chưa đạt target, `DailyTaskItem` lấy `type` từ `DailyTaskCfg`, đổi sang `JumpModuleId`, rồi gọi `JumpProxy.jumpToModule`.
+4. Nếu đạt target nhưng chưa nhận, client gửi `DrawDailyTaskRewardRequest` kèm `id`.
+
+## Map taskId sang luồng điều hướng trong client
+
+| taskId | Mục trong AutoDock | JumpModuleId | Luồng client đã xác định |
+|---:|---|---:|---|
+| 1001 | Đăng nhập | 0 | Mở TaskView qua JumpModuleId 9 với args[0]=1 để chọn tab nhiệm vụ ngày; sau đó thao tác task 1001 mới route sang scene chính tuyến (module 0). Task hoàn thành khi login game. |
+| 1002 | Chiêu mộ Anh Hùng | 3 | Kiểm tra tòa nhà Broadcast rồi mở tuyển Anh Hùng |
+| 1003 | Chiến đấu Thử Thách | 12 | Kiểm tra module chính tuyến rồi mở scene Stage |
+| 1004 | Thưởng vắng mặt Thử Thách | 7 | Kiểm tra module chính tuyến rồi mở Offline Reward |
+| 1005 | Đấu Trường | 5 | Qua sea scene tới tòa Arena |
+| 1006 | Đổi | 8 | Kiểm tra module điểm vàng, gửi ClickGoldInfoRequest rồi mở popup |
+| 1007 | Cửa Hàng Giảm Giá | 14 | Qua sea scene tới Shop với nhánh Discount |
+| 1008 | Giao Dịch | 25 | Qua sea scene tới tòa Trade Ship |
+| 1009 | Boss AI | 45 | Kiểm tra Trial rồi mở Trial Hero Experience |
+| 1010 | Cướp Biển | 33 | Mở world; cần Fleet và world đã mở, chọn mục tiêu pirate phù hợp |
+| 1011 | Tình Báo Liên Minh | 64 | Kiểm tra Alliance Intel rồi mở Radar |
+| 1012 | Chiêu Mộ quân cho thành phố Liên Minh | 32 | Kiểm tra Alliance rồi mở Guild Orders |
+| 1013 | Trợ Giúp đồng minh | 22 | Kiểm tra Alliance rồi mở Guild Help |
+| 1014 | Yêu cầu Trợ Giúp | 23 | Kiểm tra Alliance rồi mở My Help Requests |
+| 1015 | Tranh Đoạt Thành Trì | 44 | Mở world và chọn thành địch theo declaration hoặc thành lân cận |
+| 1016 | Săn Kho Báu Phiêu Lưu | 79 | Qua Museum flow rồi mở Museum Exploration |
+| 1017 | Đấu Điểm | 66 | Kiểm tra Cross Server League; dòng bị ẩn nếu league chưa mở |
+| — | Tiêu hao Thể Lực trong Hợp Nhất Nơi Trú Ẩn | — | Không có trong `DailyTaskCfg` của client 1.2.4; cần đối chiếu nguồn live/update |
+
+## Quy tắc task đăng nhập 1001
+
+- Khi snapshot authoritative có task `1001`, ghi nhận task đang hiện diện.
+- Nếu task đã từng hiện trong cùng kỳ ngày rồi biến mất khỏi snapshot authoritative, đánh dấu `Done` và bỏ qua khi quest đang bật. Snapshot đầu tiên không có task thì giữ trạng thái `Unknown`, không tự kết luận hoàn tất.
+- `DailyQuestPresenceTracker` giữ dấu vết trong bộ nhớ của tiến trình; caller phải cung cấp task IDs, kỳ ngày và trạng thái enabled từ connector game. Hiện AutoDock chưa có connector đó, nên quy tắc đã được mô hình hóa nhưng chưa chạy trong runtime.
+
+## Giới hạn đã xác minh
+
+Các route ở trên là route nội bộ Cocos. Gói cài không khai báo public IPC/provider cho gọi `JumpProxy`, và app không debuggable (`run-as` bị từ chối). Vì vậy AutoDock có map tĩnh của client, nhưng chưa có connector để nhận live protobuf state hoặc gọi các route nội bộ. Không gửi `DrawDailyTaskRewardRequest` hay lệnh điều hướng từ AutoDock cho tới khi transport/adapter được xác minh.

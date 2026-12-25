@@ -1,4 +1,4 @@
-namespace AutoDock.DailyQuests;
+namespace AutoDock.NhiemVuNgay;
 
 public sealed record DailyQuestOption(string Id, string Title);
 

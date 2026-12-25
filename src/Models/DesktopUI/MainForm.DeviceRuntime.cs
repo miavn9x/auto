@@ -29,6 +29,7 @@ internal sealed partial class MainForm
 
     private async Task QueueRuntimeCheckAsync(DeviceRow row)
     {
+        if (shuttingDown) return;
         var serial = row.CurrentSerial;
         if (serial is null)
         {
@@ -49,6 +50,7 @@ internal sealed partial class MainForm
 
     private async Task CheckGameRuntimeAsync(DeviceRow row, string? queuedSerial = null)
     {
+        if (shuttingDown) return;
         if (queuedSerial is not null &&
             (row.CurrentSerialAmbiguous ||
              !string.Equals(row.CurrentSerial, queuedSerial, StringComparison.OrdinalIgnoreCase)))
@@ -61,6 +63,7 @@ internal sealed partial class MainForm
                 ? new GameRuntimeSnapshot(GameRuntimeState.Disconnected, null, null, false,
                     "Không có serial ADB hiện tại cho hồ sơ giả lập này.")
                 : await gameRuntimeMonitor.CheckAsync(row.CurrentSerial, row.GameInstalled);
+        if (shuttingDown) return;
         var recovery = row.Selected ? GetGameRecoveryState(row.Key) : null;
         if (row.Selected) ReportAutoUnsupported(row);
 
@@ -89,8 +92,11 @@ internal sealed partial class MainForm
             await ObserveAccountConflictAsync(row, snapshot);
         else if (row.AccountConflictRestartCancellation is not null)
             CancelAccountConflictRestart(row);
+        if (shuttingDown) return;
         if (snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.CloseEventBanner)
             await HandleEventBannerAsync(row, snapshot);
+        if (shuttingDown) return;
+        if (shuttingDown) return;
         if (recovery is null) return;
 
         if (snapshot.State == GameRuntimeState.Running)
@@ -399,7 +405,7 @@ internal sealed partial class MainForm
 
     private async Task RefreshDevicesAsync()
     {
-        if (scanning) return;
+        if (scanning || shuttingDown) return;
         scanning = true;
         adbBadge.Text = "ADB · Đang quét";
         adbBadge.ForeColor = TextMuted;
@@ -407,6 +413,7 @@ internal sealed partial class MainForm
         try
         {
             var found = (await new AdbDeviceService(AdbPath).DiscoverAsync()).ToArray();
+            if (shuttingDown) return;
             var observations = found.Select(device =>
             {
                 var serials = device.Aliases.Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -458,6 +465,7 @@ internal sealed partial class MainForm
                 }
             }).ToArray();
             await Task.WhenAll(checks);
+            if (shuttingDown) return;
 
             var previousActive = activeDeviceKey;
             if (activeDeviceKey is not null && rows.All(r => r.Key != activeDeviceKey))
@@ -469,7 +477,7 @@ internal sealed partial class MainForm
             {
                 UpdateActiveDeviceBadge();
                 leftListPanel.Invalidate();
-                if (!showingActivities) RebuildConfigurationPanel();
+                if (activeLeftPanelTab == LeftPanelTab.Configuration) RebuildConfigurationPanel();
                 RenderActiveLogs();
             }
 

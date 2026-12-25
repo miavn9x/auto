@@ -33,8 +33,9 @@ internal sealed partial class MainForm
 
     private void HideToBackground()
     {
-        ShowInTaskbar = false;
+        if (!Visible && !ShowInTaskbar) return;
         Hide();
+        ShowInTaskbar = false;
         if (trayHintShown || trayIcon is null) return;
         trayHintShown = true;
         trayIcon.ShowBalloonTip(
@@ -61,9 +62,16 @@ internal sealed partial class MainForm
 
     private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
     {
-        if (exitRequested || e.CloseReason != CloseReason.UserClosing) return;
-        e.Cancel = true;
-        HideToBackground();
+        if (!exitRequested && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            HideToBackground();
+            return;
+        }
+
+        shuttingDown = true;
+        refreshTimer.Stop();
+        foreach (var row in rows) CancelAccountConflictRestart(row);
     }
 
     private void DisposeBackgroundMode()

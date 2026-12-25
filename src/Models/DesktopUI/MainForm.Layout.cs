@@ -188,9 +188,13 @@ internal sealed partial class MainForm
             Margin = new Padding(0)
         };
         activitiesTab = new TabButtonControl("ACTIVITIES", true);
-        activitiesTab.Click += (_, _) => SwitchLeftTab(true);
+        activitiesTab.Click += (_, _) => SwitchLeftTab(LeftPanelTab.Activities);
         configurationTab = new TabButtonControl("CẤU HÌNH", false);
-        configurationTab.Click += (_, _) => SwitchLeftTab(false);
+        configurationTab.Click += (_, _) =>
+        {
+            selectedActivitySettingsTitle = null;
+            SwitchLeftTab(LeftPanelTab.Configuration);
+        };
         tabBar.Controls.Add(activitiesTab);
         tabBar.Controls.Add(configurationTab);
 
@@ -272,22 +276,22 @@ internal sealed partial class MainForm
         return split;
     }
 
-    private void SwitchLeftTab(bool showActivities)
+    private void SwitchLeftTab(LeftPanelTab tab)
     {
-        showingActivities = showActivities;
-        if (activitiesTab is not null) activitiesTab.IsActive = showActivities;
-        if (configurationTab is not null) configurationTab.IsActive = !showActivities;
+        activeLeftPanelTab = tab;
+        if (activitiesTab is not null) activitiesTab.IsActive = tab == LeftPanelTab.Activities;
+        if (configurationTab is not null) configurationTab.IsActive = tab == LeftPanelTab.Configuration;
         hoveredActivityIndex = -1;
         hoveredActivitySettingsIndex = -1;
         leftListPanel.Cursor = Cursors.Default;
         leftListPanel.AutoScrollPosition = Point.Empty;
-        leftListPanel.Visible = showActivities;
-        configurationPanel.Visible = !showActivities;
-        if (showActivities)
+        leftListPanel.Visible = tab == LeftPanelTab.Activities;
+        configurationPanel.Visible = tab == LeftPanelTab.Configuration;
+        if (tab == LeftPanelTab.Activities)
         {
             leftListPanel.Invalidate();
         }
-        else
+        else if (tab == LeftPanelTab.Configuration)
         {
             RebuildConfigurationPanel();
         }
