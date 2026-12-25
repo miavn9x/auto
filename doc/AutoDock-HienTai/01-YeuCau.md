@@ -33,7 +33,7 @@ Nguồn phải trả danh sách đủ mọi nhiệm vụ, bao gồm ID ổn đ�
 
 ## Không nằm trong phạm vi
 
-- Macro, script chạm, tọa độ, image template, screenshot loop, OCR, pixel detection.
+- Macro, script chạm hoặc ảnh/OCR để đọc trạng thái nhiệm vụ hay thực hiện nhiệm vụ. Ngoại lệ riêng theo yêu cầu người dùng: dò mẫu popup thông báo sự kiện lúc vào game và chạm checkbox/nút điều hướng để đóng popup; không dùng ngoại lệ này cho nhiệm vụ.
 - Đọc RAM, root, Frida/hook, patch/repack game, giải mã hoặc giả mạo giao thức riêng.
 - Đoán nhiệm vụ bằng tiêu đề, thứ tự dòng, ký hiệu `D01`–`D18` hoặc số cổng.
 - Tự thao tác có phí hay có hậu quả tài khoản khi chưa có xác nhận chính sách.
@@ -48,3 +48,16 @@ Chỉ gọi là đọc nền đạt khi ba lần khởi động lạnh đều đ
 
 Chỉ gọi là thực thi đạt khi một action miễn phí trong môi trường được phép có ID/chi phí rõ, có phản hồi/đối soát mới, dừng an toàn khi sai session hoặc mất kết nối, và không tạo gửi lặp khi phản hồi bị mất. Chưa đạt cổng đọc thì không triển khai cổng ghi.
 
+
+## Tính năng restart sau đăng nhập ở thiết bị khác
+
+- Cài đặt theo từng hồ sơ giả lập, mặc định tắt. Checkbox và số phút chờ nằm trên cùng một hàng; delay giới hạn 1–120 phút, mặc định 5 phút.
+- Trigger là popup đã quan sát có dòng `Tài khoản của bạn đã đăng nhập trên thiết bị khác` và nút `Khởi Động Lại`. Chỉ khi cả hai mẫu giao diện đúng vị trí cùng khớp mới lên lịch.
+- Hết delay thì enqueue theo serial; kiểm tra setting, serial duy nhất, game còn foreground với cùng PID và popup vẫn khớp lần nữa rồi mới chạm nút restart. Nếu popup biến mất, PID/serial đổi hoặc setting tắt thì bỏ qua/hủy.
+- Không thêm ngẫu nhiên nhằm giả thao tác người dùng.
+
+## Cài đặt chức năng Làm nhiệm vụ ngày
+
+- Trong ACTIVITIES, mục `Đọc nhiệm vụ ngày` được đổi thành `Làm nhiệm vụ ngày`. Gear của mỗi dòng mở tab CẤU HÌNH tại cài đặt riêng của hoạt động.
+- Catalog được chép thủ công từ toàn bộ bảng Nhiệm Vụ Hàng Ngày đang hiện trong game ngày 25/12/2026, gồm 18 tên: Tham gia Tranh Đoạt Thành Trì; Đăng nhập; Chiêu Mộ Anh Hùng; Chiến đấu trong Thử Thách; Nhận thưởng Vắng Mặt Thử Thách; Hoàn thành trận đấu Đấu Trường; Đổi; Mua hàng tại Cửa Hàng Giảm Giá; Bắt đầu Giao Dịch; Thử Thách Boss AI; Quét đội quân Cướp Biển; Hoàn Thành Tình Báo Liên Minh; Chiêu Mộ quân cho thành phố Liên Minh; Trợ Giúp đồng minh; Yêu Cầu Trợ Giúp từ đồng minh; Săn Kho Báu Phiêu Lưu; thử thách Đấu Điểm; tiêu hao Thể Lực trong Hợp Nhất Nơi Trú Ẩn.
+- CẤU HÌNH hiển thị checkbox cho từng quest. Lựa chọn được lưu theo hồ sơ thiết bị trong `EnabledDailyQuestIds`. Checkbox lọc/cấu hình nhiệm vụ; chưa phải connector đọc tiến độ hay executor thao tác game.

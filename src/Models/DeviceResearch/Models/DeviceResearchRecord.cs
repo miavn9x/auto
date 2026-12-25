@@ -12,6 +12,10 @@ public sealed class DeviceResearchRecord
     public string LastKnownState { get; set; } = "OFFLINE";
     public string Game { get; set; } = "Chưa cài";
     public string[] EnabledActivities { get; set; } = [];
+    public string[] EnabledDailyQuestIds { get; set; } = [];
+    public bool CloseEventBanner { get; set; }
+    public bool RestartAfterOtherDeviceLogin { get; set; }
+    public int OtherDeviceLoginRestartDelayMinutes { get; set; } = 5;
     public string? BlueStacksInstanceName { get; set; }
     public bool AutoRequested { get; set; }
     public int Order { get; set; }

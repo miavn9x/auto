@@ -5,6 +5,7 @@ using AutoDock.DeviceResearch.Models;
 using AutoDock.DeviceResearch.Persistence;
 using AutoDock.DeviceResearch.Services;
 using AutoDock.EmulatorControl.Services;
+using AutoDock.EmulatorControl.Models;
 using AutoDock.V2.Services;
 
 namespace AutoDock.App;
@@ -13,6 +14,7 @@ internal sealed partial class MainForm
 {
     private void RemoveDeviceRow(DeviceRow row)
     {
+        CancelAccountConflictRestart(row);
         deviceResearchService.Remove(row.Key);
         startRequestedKeys.Remove(row.Key);
         unsupportedAutoLoggedKeys.Remove(row.Key);
@@ -104,7 +106,7 @@ internal sealed partial class MainForm
         AddLog($"Đã nhận yêu cầu auto cho {row.Name}.", row);
         if (row.State == "ONLINE")
         {
-            await CheckGameRuntimeAsync(row);
+            await QueueRuntimeCheckAsync(row);
             return;
         }
         if (row.State == "OFFLINE")
@@ -150,7 +152,17 @@ internal sealed partial class MainForm
     private async Task StartEmulatorAsync(DeviceRow row)
     {
         row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
-        var result = blueStacksInstances.Start(row.Profile.BlueStacksInstanceName);
+        var serial = row.CurrentSerial;
+        EmulatorCommandResult result;
+        if (serial is null)
+        {
+            result = blueStacksInstances.Start(row.Profile.BlueStacksInstanceName);
+        }
+        else
+        {
+            result = await deviceOperations.EnqueueAsync(serial, () =>
+                Task.FromResult(blueStacksInstances.Start(row.Profile.BlueStacksInstanceName)));
+        }
         AddLog(result.Message, row);
         if (result.Succeeded && row.Selected) startRequestedKeys.Add(row.Key);
         if (result.Succeeded) await RefreshDevicesAsync();
@@ -167,7 +179,11 @@ internal sealed partial class MainForm
         }
         row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         deviceListPanel.Invalidate();
-        var result = await blueStacksInstances.StopAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials);
+        var serial = row.CurrentSerial;
+        var result = serial is null
+            ? await blueStacksInstances.StopAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials)
+            : await deviceOperations.EnqueueAsync(serial,
+                () => blueStacksInstances.StopAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials));
         AddLog(result.Message, row);
         if (result.Succeeded) await RefreshDevicesAsync();
     }
@@ -176,7 +192,11 @@ internal sealed partial class MainForm
     {
         row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         if (row.Selected) startRequestedKeys.Add(row.Key);
-        var result = await blueStacksInstances.RestartAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials);
+        var serial = row.CurrentSerial;
+        var result = serial is null
+            ? await blueStacksInstances.RestartAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials)
+            : await deviceOperations.EnqueueAsync(serial,
+                () => blueStacksInstances.RestartAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials));
         AddLog(result.Message, row);
         if (!result.Succeeded) startRequestedKeys.Remove(row.Key);
         if (result.Succeeded) await RefreshDevicesAsync();

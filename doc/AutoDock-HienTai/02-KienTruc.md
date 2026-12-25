@@ -48,6 +48,10 @@ Semantic executor chỉ tồn tại khi được xác minh. Lệnh đầu vào l
 
 Đã có `GameState`, `QuestState`, JSON reader ngoại tuyến, `UnverifiedGameStateReader`, `QuestStateMachine` và UI shell. Chưa có ADB adapter ở v2, supported game connector, semantic executor, coordinator/queue, SQLite journal hay màn hình dữ liệu thật. V1.1 có ADB và các thao tác ảnh/macro nhưng nằm trong `Legacy`, không tái sử dụng các capability bị loại.
 
+## Banner sự kiện khi vào game
+
+Theo yêu cầu người dùng, mỗi hồ sơ giả lập có tùy chọn `CloseEventBanner`, mặc định tắt. Khi bật, AutoDock dò mẫu hình ảnh của banner đã quan sát; nếu khớp, chọn `Không hiển thị lại hôm nay` khi checkbox chưa tick, bấm `Đi Đến Sự Kiện`, xác nhận nút quay lại, rồi quay về game. Mẫu không khớp thì không gửi chạm. Đây là ngoại lệ chỉ dành cho banner thông báo khởi động, không phải connector nhiệm vụ hoặc semantic executor. Mẫu hiện được xác nhận ở độ phân giải 1080×1920; thay đổi layout/ngôn ngữ có thể khiến tính năng dừng an toàn và cần cập nhật mẫu.
+
 ## Bằng chứng khảo sát đã ghi
 
 Một lần khảo sát BlueStacks Android 9, game 1.2.4, package `com.thegioinuoc.vn`, ABI x86_64 ghi nhận UI tree có 5 node nhưng 0 node có label/clickable khi xem nhiệm vụ. ADB shell uid 2000 không đọc được `/proc/<pid>/maps`; `run-as` không hoạt động vì package không debuggable. Hai lệnh chẩn đoán tuần tự (độ phân giải + foreground package) có p50 khoảng 167 ms, p95 khoảng 184 ms trên cấu hình đó. Đây là bằng chứng cục bộ của lần đo, không khái quát mọi bản BlueStacks/game.
@@ -65,3 +69,11 @@ Một lần khảo sát BlueStacks Android 9, game 1.2.4, package `com.thegioinu
 - Đã mở app bằng package launcher, PID 20465 ở com.cocos.game.AppActivity. Package Manager chỉ liệt kê launcher/deep-link và provider của AndroidX/Firebase/Facebook/EwFileProvider; chưa thấy provider công khai trả trạng thái nhiệm vụ.
 - Đọc logcat giới hạn theo PID sau khi mở app: 438 dòng, không có từ khóa nhiệm vụ chính xác. Log không chứng minh game không gửi state nội bộ; chỉ xác nhận chưa có quest snapshot trong log hệ thống.
 - Không hook tiến trình, cài chứng chỉ proxy hay thu payload mạng. Kết luận hiện tại: chưa có nguồn đọc nhiệm vụ được hỗ trợ/xác minh; giữ UnverifiedGameStateReader ở Unsupported.
+
+## Account conflict restart đã nối trong runtime
+
+`GameAccountConflictService` chụp màn hình 9:16 và so khớp hai mẫu được cắt từ popup test người dùng cung cấp: dòng thông báo đăng nhập trên thiết bị khác và nút Khởi Động Lại. `MainForm.DeviceRuntime` chỉ lên lịch nếu cài đặt hồ sơ bật và game foreground. Delay không giữ hàng đợi; sau delay tác vụ vào `DeviceOperationCoordinator`, xác minh serial/PID/trạng thái và dò popup lại trước khi tap. Mẫu không khớp hoặc trạng thái đổi thì dừng an toàn.
+
+## Gear hoạt động và cấu hình quest ngày
+
+Click gear cạnh một hoạt động trong ACTIVITIES sẽ chuyển sang CẤU HÌNH và mở phần cài đặt của hoạt động đó. Với `Làm nhiệm vụ ngày`, checkbox lấy tên từ `DailyQuests/DailyQuestCatalog.cs`; lựa chọn lưu riêng vào `DeviceResearchRecord.EnabledDailyQuestIds`. Danh sách tên được quan sát thủ công từ bảng Daily Quests hiện tại, không dùng để suy ra tiến độ hoặc tự động thao tác nhiệm vụ.

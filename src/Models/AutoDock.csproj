@@ -14,5 +14,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Legacy\**\*.cs" />
+    <EmbeddedResource Include="GameConnection\Resources\*.png" />
   </ItemGroup>
 </Project>

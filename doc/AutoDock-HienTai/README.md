@@ -26,9 +26,15 @@ Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét m
 
 ## Nguyên tắc bắt buộc
 
-1. Không đưa macro, input tọa độ, ảnh, OCR hay pixel matching trở lại.
+1. Không dùng macro, input tọa độ, ảnh, OCR hay pixel matching để đọc trạng thái hoặc thực hiện nhiệm vụ. Ngoại lệ theo yêu cầu người dùng: dò mẫu banner sự kiện lúc vào game và đóng nó bằng checkbox/nút điều hướng đã quan sát.
 2. Không coi cổng ADB là danh tính nhân vật; phiên phải được gắn với server/character/session/period từ nguồn đáng tin.
 3. Không hiển thị dữ liệu fixture như trạng thái thật.
 4. Không gửi hành động nếu không có lệnh ngữ nghĩa được hỗ trợ, hiểu rõ phí và có cách đối soát kết quả.
 5. Khi thiếu nguồn đọc hoặc kết quả mơ hồ, dừng nhánh tương ứng và giải thích lý do.
 
+
+## Tính năng vừa thêm
+
+Tab CẤU HÌNH có lựa chọn đóng banner và lựa chọn restart khi popup báo tài khoản đăng nhập ở thiết bị khác, mỗi lựa chọn gói trên một hàng. Tính năng restart nhận diện riêng popup test đã quan sát, chờ delay cài đặt rồi xếp nút Khởi Động Lại vào hàng đợi theo serial; setting mặc định tắt.
+
+Tab ACTIVITIES có gear theo từng hoạt động. Gear mở cài đặt hoạt động trong CẤU HÌNH. Mục `Làm nhiệm vụ ngày` có checkbox cho 18 tên quest đã chép từ bảng Daily Quests; lựa chọn lưu riêng theo hồ sơ giả lập. Việc lưu lựa chọn này chưa tự đọc tiến độ hoặc chạy thao tác trong game.

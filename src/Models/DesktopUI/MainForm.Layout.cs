@@ -189,10 +189,10 @@ internal sealed partial class MainForm
         };
         activitiesTab = new TabButtonControl("ACTIVITIES", true);
         activitiesTab.Click += (_, _) => SwitchLeftTab(true);
-        miscTab = new TabButtonControl("CẤU HÌNH", false);
-        miscTab.Click += (_, _) => SwitchLeftTab(false);
+        configurationTab = new TabButtonControl("CẤU HÌNH", false);
+        configurationTab.Click += (_, _) => SwitchLeftTab(false);
         tabBar.Controls.Add(activitiesTab);
-        tabBar.Controls.Add(miscTab);
+        tabBar.Controls.Add(configurationTab);
 
         activeDeviceBadge.Text = "Chưa chọn giả lập";
         activeDeviceBadge.Dock = DockStyle.Fill;
@@ -212,10 +212,10 @@ internal sealed partial class MainForm
         leftListPanel.MouseMove += LeftList_MouseMove;
         leftListPanel.MouseLeave += (_, _) =>
         {
-            if (hoveredActivityIndex != -1 || hoveredSettingsIndex != -1)
+            if (hoveredActivityIndex != -1 || hoveredActivitySettingsIndex != -1)
             {
                 hoveredActivityIndex = -1;
-                hoveredSettingsIndex = -1;
+                hoveredActivitySettingsIndex = -1;
                 leftListPanel.Cursor = Cursors.Default;
                 leftListPanel.Invalidate();
             }
@@ -223,18 +223,18 @@ internal sealed partial class MainForm
         leftListPanel.MouseClick += LeftList_MouseClick;
         leftListPanel.Resize += (_, _) => leftListPanel.Invalidate();
 
-        miscPanel.Dock = DockStyle.Fill;
-        miscPanel.BackColor = PanelBg;
-        miscPanel.AutoScroll = true;
-        miscPanel.Visible = false;
-        miscPanel.MouseEnter += (_, _) =>
+        configurationPanel.Dock = DockStyle.Fill;
+        configurationPanel.BackColor = PanelBg;
+        configurationPanel.AutoScroll = true;
+        configurationPanel.Visible = false;
+        configurationPanel.MouseEnter += (_, _) =>
         {
-            if (Form.ActiveForm == this) miscPanel.Focus();
+            if (Form.ActiveForm == this) configurationPanel.Focus();
         };
 
         var leftContentHost = new Panel { Dock = DockStyle.Fill, BackColor = PanelBg, Margin = new Padding(0) };
         leftContentHost.Controls.Add(leftListPanel);
-        leftContentHost.Controls.Add(miscPanel);
+        leftContentHost.Controls.Add(configurationPanel);
 
         left.Controls.Add(leftHeader, 0, 0);
         left.Controls.Add(leftContentHost, 0, 1);
@@ -276,20 +276,20 @@ internal sealed partial class MainForm
     {
         showingActivities = showActivities;
         if (activitiesTab is not null) activitiesTab.IsActive = showActivities;
-        if (miscTab is not null) miscTab.IsActive = !showActivities;
+        if (configurationTab is not null) configurationTab.IsActive = !showActivities;
         hoveredActivityIndex = -1;
-        hoveredSettingsIndex = -1;
+        hoveredActivitySettingsIndex = -1;
         leftListPanel.Cursor = Cursors.Default;
         leftListPanel.AutoScrollPosition = Point.Empty;
         leftListPanel.Visible = showActivities;
-        miscPanel.Visible = !showActivities;
+        configurationPanel.Visible = !showActivities;
         if (showActivities)
         {
             leftListPanel.Invalidate();
         }
         else
         {
-            RebuildMiscPanel();
+            RebuildConfigurationPanel();
         }
     }
 

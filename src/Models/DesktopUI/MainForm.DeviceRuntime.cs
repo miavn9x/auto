@@ -27,80 +27,218 @@ internal sealed partial class MainForm
         AddLog("Giả lập đã kết nối; auto nhiệm vụ đang Unsupported vì chưa có connector game đã xác minh.", row);
     }
 
-    private async Task CheckGameRuntimeAsync(DeviceRow row)
+    private async Task QueueRuntimeCheckAsync(DeviceRow row)
     {
-        if (!runtimeCheckInProgressKeys.Add(row.Key)) return;
+        var serial = row.CurrentSerial;
+        if (serial is null)
+        {
+            await CheckGameRuntimeAsync(row);
+            return;
+        }
+        if (!runtimeCheckQueuedKeys.Add(row.Key)) return;
 
         try
         {
-            var snapshot = row.CurrentSerialAmbiguous
-                ? new GameRuntimeSnapshot(GameRuntimeState.AmbiguousSerial, null, null, false,
-                    "Có nhiều serial đang khớp hồ sơ này; bỏ qua để tránh kiểm tra nhầm giả lập.")
-                : row.CurrentSerial is null
-                    ? new GameRuntimeSnapshot(GameRuntimeState.Disconnected, null, null, false,
-                        "Không có serial ADB hiện tại cho hồ sơ giả lập này.")
-                    : await gameRuntimeMonitor.CheckAsync(row.CurrentSerial, row.GameInstalled);
-            var recovery = row.Selected ? GetGameRecoveryState(row.Key) : null;
-            if (row.Selected) ReportAutoUnsupported(row);
-
-            if (recovery is { LastLaunchAccepted: true } &&
-                snapshot.State == GameRuntimeState.Stopped && DateTimeOffset.UtcNow < recovery.RetryAfterUtc)
-            {
-                snapshot = snapshot with
-                {
-                    State = GameRuntimeState.Launching,
-                    Message = "Android đã nhận lệnh mở game; đang chờ tiến trình khởi động."
-                };
-            }
-            if (recovery is { ForegroundRequestAccepted: true } &&
-                snapshot.State == GameRuntimeState.Running && !snapshot.IsForeground &&
-                DateTimeOffset.UtcNow < recovery.ForegroundRetryAfterUtc)
-            {
-                snapshot = snapshot with
-                {
-                    State = GameRuntimeState.Launching,
-                    Message = "Android đã nhận lệnh đưa game lên trước; đang chờ activity game."
-                };
-            }
-
-            SetRuntimeStatus(row, snapshot);
-            if (recovery is null) return;
-
-            if (snapshot.State == GameRuntimeState.Running)
-            {
-                var runningSince = recovery.RunningSinceUtc ??= DateTimeOffset.UtcNow;
-                if (DateTimeOffset.UtcNow - runningSince >= TimeSpan.FromMinutes(1))
-                {
-                    recovery.LaunchAttempts = 0;
-                    recovery.RetryAfterUtc = DateTimeOffset.MinValue;
-                    recovery.Exhausted = false;
-                }
-                if (recovery.LastAnrProcessId is not null && recovery.LastAnrProcessId != snapshot.ProcessId)
-                    recovery.LastAnrProcessId = null;
-                if (snapshot.IsForeground)
-                {
-                    recovery.ForegroundAttempts = 0;
-                    recovery.ForegroundRetryAfterUtc = DateTimeOffset.MinValue;
-                    recovery.ForegroundRequestAccepted = false;
-                    recovery.ForegroundExhausted = false;
-                }
-                else if (!recovery.ForegroundExhausted)
-                {
-                    await BringGameToForegroundAsync(row, snapshot, recovery);
-                }
-                return;
-            }
-
-            recovery.RunningSinceUtc = null;
-            if (snapshot.State == GameRuntimeState.Stopped)
-                await RecoverStoppedGameAsync(row, snapshot, recovery);
-            else if (snapshot.State == GameRuntimeState.AnrRecorded && snapshot.ProcessId is not null)
-                await RecoverAnrGameAsync(row, snapshot, recovery);
+            await deviceOperations.EnqueueAsync(serial, () => CheckGameRuntimeAsync(row, serial));
         }
         finally
         {
-            runtimeCheckInProgressKeys.Remove(row.Key);
+            runtimeCheckQueuedKeys.Remove(row.Key);
         }
+    }
+
+    private async Task CheckGameRuntimeAsync(DeviceRow row, string? queuedSerial = null)
+    {
+        if (queuedSerial is not null &&
+            (row.CurrentSerialAmbiguous ||
+             !string.Equals(row.CurrentSerial, queuedSerial, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var snapshot = row.CurrentSerialAmbiguous
+            ? new GameRuntimeSnapshot(GameRuntimeState.AmbiguousSerial, null, null, false,
+                "Có nhiều serial đang khớp hồ sơ này; bỏ qua để tránh kiểm tra nhầm giả lập.")
+            : row.CurrentSerial is null
+                ? new GameRuntimeSnapshot(GameRuntimeState.Disconnected, null, null, false,
+                    "Không có serial ADB hiện tại cho hồ sơ giả lập này.")
+                : await gameRuntimeMonitor.CheckAsync(row.CurrentSerial, row.GameInstalled);
+        var recovery = row.Selected ? GetGameRecoveryState(row.Key) : null;
+        if (row.Selected) ReportAutoUnsupported(row);
+
+        if (recovery is { LastLaunchAccepted: true } &&
+            snapshot.State == GameRuntimeState.Stopped && DateTimeOffset.UtcNow < recovery.RetryAfterUtc)
+        {
+            snapshot = snapshot with
+            {
+                State = GameRuntimeState.Launching,
+                Message = "Android đã nhận lệnh mở game; đang chờ tiến trình khởi động."
+            };
+        }
+        if (recovery is { ForegroundRequestAccepted: true } &&
+            snapshot.State == GameRuntimeState.Running && !snapshot.IsForeground &&
+            DateTimeOffset.UtcNow < recovery.ForegroundRetryAfterUtc)
+        {
+            snapshot = snapshot with
+            {
+                State = GameRuntimeState.Launching,
+                Message = "Android đã nhận lệnh đưa game lên trước; đang chờ activity game."
+            };
+        }
+
+        SetRuntimeStatus(row, snapshot);
+        if (snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.RestartAfterOtherDeviceLogin)
+            await ObserveAccountConflictAsync(row, snapshot);
+        else if (row.AccountConflictRestartCancellation is not null)
+            CancelAccountConflictRestart(row);
+        if (snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.CloseEventBanner)
+            await HandleEventBannerAsync(row, snapshot);
+        if (recovery is null) return;
+
+        if (snapshot.State == GameRuntimeState.Running)
+        {
+            var runningSince = recovery.RunningSinceUtc ??= DateTimeOffset.UtcNow;
+            if (DateTimeOffset.UtcNow - runningSince >= TimeSpan.FromMinutes(1))
+            {
+                recovery.LaunchAttempts = 0;
+                recovery.RetryAfterUtc = DateTimeOffset.MinValue;
+                recovery.Exhausted = false;
+            }
+            if (recovery.LastAnrProcessId is not null && recovery.LastAnrProcessId != snapshot.ProcessId)
+                recovery.LastAnrProcessId = null;
+            if (snapshot.IsForeground)
+            {
+                recovery.ForegroundAttempts = 0;
+                recovery.ForegroundRetryAfterUtc = DateTimeOffset.MinValue;
+                recovery.ForegroundRequestAccepted = false;
+                recovery.ForegroundExhausted = false;
+            }
+            else if (!recovery.ForegroundExhausted)
+            {
+                await BringGameToForegroundAsync(row, snapshot, recovery);
+            }
+            return;
+        }
+
+        recovery.RunningSinceUtc = null;
+        if (snapshot.State == GameRuntimeState.Stopped)
+            await RecoverStoppedGameAsync(row, snapshot, recovery);
+        else if (snapshot.State == GameRuntimeState.AnrRecorded && snapshot.ProcessId is not null)
+            await RecoverAnrGameAsync(row, snapshot, recovery);
+    }
+
+    private async Task HandleEventBannerAsync(DeviceRow row, GameRuntimeSnapshot snapshot)
+    {
+        if (snapshot.ProcessId is null || snapshot.Serial is null) return;
+        if (row.EventBannerCheckProcessId != snapshot.ProcessId)
+        {
+            row.EventBannerCheckProcessId = snapshot.ProcessId;
+            row.EventBannerHandledProcessId = null;
+            row.EventBannerCheckUntilUtc = DateTimeOffset.UtcNow.AddSeconds(30);
+            row.EventBannerLastMessage = null;
+        }
+        if (row.EventBannerHandledProcessId == snapshot.ProcessId ||
+            DateTimeOffset.UtcNow > row.EventBannerCheckUntilUtc)
+            return;
+
+        var result = await gameEventBannerService.TryCloseAsync(snapshot.Serial);
+        if (result.Status == EventBannerStatus.NotFound) return;
+
+        if (result.Status is EventBannerStatus.Closed or EventBannerStatus.CouldNotConfirm)
+            row.EventBannerHandledProcessId = snapshot.ProcessId;
+
+        if (row.EventBannerLastMessage == result.Message) return;
+        row.EventBannerLastMessage = result.Message;
+        AddLog(result.Message, row);
+    }
+
+    private async Task ObserveAccountConflictAsync(DeviceRow row, GameRuntimeSnapshot snapshot)
+    {
+        if (snapshot.ProcessId is null || snapshot.Serial is null) return;
+        if (row.AccountConflictHandledProcessId == snapshot.ProcessId) return;
+        if (row.AccountConflictHandledProcessId is not null && row.AccountConflictHandledProcessId != snapshot.ProcessId)
+            row.AccountConflictHandledProcessId = null;
+        if (row.AccountConflictRestartCancellation is not null)
+        {
+            if (string.Equals(row.AccountConflictPendingProcessId, snapshot.ProcessId, StringComparison.Ordinal)) return;
+            CancelAccountConflictRestart(row);
+        }
+
+        try
+        {
+            if (!await gameAccountConflictService.IsRestartDialogVisibleAsync(snapshot.Serial)) return;
+
+            var cancellation = new CancellationTokenSource();
+            row.AccountConflictRestartCancellation = cancellation;
+            row.AccountConflictPendingProcessId = snapshot.ProcessId;
+            var delayMinutes = Math.Clamp(row.Profile.OtherDeviceLoginRestartDelayMinutes, 1, 120);
+            AddLog($"Đã nhận diện đúng popup tài khoản đăng nhập ở thiết bị khác; sẽ bấm Khởi Động Lại sau {delayMinutes} phút nếu popup và PID vẫn còn.", row);
+            _ = RunAccountConflictRestartAsync(row, snapshot.Serial, snapshot.ProcessId, delayMinutes, cancellation);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            AddLog("Không quét được popup đăng nhập thiết bị khác: " + ex.Message, row);
+        }
+    }
+
+    private async Task RunAccountConflictRestartAsync(
+        DeviceRow row,
+        string serial,
+        string processId,
+        int delayMinutes,
+        CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMinutes(delayMinutes), cancellation.Token);
+            await deviceOperations.EnqueueAsync(serial, async () =>
+            {
+                if (cancellation.IsCancellationRequested ||
+                    !row.Profile.RestartAfterOtherDeviceLogin ||
+                    !string.Equals(row.CurrentSerial, serial, StringComparison.OrdinalIgnoreCase) ||
+                    row.CurrentSerialAmbiguous ||
+                    !string.Equals(row.AccountConflictPendingProcessId, processId, StringComparison.Ordinal))
+                    return;
+
+                var current = await gameRuntimeMonitor.CheckAsync(serial, row.GameInstalled, cancellation.Token);
+                if (current.State != GameRuntimeState.Running || !current.IsForeground || current.ProcessId != processId)
+                {
+                    AddLog("Bỏ qua restart: tiến trình game hoặc màn hình đã đổi trước khi hết thời gian chờ.", row);
+                    return;
+                }
+
+                var result = await gameAccountConflictService.TryPressRestartAsync(serial, cancellation.Token);
+                if (result.Status == AccountConflictStatus.RestartPressed)
+                    row.AccountConflictHandledProcessId = processId;
+                if (result.Status == AccountConflictStatus.NotFound)
+                    AddLog("Bỏ qua restart: popup tài khoản khác đã biến mất hoặc không còn khớp mẫu.", row);
+                else
+                    AddLog(result.Message, row);
+            }, cancellation.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // The setting, delay, serial, or game session changed while the delayed action was pending.
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            AddLog("Không hoàn tất được restart sau popup tài khoản khác: " + ex.Message, row);
+        }
+        finally
+        {
+            if (ReferenceEquals(row.AccountConflictRestartCancellation, cancellation))
+            {
+                row.AccountConflictRestartCancellation = null;
+                row.AccountConflictPendingProcessId = null;
+            }
+            cancellation.Dispose();
+        }
+    }
+
+    private static void CancelAccountConflictRestart(DeviceRow row)
+    {
+        var cancellation = row.AccountConflictRestartCancellation;
+        row.AccountConflictRestartCancellation = null;
+        row.AccountConflictPendingProcessId = null;
+        cancellation?.Cancel();
     }
 
     private async Task BringGameToForegroundAsync(
@@ -299,7 +437,7 @@ internal sealed partial class MainForm
                 if (row.State == "ONLINE")
                 {
                     startRequestedKeys.Remove(row.Key);
-                    await CheckGameRuntimeAsync(row);
+                    await QueueRuntimeCheckAsync(row);
                 }
                 else if (row.State == "OFFLINE")
                 {
@@ -325,14 +463,13 @@ internal sealed partial class MainForm
             if (activeDeviceKey is not null && rows.All(r => r.Key != activeDeviceKey))
             {
                 activeDeviceKey = null;
-                selectedConfigActivity = null;
             }
 
             if (previousActive != activeDeviceKey)
             {
                 UpdateActiveDeviceBadge();
                 leftListPanel.Invalidate();
-                if (!showingActivities) RebuildMiscPanel();
+                if (!showingActivities) RebuildConfigurationPanel();
                 RenderActiveLogs();
             }
 

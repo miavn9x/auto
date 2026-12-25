@@ -74,8 +74,8 @@ internal sealed partial class MainForm
             if (owner.leftListPanel.Visible && IsInside(owner.leftListPanel, cursor))
                 return owner.leftListPanel.ScrollByDelta(delta);
 
-            if (owner.miscPanel.Visible && IsInside(owner.miscPanel, cursor))
-                return ScrollPanel(owner.miscPanel, delta);
+            if (owner.configurationPanel.Visible && IsInside(owner.configurationPanel, cursor))
+                return ScrollPanel(owner.configurationPanel, delta);
 
             return false;
         }
@@ -156,6 +156,13 @@ internal sealed partial class MainForm
         public bool CurrentSerialAmbiguous { get; set; }
         public bool GameInstalled => !string.Equals(Profile.Game, "Chưa cài", StringComparison.OrdinalIgnoreCase);
         public GameRuntimeSnapshot? RuntimeStatus { get; set; }
+        public string? EventBannerCheckProcessId { get; set; }
+        public string? EventBannerHandledProcessId { get; set; }
+        public string? EventBannerLastMessage { get; set; }
+        public DateTimeOffset EventBannerCheckUntilUtc { get; set; }
+        public string? AccountConflictPendingProcessId { get; set; }
+        public string? AccountConflictHandledProcessId { get; set; }
+        public CancellationTokenSource? AccountConflictRestartCancellation { get; set; }
         public List<ActivityItem> Activities { get; } = activities;
         public List<string> Logs { get; } = [];
     }

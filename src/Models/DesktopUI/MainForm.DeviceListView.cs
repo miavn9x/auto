@@ -134,7 +134,7 @@ internal sealed partial class MainForm
 
     private static List<ActivityItem> CreateDefaultActivities() =>
     [
-        new("Đọc nhiệm vụ ngày", "N/A", "Chưa có connector game"),
+        new("Làm nhiệm vụ ngày", "N/A", "Chưa có executor nhiệm vụ đã xác minh"),
         new("Theo dõi tiến độ nền", "N/A", "Chưa có nguồn đọc"),
         new("Tự làm mục tiêu", "N/A", "Chưa có executor"),
         new("Nhận thưởng", "N/A", "Chưa xác minh")
@@ -164,12 +164,10 @@ internal sealed partial class MainForm
     {
         if (activeDeviceKey == key) return;
         activeDeviceKey = key;
-        selectedConfigActivity = null;
         hoveredActivityIndex = -1;
-        hoveredSettingsIndex = -1;
         UpdateActiveDeviceBadge();
         leftListPanel.Invalidate();
-        if (!showingActivities) RebuildMiscPanel();
+        if (!showingActivities) RebuildConfigurationPanel();
         RenderActiveLogs();
     }
 

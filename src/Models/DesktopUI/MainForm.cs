@@ -29,21 +29,13 @@ internal sealed partial class MainForm : Form
     private readonly List<DeviceRow> rows = [];
     private readonly HashSet<string> startRequestedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> unsupportedAutoLoggedKeys = new(StringComparer.Ordinal);
-    private readonly HashSet<string> runtimeCheckInProgressKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> runtimeCheckQueuedKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GameRecoveryState> gameRecoveryStates = new(StringComparer.Ordinal);
     private readonly List<string> globalLogs = [];
-    private readonly List<(string Key, string Value)> miscSettings =
-    [
-        ("Kết nối", "ADB · BlueStacks"),
-        ("Làm mới thiết bị", "5 giây"),
-        ("Chạy nền", "Thu nhỏ/đóng: chạy ngầm trong khay"),
-        ("Nguồn nhiệm vụ", "Chưa có connector game")
-    ];
-
     private readonly System.Windows.Forms.Timer refreshTimer = new() { Interval = 5000 };
     private readonly DoubleBufferedPanel deviceListPanel = new();
     private readonly DoubleBufferedPanel leftListPanel = new();
-    private readonly Panel miscPanel = new();
+    private readonly Panel configurationPanel = new();
     private readonly RichTextBox activityLogBox = new();
     private readonly Label adbBadge = new();
     private readonly Label deviceCountLabel = new();
@@ -53,12 +45,14 @@ internal sealed partial class MainForm : Form
     private readonly BlueStacksInstanceService blueStacksInstances = new();
     private readonly GameRuntimeMonitor gameRuntimeMonitor = new(AdbPath);
     private readonly GameLaunchService gameLauncher = new(AdbPath);
+    private readonly GameEventBannerService gameEventBannerService = new(AdbPath);
+    private readonly GameAccountConflictService gameAccountConflictService = new(AdbPath);
+    private readonly DeviceOperationCoordinator deviceOperations = new();
     private DeviceResearchService deviceResearchService = null!;
     private bool listDirty;
 
     private TabButtonControl? activitiesTab;
-    private TabButtonControl? miscTab;
-    private ActivityItem? selectedConfigActivity;
+    private TabButtonControl? configurationTab;
     private IMessageFilter? wheelFilter;
     private bool showingActivities = true;
     private string? activeDeviceKey;
@@ -66,7 +60,8 @@ internal sealed partial class MainForm : Form
     private int hoveredDeviceDeleteIndex = -1;
     private int hoveredDeviceMenuIndex = -1;
     private int hoveredActivityIndex = -1;
-    private int hoveredSettingsIndex = -1;
+    private int hoveredActivitySettingsIndex = -1;
+    private string? selectedActivitySettingsTitle;
     private string? lastDeviceSummary;
     private string? lastAdbError;
     private bool scanning;

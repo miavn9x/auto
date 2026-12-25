@@ -16,7 +16,7 @@ src/Models/
     Models/             Định danh instance và kết quả lệnh
     Services/           Điều phối thao tác theo đúng instance
     BlueStacks/         Adapter lệnh được xác minh cho BlueStacks cục bộ
-  GameConnection/       ADB discovery và contract đọc trạng thái game
+  GameConnection/       ADB discovery, điều phối thao tác theo serial và contract đọc trạng thái game
   DailyQuests/          Model, kiểm tra và state machine nhiệm vụ
   Session/              Điều phối phiên/nhân vật; chỉ tạo khi bắt đầu triển khai
   Persistence/          Hạ tầng lưu trữ dùng chung; chỉ tạo khi nhiều module thực sự cần
@@ -35,7 +35,11 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - `IGameStateReader` có reader mặc định `Unsupported` và reader dữ liệu ngoại tuyến. Chưa có connector game đã xác minh.
 - `DailyQuests/QuestStateMachine.cs` phân loại snapshot; nó không đọc trực tiếp game và không thực hiện hành động.
 - Chưa có kho danh sách thiết bị bền vững, session coordinator, semantic executor hoặc journal SQLite dùng bởi app.
+- `GameConnection/DeviceOperationCoordinator.cs` xếp hàng tuần tự các thao tác runtime/banner/recovery/account-conflict theo serial ADB; các serial khác nhau vẫn chạy song song. `GameAccountConflictService` chỉ nhận diện popup đã quan sát có nội dung "Tài khoản của bạn đã đăng nhập trên thiết bị khác" cùng nút "Khởi Động Lại".
 - `Legacy/` chứa mã lịch sử gồm công nghệ đã loại khỏi bản hiện tại. `AutoDock.csproj` loại `Legacy/**/*.cs` khỏi compile. Không copy macro, OCR, xử lý ảnh, thao tác tọa độ hoặc quét UI cũ vào module mới.
+- Ngoại lệ được người dùng yêu cầu riêng: cấu hình `CloseEventBanner` theo từng hồ sơ giả lập được phép dò mẫu banner sự kiện đã quan sát và chạm checkbox, nút đi đến, nút quay lại để đóng banner. Chỉ dùng cho banner khởi động này; không dùng để đọc nhiệm vụ hoặc thao tác gameplay. Nếu mẫu giao diện không khớp, dừng mà không gửi chạm.
+- Ngoại lệ được người dùng yêu cầu riêng: cấu hình `RestartAfterOtherDeviceLogin` theo từng hồ sơ giả lập được dò đúng mẫu popup đã quan sát gồm dòng "Tài khoản của bạn đã đăng nhập trên thiết bị khác" và nút "Khởi Động Lại". Chỉ sau số phút cấu hình, đưa thao tác vào hàng đợi serial, xác nhận cùng PID/serial và popup vẫn khớp rồi mới chạm nút. Không dùng popup chung, OCR hoặc nhận diện khác để kích hoạt; nếu mẫu không khớp thì không chạm.
+- Ngoại lệ theo yêu cầu người dùng: mở bảng Nhiệm Vụ Hàng Ngày để ghi thủ công tên quest vào `DailyQuestCatalog` và hiển thị checkbox cấu hình. Không dùng danh sách tên này làm bằng chứng tiến độ/hoàn thành, không nhận thưởng hay tự thực hiện nhiệm vụ; phần đọc state/executor vẫn Unsupported nếu chưa có connector hợp lệ.
 
 ## Bản đồ UI hiện tại
 
@@ -44,7 +48,7 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - `DesktopUI/MainForm.Layout.cs`: thanh tiêu đề, danh sách emulator và vùng làm việc.
 - `DesktopUI/MainForm.DeviceListView.cs` / `MainForm.DeviceListActions.cs`: render/tương tác danh sách và thao tác từng emulator.
 - `DesktopUI/MainForm.ActivityPanel.cs` / `MainForm.ActivityLog.cs`: bảng hoạt động/cấu hình và log.
-- `DesktopUI/MainForm.DeviceRuntime.cs`: discovery, theo dõi process game, recovery và trạng thái ADB.
+- `DesktopUI/MainForm.DeviceRuntime.cs`: discovery, theo dõi process game, recovery và trạng thái ADB. Các kiểm tra runtime/banner/recovery đi qua `DeviceOperationCoordinator` theo serial để không chồng thao tác ADB/game trên cùng thiết bị.
 - `DesktopUI/MainForm.WindowChrome.cs` / `MainForm.SharedControls.cs`: chrome cửa sổ và control dùng chung.
 - `DesktopUI/MainForm.BackgroundMode.cs`: icon khay hệ thống; thu nhỏ/đóng cửa sổ thì ẩn xuống khay nhưng timer quét ADB và auto vẫn chạy; bấm đúp icon khay để mở lại, menu chuột phải có `Thoát hẳn AutoDock`.
 
@@ -121,7 +125,7 @@ Domain models và state machine không phụ thuộc WinForms. `GameConnection` 
 2. Nêu module sở hữu chức năng và các file dự kiến trước khi sửa; toàn bộ source mới phải ở `src/Models/<Module>/`.
 3. Tách model/contract, service xử lý, adapter lưu trữ hoặc kết nối, rồi UI. Không tạo dữ liệu mẫu giả làm trạng thái live.
 4. Với khả năng chưa được nhà phát hành hỗ trợ/xác minh, trả `Unsupported` kèm lý do; không bật nút thực thi như thể đã dùng được.
-5. Giữ ADB ở vai trò transport/discovery. Không dùng macro, OCR, ảnh/pixel, tọa độ, accessibility/UI-tree scan hoặc điều hướng màn hình để suy ra quest state hay thao tác game.
+5. Giữ ADB ở vai trò transport/discovery. Không dùng macro, OCR, ảnh/pixel, tọa độ, accessibility/UI-tree scan để suy ra quest progress/completion hay thực hiện nhiệm vụ. Ngoại lệ UI hẹp theo yêu cầu người dùng gồm `CloseEventBanner`, `RestartAfterOtherDeviceLogin` và việc điều hướng thủ công để chép tên trong bảng daily quests vào catalog; không mở rộng các ngoại lệ này sang đọc quest state/gameplay.
 6. Không sửa `Legacy/`, không đặt source trong `bin/` hoặc `obj/`, không tạo project app thứ hai. Không viết lại UI không liên quan khi chỉ thêm service/model.
 7. Nêu file đã đổi, capability thật sự có, trạng thái còn thiếu và cách kiểm tra phù hợp. Không gọi build/test là đã chạy nếu chưa chạy.
 8. Sau mỗi lượt làm việc, append vào `doc/Agent-Handoff.md`: nền tảng/agent, mục tiêu, file đã đọc/sửa, hành vi đã hoàn tất, build/test đã chạy hay chưa và việc còn lại. Không xóa hoặc viết lại báo cáo của agent khác.

@@ -160,3 +160,121 @@ Mỗi nền tảng ghi một mục mới sau khi xong lượt. Nêu chính xác 
 - Người dùng hỏi thực hiện lại chuỗi checkbox -> CTA -> back. Kiểm tra ADB: game foreground trên emulator-5554, screenshot hiện màn hình chính, không có popup banner.
 - Không thao tác vì không có popup để target; không reset game hay xóa lựa chọn no-show. Chuỗi hiện chưa chạy trong lượt này.
 - Không sửa code, không build/test.
+
+## Lượt 18 · Codex · 2026-12-25
+
+- Người dùng yêu cầu thay tab CẤU HÌNH sai bằng checkbox đóng banner sự kiện, lưu riêng theo từng hồ sơ giả lập; bật thì xử lý, tắt thì bỏ qua.
+- Thay nội dung tab CẤU HÌNH bằng checkbox `Đóng banner sự kiện khi vào game`; lưu trong `DeviceResearchRecord.CloseEventBanner`, dùng nút Lưu hiện có để ghi JSON. Bỏ giao diện cấu hình hoạt động cũ/gear; tab ACTIVITIES vẫn giữ checkbox trạng thái riêng từng emulator.
+- Thêm `GameConnection/GameEventBannerService.cs` và 3 ảnh mẫu nhúng: chỉ khi mẫu CTA + dòng “Không hiển thị lại hôm nay” khớp mới chạm. Nếu checkbox chưa tick thì tick, bấm CTA, xác nhận nút quay lại rồi về game; nếu không nhận diện được trang event thì dừng và ghi log. Tích hợp thử trong cửa sổ 30 giây đầu của process game foreground, chỉ cho profile có setting bật. Không dùng OCR.
+- Cập nhật AGENTS và tài liệu yêu cầu/kiến trúc để ghi rõ ngoại lệ hẹp do người dùng yêu cầu; không mở rộng sang đọc quest/thực hiện nhiệm vụ.
+- Build mặc định không ghi được `bin/AutoDock.exe` do file đang bị process AutoDock sử dụng. Build Release sang `bin/verify/` thành công, 0 warning/0 error; xác nhận 3 resource template đã nhúng trong assembly. Không đóng app đang chạy, không chạy tests, chưa test popup bằng code vì popup hiện không còn xuất hiện.
+- Rủi ro còn lại: nhận diện dựa trên mẫu UI quan sát ở 1080×1920; layout/thay đổi banner có thể làm tính năng dừng an toàn. Source đã đổi nhưng app đang chạy chưa được cập nhật; cần đóng app rồi build output chuẩn để dùng thay đổi.
+
+## Lượt 19 · Codex · 2026-12-25 · Brief tính năng khởi động lại game khi có đăng nhập tài khoản khác
+
+### Yêu cầu người dùng
+
+- Cấu hình riêng theo từng giả lập/hồ sơ. Mỗi chức năng hiển thị gọn trên một dòng trong tab CẤU HÌNH; không tạo checkbox và phần mô tả thành hai dòng.
+- Có thể bật/tắt việc khởi động lại game khi phát hiện tài khoản khác đăng nhập vào thiết bị hiện tại.
+- Cho chỉnh thời gian chờ theo phút kể từ lúc phát hiện sự kiện rồi mới khởi động lại game để đăng nhập lại.
+- Các thao tác tự động phải qua hàng chờ theo từng thiết bị; một thao tác hoàn tất rồi mới bắt đầu thao tác tiếp theo.
+- Người dùng có nhắc thao tác random để giống người dùng. Không triển khai random nhằm che giấu tự động hóa. Nếu cần tránh nhiều thiết bị cùng khởi động một lúc, chỉ dùng jitter/backoff giới hạn, minh bạch và ghi log; thời gian chờ chính vẫn theo cấu hình.
+
+### Khảo sát hiện trạng
+
+- `GameRuntimeMonitor` hiện chỉ xác minh package/PID, activity foreground, ADB và Android ANR. Chưa có phát hiện tài khoản, phiên đăng nhập, hoặc thông báo “tài khoản đăng nhập ở thiết bị khác”.
+- `GameLaunchService` mở component game đã xác minh; luồng recovery hiện tại chỉ force-stop khi PID khớp với ANR được ghi nhận. Không được gọi recovery ANR như thể đó là phát hiện đăng nhập khác.
+- Tab CẤU HÌNH đã gắn setting `CloseEventBanner` vào hồ sơ thiết bị. Hàng này hiện còn một label mô tả phụ ở dưới; cần bỏ label phụ/tích hợp thông tin ngắn vào cùng dòng khi chỉnh UI theo yêu cầu một dòng.
+- Chưa có screenshot hoặc chuỗi log cho thông báo đăng nhập tài khoản khác. Không suy diễn từ banner sự kiện đã khảo sát. Cần xác định tín hiệu cụ thể trước khi bật nhận diện tự động; nếu không có tín hiệu chắc chắn thì không restart.
+
+### Kế hoạch đề nghị cho OpenCode
+
+1. Tìm nguồn tín hiệu đáng tin: logcat/game log hoặc thông báo UI đúng của sự kiện tài khoản khác đăng nhập. Ghi rõ package, câu chữ/mẫu, thời điểm xuất hiện và cách phân biệt với đăng xuất, mất mạng, cập nhật hay popup khác. Nếu cần screenshot/mẫu mới thì yêu cầu người dùng cung cấp sau khi hiện tượng tái xuất hiện; không tạo bằng cách xóa dữ liệu/reset game.
+2. Chỉ sau khi chốt được tín hiệu, thêm model setting theo hồ sơ: `RestartAfterOtherAccountLogin` mặc định false và delay phút có giới hạn/giá trị mặc định rõ ràng. Giữ cả checkbox và ô phút trên một hàng co giãn theo kích thước panel; không thêm label mô tả ở hàng thứ hai. Lưu bằng cơ chế Lưu cấu hình hiện có.
+3. Tạo bộ điều phối thao tác theo serial (worker/Channel hoặc hàng đợi tương đương), chống trùng sự kiện. Banner event, restart do tài khoản khác và recovery hiện có phải tuần tự hóa nếu cùng chạm ADB/game trên một thiết bị. Không giữ worker bận trong toàn bộ thời gian delay: hẹn tác vụ rồi enqueue restart khi tới hạn.
+4. Trước khi chạy restart đã đến hạn, kiểm tra setting vẫn bật, serial vẫn xác định duy nhất/online, game package đúng và sự kiện chưa bị hủy/đã xử lý. Chạy force-stop/start đúng package trên đúng serial, xác nhận component khởi chạy và ghi log từng bước. Hủy/tái đặt tác vụ khi user tắt setting, profile đổi serial, game tự thoát hoặc tín hiệu cũ hết hiệu lực.
+5. Giới hạn một restart cho mỗi sự kiện/phiên process, thêm cooldown và trạng thái pending/queued/running/completed/failed để tránh vòng lặp restart. Không coi popup chung hay “game không foreground” là bằng chứng tài khoản khác đăng nhập.
+6. Cập nhật tài liệu/AGENTS nếu phạm vi nhận diện UI hoặc log thay đổi. Thực hiện build/kiểm tra theo yêu cầu của người dùng; không tự chạy bộ test nếu chưa được yêu cầu.
+
+### Điểm chưa thể giao OpenCode trực tiếp
+
+- Trong phiên này không có công cụ/kênh gửi task sang OpenCode. Brief này được ghi ở đây để OpenCode đọc; chưa có task nào được gửi/nhận xác nhận và chưa triển khai tính năng restart tài khoản khác.
+
+## Lượt 20 · Codex · 2026-12-25 · Chỉnh hàng cấu hình
+
+- Người dùng yêu cầu bắt đầu thực hiện kế hoạch Lượt 19.
+- Đã bỏ label mô tả phụ dưới checkbox `Đóng banner sự kiện khi vào game` để mỗi chức năng hiện một hàng trong tab CẤU HÌNH.
+- Chưa thêm checkbox restart, thời gian chờ, detector hoặc hàng đợi vì code hiện không có tín hiệu xác thực đăng nhập từ thiết bị khác. Các log đã khảo sát chỉ có WSS kết nối và request `notice.manifest` trả 404; dùng chúng để restart sẽ không đúng căn cứ.
+- Đã hỏi người dùng cung cấp ảnh popup hoặc nguyên văn thông báo/log khi sự kiện xảy ra. Sau khi có mẫu, tiếp tục làm detector chính xác và cơ chế restart đã lên kế hoạch; nếu chưa có mẫu thì chỉ có thể hoàn tất phần UI/cấu hình nhưng chưa thể kích hoạt tự động an toàn.
+
+## Lượt 21 · Codex · 2026-12-25 · Task dành cho OpenCode
+
+### Trạng thái giao việc
+
+- Không tìm thấy tool hoặc connector OpenCode trong phiên Codex hiện tại. Vì vậy task dưới đây đã được chuẩn bị trong handoff để chuyển nguyên văn, nhưng chưa được gửi sang OpenCode và chưa có OpenCode nhận việc.
+
+### Nội dung task chuyển cho OpenCode
+
+Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác đăng nhập vào thiết bị” theo các điều kiện sau:
+
+1. Đọc các mục Lượt 18–21 và kiểm tra `src/Models/AGENTS.md` trước khi sửa. Bảo toàn các thay đổi hiện có trong workspace.
+2. Khảo sát có mục tiêu mã runtime, log game/ADB và luồng UI. Tìm bằng chứng cụ thể để phân biệt đúng sự kiện tài khoản khác đăng nhập. Không coi banner sự kiện, lỗi mạng, ANR, game mất foreground hay `notice.manifest` 404 là tín hiệu này.
+3. Nếu trong repo/log đã có bằng chứng nhận diện rõ, báo lại chính xác nguồn, chuỗi/sự kiện và lý do phân biệt trước khi code detector. Nếu chưa có, dừng phần detector và ghi rõ cần người dùng cung cấp screenshot hoặc nguyên văn thông báo/log. Không chế mẫu, không reset/xóa dữ liệu game để ép popup xuất hiện.
+4. Phần có thể làm độc lập: bỏ helper label dưới checkbox banner đã làm ở Lượt 20; kiểm tra layout CẤU HÌNH hiện tại và thiết kế mỗi setting đúng một hàng. Chỉ thêm hàng restart và số phút sau khi có detector xác thực; mặc định tắt, phạm vi từng hồ sơ giả lập, lưu qua model/persistence hiện có, giá trị delay có giới hạn.
+5. Thiết kế hàng đợi FIFO theo serial cho các thao tác ADB/game có thể đụng nhau. Không giữ worker trong lúc chờ delay; khi hết giờ mới enqueue restart. Chống trùng/cooldown, cho hủy khi tắt setting hoặc profile/serial đổi, xác minh đúng serial/package trước force-stop/start, xác nhận launch và log trạng thái. Không thêm random nhằm giả lập thao tác người thật; chỉ dùng jitter/backoff có giới hạn nếu cần dàn tải và ghi rõ trong log.
+6. Tích hợp với recovery/banner hiện có để thao tác trên cùng serial không chạy song song. Không đổi behavior của recovery ANR ngoài việc đưa thao tác vào cùng cơ chế tuần tự.
+7. Sau khi hoàn thành, trả báo cáo gồm file thay đổi, cách phát hiện sự kiện, giới hạn/rủi ro, build result và tests đã chạy. Không chạy test suite nếu chưa được người dùng yêu cầu.
+
+### Tiêu chí nghiệm thu
+
+- Khi không có tín hiệu đăng nhập khác đã xác thực: không tự restart và UI không quảng cáo tính năng như thể detector đã hoạt động.
+- Khi detector có mẫu rõ và setting bật: có thể bật/tắt riêng cho từng giả lập, delay phút nằm cùng một dòng với chức năng, tác vụ restart chỉ bắt đầu sau delay và phải đi qua hàng đợi thiết bị.
+- Khi setting tắt, mẫu không khớp, serial mơ hồ/offline hoặc tác vụ đã cũ: không force-stop game.
+- Các thao tác cùng serial không chồng lấn; các serial khác vẫn xử lý độc lập.
+
+## Lượt 22 · Codex · 2026-12-25 · Tiếp tục triển khai trực tiếp
+
+- Người dùng yêu cầu Codex tự làm sau khi không thể giao task qua OpenCode.
+- Chụp màn hình hiện tại của emulator-5554 để khảo sát read-only: game đang ở màn hình chính, không có thông báo đăng nhập tài khoản khác. Lọc log Cocos gần nhất chỉ thấy các lượt login thành công; không có dấu hiệu xung đột trong log đã lưu. Không đưa payload tài khoản/token vào tài liệu.
+- Phát hiện `DeviceOperationCoordinator` đã có sẵn và runtime check/recovery/banner đã đi qua hàng đợi theo serial. Thêm thao tác menu khởi động/dừng/restart giả lập vào cùng hàng đợi khi đã xác định được serial đang online; khi serial chưa có, hành vi cũ được giữ để khởi động/dừng instance offline.
+- Build Release sang `bin/verify2/` thành công, 0 warning/0 error. Không chạy test suite.
+- Tính năng restart game sau khi tài khoản khác đăng nhập vẫn chưa nối detector, setting delay hoặc schedule: chưa có popup/log sự kiện cụ thể để phân biệt với đăng nhập thường. Không dùng login success hay popup bất kỳ làm trigger.
+
+## Lượt 21 · OpenCode · 2026-12-25 · Hàng đợi thao tác theo serial cho runtime hiện có
+
+- Người dùng yêu cầu hỏi Codex đã làm gì rồi làm tiếp. OpenCode đã hỏi lại Codex qua phiên cũ `01a2a933-72af-7bf1-a743-034d6b66f3eb` ở chế độ chỉ đọc (không đụng phiên Codex đang chạy). Codex xác nhận: Lượt 14–17 chỉ khảo sát popup; Lượt 18 làm `CloseEventBanner` + `GameEventBannerService`; Lượt 19 viết brief; Lượt 20 bỏ label phụ; chưa có tín hiệu xác thực "tài khoản khác đăng nhập" và đang chờ người dùng gửi ảnh/nguyên văn thông báo/log. Codex khuyên chưa thêm checkbox/thời gian chờ restart, không mở rộng ngoại lệ dò mẫu UI ngoài `CloseEventBanner`, và chưa nên dựng hàng đợi restart khi chưa có tín hiệu.
+- OpenCode không thêm setting restart, ô phút, detector hay luồng restart (giữ đúng điều kiện chưa có tín hiệu). OpenCode chỉ bổ sung bộ điều phối thao tác theo serial đang dùng được ngay cho banner/recovery/runtime hiện có:
+  - Tạo `src/Models/GameConnection/DeviceOperationCoordinator.cs`: xếp hàng tuần tự theo serial ADB (trim, không phân biệt hoa thường), các serial khác chạy song song; tác vụ lỗi hoặc bị hủy không chặn tác vụ sau; giữ synchronization context của nơi gọi để cập nhật UI đúng luồng; không chạy callback dưới khóa.
+  - Sửa `DesktopUI/MainForm.cs`, `MainForm.DeviceRuntime.cs`, `MainForm.DeviceListActions.cs`: thay cờ `runtimeCheckInProgressKeys` bằng `runtimeCheckQueuedKeys` + `QueueRuntimeCheckAsync`; toàn bộ kiểm tra runtime, xử lý banner và recovery trên cùng serial đi qua coordinator. Nếu serial đổi/ambiguous trong lúc chờ hàng đợi thì bỏ qua lượt kiểm tra cũ. `HandleEventBannerAsync` dùng `snapshot.Serial` đã được hàng đợi xác nhận thay vì đọc lại `row.CurrentSerial`.
+  - Không sửa thêm `MainForm.ActivityPanel.cs` hay `GameEventBannerService.cs` của Codex (diff ActivityPanel còn lại chỉ là thay đổi Lượt 20 của Codex).
+  - Thêm `tests/AutoDock.Tests/DeviceOperationCoordinatorTests.cs` (C01–C05) cho thứ tự cùng serial, song song khác serial, lỗi không chặn, hủy tác vụ đang chờ và chuẩn hóa serial.
+  - Cập nhật `src/Models/AGENTS.md` (module, hiện trạng, luồng runtime) và append mục này vào `doc/Agent-Handoff.md`.
+- File đã đọc: `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/01-YeuCau.md`, `02-KienTruc.md`, `03-KeHoach.md`, `src/Models/AGENTS.md`, `DesktopUI/MainForm.cs`, `MainForm.ActivityPanel.cs`, `MainForm.DeviceRuntime.cs`, `MainForm.DeviceListActions.cs`, `MainForm.Layout.cs`, `MainForm.SharedControls.cs`, `DeviceResearch/Models/DeviceResearchRecord.cs`, `GameConnection/GameEventBannerService.cs`, `GameLaunchService.cs`, `GameRuntimeMonitor.cs`, `tests/AutoDock.Tests/Program.cs`.
+- Build: `dotnet build src/Models/AutoDock.csproj -c Release -o <temp>\autodock-build\app` thành công 0 warning/0 error; build project test sang `<temp>\autodock-build\tests` cũng thành công 0 warning/0 error. Chưa chạy bộ test (không tự chạy khi chưa được yêu cầu). Không dừng app đang chạy (PID 40532) và không ghi đè `bin\AutoDock.exe`; bản chạy hiện tại vẫn chưa có các thay đổi Lượt 18–21.
+- Còn lại/chưa làm: chưa có nguồn tín hiệu đáng tin cho "tài khoản đăng nhập ở thiết bị khác" (logcat hiện chỉ có WSS/`notice.manifest` 404, không được dùng làm căn cứ). Cần người dùng gửi ảnh chụp popup kèm nguyên văn thông báo hoặc logcat/game log ngay lúc hiện tượng thật xảy ra (không reset/xóa dữ liệu để tái tạo). Sau khi chốt tín hiệu mới thêm setting theo hồ sơ (`RestartAfterOtherAccountLogin`, thời gian chờ phút, một hàng trong CẤU HÌNH), detector đúng phạm vi được duyệt, rồi mới nối restart đã hẹn giờ qua `DeviceOperationCoordinator` với kiểm tra lại setting/serial/package/sự kiện, giới hạn một lần và cooldown.
+
+## Lượt 23 · Codex · 2026-12-25 · Tích hợp restart sau khi tài khoản đăng nhập ở thiết bị khác
+
+- Người dùng chuẩn bị popup test trên emulator-5554 và yêu cầu Codex tự triển khai. Screenshot xác nhận text `Tài khoản của bạn đã đăng nhập trên thiết bị khác` và nút `Khởi Động Lại`.
+- Cắt hai template tại đúng vùng thông báo/nút; so khớp lại trên screenshot hiện hành cho tỷ lệ pixel đạt 100% ở cả hai vùng. Chỉ match đồng thời cả hai vùng mới coi là popup đích.
+- Thêm `GameAccountConflictService`, hai resource template nhúng, `RestartAfterOtherDeviceLogin` mặc định false và `OtherDeviceLoginRestartDelayMinutes` mặc định 5 (UI giới hạn 1–120). Checkbox + NumericUpDown nằm trên một dòng.
+- Khi setting bật và game foreground, runtime nhận diện popup rồi hẹn delay ngoài hàng đợi. Hết delay, enqueue theo serial, xác minh setting/serial/PID/foreground và dò popup lần nữa; chỉ khi mọi điều kiện còn đúng mới tap tâm nút Khởi Động Lại. Đổi/tắt setting hoặc PID, mất foreground, serial mơ hồ, popup mất/mẫu sai thì bỏ qua/hủy. Mỗi PID chỉ tap tối đa một lần.
+- Không thực hiện tap popup trong lượt scan này; setting mặc định tắt. Người dùng bật checkbox cho hồ sơ cần sử dụng và nhấn Lưu.
+- Build Release vào `bin/verify4/` thành công, 0 warning/0 error. Không chạy tests. App đang mở có thể còn binary cũ; cần khởi chạy bản build mới để dùng code vừa cập nhật.
+
+## Lượt 24 · Codex · 2026-12-25 · Tự lưu cấu hình và xác định binary đang chạy
+
+- Người dùng báo tab cấu hình không lưu và restart chưa hoạt động.
+- Xác nhận process AutoDock đang chạy từ `bin/AutoDock.exe` cũ; assembly đang chạy không có `GameAccountConflictService`/`DeviceOperationCoordinator`. File cấu hình LocalAppData của profile emulator-5554 chưa có field restart nên giá trị hiện là mặc định false/5 phút.
+- Sửa tab CẤU HÌNH để tự gọi `SaveDeviceList()` ngay khi đổi checkbox banner, checkbox account conflict hoặc delay. Nút Lưu chung vẫn giữ cho các cài đặt khác.
+- Build/publish mặc định bị chặn ghi `bin/AutoDock.exe` vì process cũ giữ file. Build mới sang `bin/AutoDock-current/` thành công; output có apphost và hai resource account-conflict. Không dừng process cũ để tránh làm mất thay đổi chưa lưu; người dùng cần thoát hẳn bản cũ rồi mở `bin/AutoDock-current/AutoDock.exe`.
+- Sau khi mở bản mới, bật checkbox restart cho emulator-5554 và đổi delay nếu muốn; thay đổi sẽ tự lưu. Build không chạy tests.
+
+## Lượt 25 · Codex · 2026-12-25 · Cấu hình từng hoạt động và catalog nhiệm vụ ngày
+
+- Người dùng yêu cầu thay `Đọc nhiệm vụ ngày` thành `Làm nhiệm vụ ngày`, khôi phục gear trong ACTIVITIES để mở cấu hình riêng của hoạt động trong tab CẤU HÌNH, và có checkbox bật/tắt cho từng nhiệm vụ ngày.
+- Dùng emulator-5554, mở thẻ hoạt động hàng ngày và cuộn hết danh sách. Chép 18 tên nhiệm vụ hiện thấy vào `DailyQuests/DailyQuestCatalog.cs`: Tranh Đoạt Thành Trì; đăng nhập; Chiêu Mộ Anh Hùng; Thử Thách; thưởng Vắng Mặt; Đấu Trường; đổi; Cửa Hàng Giảm Giá; Giao Dịch; Boss AI; Cướp Biển; Tình Báo Liên Minh; Chiêu Mộ thành phố Liên Minh; Trợ Giúp đồng minh; yêu cầu Trợ Giúp; Săn Kho Báu Phiêu Lưu; Đấu Điểm; Thể Lực trong Hợp Nhất Nơi Trú Ẩn.
+- Khôi phục gear theo hàng hoạt động. Click gear chuyển sang CẤU HÌNH và mở phần của hoạt động đó. Đổi hoạt động nhiệm vụ đầu tiên thành `Làm nhiệm vụ ngày`; phần cấu hình hiển thị 18 checkbox, mỗi checkbox lưu ID riêng trong `DeviceResearchRecord.EnabledDailyQuestIds`. Các checkbox thay đổi được tự lưu. Lựa chọn này chỉ là cấu hình/phạm vi nhiệm vụ, chưa đọc tiến độ và chưa tự thao tác game.
+- Giữ hai thiết lập banner/account restart ở phần thiết lập thiết bị phía trên, tách heading với cấu hình của hoạt động.
+- Build Release vào `bin/AutoDock-current/` thành công, 0 warning/0 error. Không chạy test suite.
+- Đã xóa screenshot tạm khỏi workspace. AutoDock process đang chạy là binary cũ; đóng hẳn process cũ rồi mở `bin/AutoDock-current/AutoDock.exe` để thấy gear và danh sách cấu hình mới.
