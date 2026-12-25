@@ -425,3 +425,35 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 
 - Người dùng hỏi vì sao build ra nhiều file. Đã kiểm tra: `bin` chứa bản dev framework-dependent (`AutoDock.exe`, `.dll`, `.deps.json`, `.runtimeconfig.json`, `.pdb`) do `build.cmd`/`build.cmd test`; `bin/win-x64` và `obj` là file trung gian; bản phát hành đúng 1 file nằm ở `dist/AutoDock-win-x64/AutoDock.exe` (51.872.147 byte) do `build.cmd portable` tạo.
 - Ghi mục "Phân biệt file build" vào `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md`; không sửa code.
+
+## Lượt 46 · OpenCode · 2026-12-25 · Giảm dung lượng portable và nghiên cứu chống dịch ngược
+
+- Đã thử `PublishTrimmed=true`: MSBuild báo `NETSDK1175: Windows Forms is not supported or recommended with trimming enabled.` Không dùng trim/NativeAOT cho WinForms; framework-dependent thì mất tính portable; UPX/packer dễ bị antivirus báo nhầm, không khuyến nghị.
+- Áp dụng `-p:SatelliteResourceLanguages=en` cho `build.cmd portable`: file giảm từ 51.872.147 byte xuống 49.341.374 byte (giảm 2.530.773 byte, ~4,9%), vẫn 1 file self-contained nén.
+- `build.cmd portable` dùng `OutputPath=..\..\dist\.publish-stage` rồi xóa sau publish, tránh ghi vào `bin\win-x64` khi app khác đang chạy từ đó (lúc test có PID 2764 đang chạy `bin\win-x64\AutoDock.exe` của người dùng, không dừng process này).
+- Đã chạy lại `build.cmd portable` (0 warning/0 error, 1 file, không còn stage), chạy thử file portable với `DOTNET_ROOT` không tồn tại → khởi động được; `build.cmd test`: 50/50 pass.
+- Kết luận chống dịch ngược: không có mã hóa tuyệt đối cho .NET; chỉ có obfuscation tăng độ khó (Obfuscar/ConfuserEx/thương mại), phải giữ property JSON, P/Invoke, reflection và test lại. Chưa tích hợp obfuscation vào build; ghi chi tiết vào `doc/AutoDock-HienTai/06-GiamDungLuong-ChongDichNguoc.md`, cập nhật README, `05-KiemThu-Portable-2May.md` và `src/Models/AGENTS.md`.
+
+## Lượt 47 · OpenCode · 2026-12-25 · Giải thích mất thư mục bin\win-x64
+
+- Người dùng xóa `bin\win-x64`, chạy `build.cmd` không thấy lại thư mục này. Kiểm tra: `bin\win-x64` không còn được tạo từ khi `build.cmd portable` dùng `dist\.publish-stage`; `build.cmd` thường chỉ tạo bản dev trong `bin`. Bản portable hiện có đúng tại `dist\AutoDock-win-x64\AutoDock.exe` (49.341.374 byte); không có tiến trình AutoDock nào đang chạy lúc kiểm tra.
+- Ghi chú rõ vào `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md`; không sửa code.
+
+## Lượt 48 · OpenCode · 2026-12-25 · Tổng hợp bàn giao cho Codex
+
+- Tóm tắt toàn bộ việc OpenCode đã làm từ Lượt 40 đến Lượt 47 để Codex nắm và kiểm tra tiếp:
+  1. **Sửa lỗi build do thiếu .NET SDK**: cài .NET SDK 10.0.405 vào `%USERPROFILE%\.dotnet` (máy chỉ có runtime); sửa `build.cmd` tự tìm dotnet có SDK theo `--list-sdks`, fallback `%USERPROFILE%\.dotnet\dotnet.exe`, báo lỗi rõ nếu không có SDK; dùng cùng dotnet cho build/test.
+  2. **Sửa test S03**: `tests/AutoDock.Tests/QuestStateMachineTests.cs` whitelist đúng cặp `BlueStacksInstanceService.Start` (mở đúng instance BlueStacks, không phải thao tác game/quest); vẫn cấm `Start` và các tên thao tác khác ở mọi type khác. `build.cmd test`: 50/50 pass.
+  3. **Build portable**: `build.cmd portable` publish `src/Models/AutoDock.csproj` thành đúng 1 file `dist/AutoDock-win-x64/AutoDock.exe` (self-contained .NET 10 Desktop Runtime, single-file, nén, win-x64, hiện 49.341.374 byte). Build tạm ở `dist/.publish-stage` rồi xóa; không tạo `bin/win-x64` nữa. Đã test chạy với `DOTNET_ROOT` không tồn tại và copy riêng exe sang thư mục tạm → khởi động được.
+  4. **Giảm dung lượng**: thêm `-p:SatelliteResourceLanguages=en`, giảm từ 51.872.147 xuống 49.341.374 byte (~4,9%). Đã thử `PublishTrimmed=true` nhưng WinForms báo `NETSDK1175` không hỗ trợ; NativeAOT không hỗ trợ WinForms; framework-dependent mất tính portable; không dùng UPX/packer.
+  5. **ADB/BlueStacks linh hoạt theo máy**: thêm `src/Models/GameConnection/AdbExecutableLocator.cs` (ưu tiên `AUTODOCK_ADB_PATH`, thư mục cạnh exe, registry BlueStacks 64-bit/WOW6432Node, thư mục BlueStacks mặc định, Android SDK, `PATH`); `MainForm.cs` bỏ hardcode ADB; `BlueStacksInstanceService.cs` đọc registry hai view, bỏ qua lỗi registry; `MainForm.DeviceRuntime.cs` bắt thêm `Win32Exception` khi quét ADB.
+  6. **Tài liệu**: thêm `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md` (checklist 2 máy + phân biệt file build), `06-GiamDungLuong-ChongDichNguoc.md` (nghiên cứu dung lượng + chống dịch ngược), cập nhật `README.md`, `src/Models/AGENTS.md`, `.gitignore` (`dist/`), và các lượt 40–48 trong file này.
+- **Chống dịch ngược**: kết luận không có mã hóa tuyệt đối cho .NET; obfuscation chỉ tăng độ khó và có rủi ro gãy JSON property/P/Invoke/WinForms. Chưa tích hợp obfuscation vào build; cần Codex/user quyết định công cụ (Obfuscar/ConfuserEx/thương mại) mới làm bước riêng.
+- **Trạng thái git lúc bàn giao**: các thay đổi Lượt 40–45 đã được Codex commit ở `36ded3d` và `7672d1e`; phần Lượt 46–48 đang uncommitted: `build.cmd`, `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md`, `doc/AutoDock-HienTai/README.md`, `src/Models/AGENTS.md`, file mới `doc/AutoDock-HienTai/06-GiamDungLuong-ChongDichNguoc.md`.
+- **Việc còn lại cho Codex**: review các thay đổi portable/Lượt 46–48; xác nhận không có lỗi UI khi chạy bản 1 file; quyết định obfuscation có cần không; kiểm tra trên máy thứ hai nếu người dùng cung cấp kết quả (không cần OpenCode truy cập trực tiếp). Mọi việc làm tiếp tục ghi vào file này.
+
+## Lượt 49 · Codex · 2026-12-25 · Hoãn Obfuscation tới khi code hoàn chỉnh
+
+- Người dùng yêu cầu ghi nhớ: hiện chưa dùng/tích hợp Obfuscation để chống dịch ngược.
+- Chỉ triển khai Obfuscation sau khi code AutoDock hoàn chỉnh; trước thời điểm đó không thêm công cụ hay bước obfuscation vào build.
+- Đã ghi cùng quyết định vào `doc/AutoDock-HienTai/06-GiamDungLuong-ChongDichNguoc.md` để các lượt sau không hiểu nhầm trạng thái.

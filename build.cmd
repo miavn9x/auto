@@ -27,8 +27,10 @@ if /i "%~1"=="test" (
 )
 
 if /i "%~1"=="portable" (
-    "%DOTNET%" publish src\Models\AutoDock.csproj -c Release -r win-x64 --self-contained true --nologo -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o dist\AutoDock-win-x64
+    if exist "dist\.publish-stage" rmdir /s /q "dist\.publish-stage"
+    "%DOTNET%" publish src\Models\AutoDock.csproj -c Release -r win-x64 --self-contained true --nologo -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:SatelliteResourceLanguages=en -p:DebugType=None -p:DebugSymbols=false -p:OutputPath=..\..\dist\.publish-stage -o dist\AutoDock-win-x64
     if errorlevel 1 goto failed
+    if exist "dist\.publish-stage" rmdir /s /q "dist\.publish-stage"
     echo [build] Ban portable: dist\AutoDock-win-x64\AutoDock.exe
 )
 
