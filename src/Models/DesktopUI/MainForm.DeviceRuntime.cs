@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -506,7 +507,7 @@ internal sealed partial class MainForm
                 lastDeviceSummary = summary;
             }
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or Win32Exception or JsonException)
         {
             adbBadge.Text = "ADB không phản hồi";
             adbBadge.ForeColor = AccentRed;

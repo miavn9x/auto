@@ -23,6 +23,7 @@ Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét m
 1. [Yêu cầu và tiêu chí đạt](01-YeuCau.md)
 2. [Kiến trúc và ranh giới tích hợp](02-KienTruc.md)
 3. [Kế hoạch triển khai và kiểm chứng](03-KeHoach.md)
+4. [Kiểm thử bản portable trên 2 máy](05-KiemThu-Portable-2May.md)
 
 ## Nguyên tắc bắt buộc
 

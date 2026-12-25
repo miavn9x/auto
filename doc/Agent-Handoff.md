@@ -406,3 +406,22 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Thêm `src/Models/GameConnection/AdbExecutableLocator.cs`: bỏ hardcode `C:\Program Files\BlueStacks_nxt\HD-Adb.exe` trong `MainForm.cs`; resolve ADB theo env `AUTODOCK_ADB_PATH`, thư mục cạnh exe, registry BlueStacks `InstallDir` (64-bit và WOW6432Node), thư mục BlueStacks mặc định, Android SDK, `PATH`; fallback đường dẫn cũ để giữ thông báo lỗi.
 - Cập nhật `src/Models/AGENTS.md` mục "Build portable và chạy trên máy khác". Đã chạy `build.cmd portable` thành công, chạy thử `dist/AutoDock-win-x64/AutoDock.exe` sống >4 giây rồi đóng; chạy `build.cmd test` 50/50 pass, build 0 warning/0 error.
 - Phần nhờ Codex kiểm tra chéo: (1) thử copy `dist/AutoDock-win-x64/AutoDock.exe` sang máy Windows 10/11 x64 chưa cài .NET SDK/runtime để xác nhận mở app; (2) kiểm tra máy có BlueStacks cài ổ khác/C:\Program Files (x86) hoặc chỉ có `adb.exe` trong PATH xem locator nhận đúng; (3) xác nhận có cần hỗ trợ kiến trúc arm64 hoặc đóng gói kèm platform-tools adb hay không (hiện chưa bundle ADB/BlueStacks/driver); (4) rà lại thông báo UI khi thiếu ADB/BlueStacks trên máy lạ.
+
+## Lượt 43 · OpenCode · 2026-12-25 · Kiểm thử portable và quy ước ghi doc cho 2 máy
+
+- Người dùng cho biết có 2 máy để kiểm thử và yêu cầu mọi việc làm phải ghi lại vào doc.
+- Đã chạy thêm kiểm tra trên máy hiện tại: chạy `dist/AutoDock-win-x64/AutoDock.exe` với `DOTNET_ROOT` trỏ thư mục không tồn tại, `DOTNET_MULTILEVEL_LOOKUP=0`, `PATH` chỉ còn `System32` và `Windows` → app vẫn khởi động; copy riêng file exe sang `%TEMP%/AutoDock-portable-test/AutoDock.exe` và chạy cùng môi trường → app vẫn khởi động. Đã xóa thư mục test tạm sau khi kiểm tra.
+- Tạo `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md` làm checklist kiểm thử trên máy thứ hai (máy đích) và mẫu ghi kết quả; cập nhật liên kết trong `doc/AutoDock-HienTai/README.md`.
+- Quy ước từ lượt này: mọi thay đổi code, build, kiểm thử, kết quả và việc cần làm đều phải ghi vào `doc/Agent-Handoff.md` (và checklist 2 máy nếu liên quan kiểm thử portable). Chưa có kết quả kiểm thử thực tế trên máy thứ hai; người dùng hoặc Codex cần ghi kết quả vào checklist trước khi coi là đạt.
+
+## Lượt 44 · OpenCode · 2026-12-25 · Tăng độ bền portable khi máy đích khác cấu hình
+
+- Người dùng yêu cầu không cần truy cập máy thứ hai, cứ làm tốt việc trên máy hiện tại và tiếp tục ghi doc.
+- Sửa `src/Models/EmulatorControl/Services/BlueStacksInstanceService.cs`: đọc registry BlueStacks ở cả `SOFTWARE\BlueStacks_nxt` và `SOFTWARE\WOW6432Node\BlueStacks_nxt`, bỏ qua lỗi quyền/truy cập registry để app không crash trên máy lạ; nhờ vậy Start/Stop/Restart tìm đúng HD-Player/bluestacks.conf khi BlueStacks ghi registry view khác.
+- Sửa `src/Models/DesktopUI/MainForm.DeviceRuntime.cs`: bắt thêm `Win32Exception` khi quét ADB để app không crash nếu đường dẫn ADB tồn tại nhưng không chạy được trên máy đích.
+- Cập nhật `src/Models/AGENTS.md` ghi chú registry hai view. Chạy lại `build.cmd portable` thành công (0 warning/0 error, tạo lại `dist/AutoDock-win-x64/AutoDock.exe`) và `build.cmd test`: 50/50 pass. Chưa kiểm thử trên máy thứ hai.
+
+## Lượt 45 · OpenCode · 2026-12-25 · Ghi rõ phân biệt file build dev và portable
+
+- Người dùng hỏi vì sao build ra nhiều file. Đã kiểm tra: `bin` chứa bản dev framework-dependent (`AutoDock.exe`, `.dll`, `.deps.json`, `.runtimeconfig.json`, `.pdb`) do `build.cmd`/`build.cmd test`; `bin/win-x64` và `obj` là file trung gian; bản phát hành đúng 1 file nằm ở `dist/AutoDock-win-x64/AutoDock.exe` (51.872.147 byte) do `build.cmd portable` tạo.
+- Ghi mục "Phân biệt file build" vào `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md`; không sửa code.

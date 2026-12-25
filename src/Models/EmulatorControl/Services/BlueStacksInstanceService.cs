@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security;
 using Microsoft.Win32;
 using AutoDock.EmulatorControl.Models;
 
@@ -276,8 +277,19 @@ public sealed class BlueStacksInstanceService
 
     private static string? ReadRegistryValue(string name)
     {
-        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\BlueStacks_nxt");
-        return key?.GetValue(name) as string;
+        foreach (var keyPath in new[] { @"SOFTWARE\BlueStacks_nxt", @"SOFTWARE\WOW6432Node\BlueStacks_nxt" })
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(keyPath);
+                if (key?.GetValue(name) is string value && !string.IsNullOrWhiteSpace(value)) return value;
+            }
+            catch (Exception ex) when (ex is SecurityException or IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // Try the other registry view / fallback install directory.
+            }
+        }
+        return null;
     }
 
     private static string FindConfigPath(string? dataDirectory, string installDirectory)
