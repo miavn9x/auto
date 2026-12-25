@@ -86,14 +86,14 @@ internal sealed partial class MainForm
         saveListBtn.Click += (_, _) => SaveDeviceList();
         UpdateSaveButton();
 
-        var minBtn = TitleIconButton("—", "Thu nhỏ xuống khay (vẫn chạy ngầm)");
+        var minBtn = TitleIconButton("—", "Thu nhỏ xuống khay (auto tiếp tục chạy)");
         minBtn.Click += (_, _) => HideToBackground();
 
         var maxBtn = TitleIconButton("□", "Phóng to / Khôi phục");
         maxBtn.Click += (_, _) => ToggleMaximize();
 
-        var closeBtn = TitleIconButton("✕", "Đóng xuống khay (vẫn chạy ngầm)");
-        closeBtn.Click += (_, _) => Close();
+        var closeBtn = TitleIconButton("✕", "Thoát AutoDock và dừng toàn bộ auto");
+        closeBtn.Click += (_, _) => ExitFromBackground();
         closeBtn.MouseEnter += (_, _) => closeBtn.BackColor = AccentRed;
         closeBtn.MouseLeave += (_, _) => closeBtn.BackColor = TitleBarBg;
 
@@ -121,6 +121,8 @@ internal sealed partial class MainForm
         deviceListPanel.Dock = DockStyle.Fill;
         deviceListPanel.BackColor = PanelBg;
         deviceListPanel.AutoScroll = true;
+        toolTip.SetToolTip(deviceListPanel,
+            "Checkbox cạnh giả lập là công tắc tổng: tắt sẽ dừng mọi auto; checkbox hoạt động bên dưới chỉ chạy khi công tắc tổng bật.");
         deviceListPanel.Paint += PaintDeviceList;
         deviceListPanel.MouseMove += DeviceList_MouseMove;
         deviceListPanel.MouseLeave += (_, _) =>

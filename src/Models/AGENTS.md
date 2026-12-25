@@ -101,9 +101,12 @@ Chức năng đầu tiên cần triển khai là danh sách giả lập nghiên 
 
 ### Ý nghĩa checkbox giả lập và chạy nền
 
-- Tick checkbox là yêu cầu chọn instance để chạy auto. Nếu instance đang tắt, trước hết phải mở đúng BlueStacks instance, chờ ADB xác nhận đúng identity đã online, rồi mới cho session worker bắt đầu.
-- Bỏ tick dừng yêu cầu auto/worker của instance đó; thao tác này không tự tắt emulator. `Tắt giả lập` là lệnh riêng trong menu.
+- Checkbox cạnh mỗi giả lập (`AutoRequested`/`row.Selected`) là công tắc tổng cho toàn bộ auto của instance đó. Chỉ khi công tắc tổng bật thì checkbox hoạt động con mới được phép chạy; tắt công tắc tổng phải dừng/huỷ thao tác auto đang chờ nhưng giữ cấu hình checkbox con. `Tắt giả lập` vẫn là lệnh riêng trong menu.
+- Mỗi lần mở AutoDock, công tắc tổng của mọi giả lập bắt buộc mặc định `OFF`; không phục hồi `AutoRequested=true` từ file đã lưu. Các checkbox chức năng con có thể giữ cấu hình đã lưu nhưng không được chạy cho tới khi người dùng bật công tắc tổng.
+- Nếu instance đang tắt, trước hết phải mở đúng BlueStacks instance, chờ ADB xác nhận đúng identity đã online, rồi mới cho session worker bắt đầu.
+- Nút X/đóng AutoDock phải thoát tiến trình và dừng auto; nút thu nhỏ xuống khay mới giữ app và auto tiếp tục chạy nền. Nội dung UI/log phải nói rõ hai hành vi này.
 - Hiện chưa có game connector/executor đã xác minh. Vì vậy checkbox có thể quản lý lựa chọn và khởi chạy emulator nếu đã xác minh được lệnh BlueStacks, nhưng phần auto nhiệm vụ phải hiện `Unsupported/Chưa có connector`, không giả vờ chạy.
+- Log phải phân biệt `đã bật cấu hình`, `đang chạy`, `Done/đã bỏ qua` và `Unsupported/chưa chạy`. Không ghi “đang chạy” chỉ vì checkbox bật; khi thiếu connector phải báo thẳng là chưa chạy.
 - Điều phối theo từng thiết bị phải dùng session/service ngoài `MainForm`, chạy bất đồng bộ và cô lập lỗi giữa các instance. Không chạy ADB/BlueStacks nặng trên UI thread.
 
 ### Lưu trữ
@@ -144,3 +147,5 @@ Domain models và state machine không phụ thuộc WinForms. `GameConnection` 
 - NhiemVuNgay/ gom catalog, state, state machine và checkbox cấu hình, mỗi phần ở file riêng. Không quét ảnh hoặc tự điều hướng UI để xử lý quest. Chỉ triển khai đọc/auto quest qua connector dữ liệu game đã xác minh.
 
 - NhiemVuNgay/DailyQuestFlowCatalog.cs chứa ánh xạ taskId/JumpModuleId đọc từ client 1.2.4; DailyQuestProtocolContract.cs ghi tên request/response/event và field live. Đây là metadata nội bộ client, không phải connector external. DailyQuestFlowCatalog giữ task không khớp client ở trạng thái unresolved, không tự gán ID.
+- Daily quest phải có hàng chờ một consumer: chỉ lấy task kế tiếp sau khi task hiện tại kết thúc. Thứ tự chọn theo setting `Sequential` hoặc `Random` (mặc định Random); khi master off thì queue rỗng. Lệnh ADB/game trên cùng serial luôn tuần tự hóa qua `DeviceOperationCoordinator`.
+- Chỉ trả trạng thái quest `Done`/bỏ qua khi dữ liệu từ snapshot authoritative chứng minh hoàn tất. Với task đăng nhập 1001, nếu task biến mất sau khi đã thấy hoặc vắng mặt trong snapshot authoritative sau login thì ghi `Done`; task unresolved hoặc snapshot không authoritative không được tự kết luận xong. Không dùng ảnh/OCR/toạ độ để suy ra tiến độ quest.

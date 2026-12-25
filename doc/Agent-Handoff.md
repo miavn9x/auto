@@ -364,3 +364,24 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Client gửi DailyTaskInfoRequest trong luồng login, nhận DailyTaskInfoResponse vào DailyTaskModel, sau đó gửi LoginFinishRequest. Task item route fallback khi progress còn thiếu là JumpModuleId.MainlineBattle (0). Đánh dấu CompletesOnGameLogin trong DailyQuestFlowCatalog và cập nhật flow map.
 - Không đọc được tiến độ live của task 1001 từ AutoDock vì chưa có external game-data connector.
 
+
+## Lượt 37 · Codex · 2026-12-25 · Master switch, execution queue và completion status
+
+- `row.Selected` là công tắc tổng theo emulator; checkbox hoạt động/quest con giữ setting khi master off nhưng runtime gate không cho gửi thao tác. Tắt master hủy restart account conflict đang chờ.
+- Nút X/đóng AutoDock thoát tiến trình và dừng auto; nút thu nhỏ xuống khay vẫn chạy.
+- DailyQuestConfigurationPanel lưu thứ tự `Random`/`Sequential`; `DailyQuestExecutionQueue` lọc quest đã done/unresolved, master off thì queue trống, random hóa nếu chọn Random và cấp từng item để caller chờ xong rồi lấy item kế tiếp. DeviceOperationCoordinator tuần tự hóa operation theo serial.
+- `DailyQuestPresenceTracker` coi task 1001 Done khi task từng xuất hiện rồi biến mất khỏi snapshot authoritative trong cùng kỳ ngày. Queue và tracker chưa nối với runtime vì chưa có game-data connector.
+- Đã chạy `git diff --check`; không build vì app đang giữ khóa binary `bin`, theo yêu cầu tránh build lỗi và chỉ build vào `bin` sau khi app thoát.
+
+## Lượt 38 · Codex · 2026-12-25 · Hoàn thiện master switch và task-queue policy
+
+- Task 1001 được đánh dấu Done trên snapshot authoritative vắng task sau login, hoặc sau khi từng hiện rồi biến mất trong cùng kỳ.
+- Bổ sung setting Random/Sequential và queue kế hoạch; mỗi mục phải được xử lý xong trước khi lấy mục tiếp theo. Chưa có connector nên chưa thực thi game.
+- Đóng X thoát AutoDock; thu nhỏ giữ chạy khay. Master checkbox giả lập gate event-banner close, account-conflict restart và queue con; tắt master hủy restart chờ.
+- Sửa log khởi động mô tả hành vi mới. Không build vì PID AutoDock đang dùng `bin\\AutoDock.exe`; chỉ build lại vào `bin` sau khi app đóng.
+
+## Lượt 39 · Codex · 2026-12-25 · Auto mặc định tắt khi mở app
+
+- Khi nạp profile, ép `AutoRequested=false` cho mọi emulator trước ADB scan/worker; không khôi phục trạng thái master auto từ file. Cấu hình checkbox con vẫn lưu nhưng bất hoạt tới khi bật công tắc tổng thủ công.
+- Thêm log startup giải thích auto mặc định OFF và ghi quy tắc này vào `src/Models/AGENTS.md`.
+- Chưa build: AutoDock vẫn chạy và giữ binary trong `bin`; không build vào thư mục khác.

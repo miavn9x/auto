@@ -35,8 +35,15 @@ Nguồn rà là bundle Cocos `main/index.js` và bảng `config_vi/DailyTaskCfg`
 ## Quy tắc task đăng nhập 1001
 
 - Khi snapshot authoritative có task `1001`, ghi nhận task đang hiện diện.
-- Nếu task đã từng hiện trong cùng kỳ ngày rồi biến mất khỏi snapshot authoritative, đánh dấu `Done` và bỏ qua khi quest đang bật. Snapshot đầu tiên không có task thì giữ trạng thái `Unknown`, không tự kết luận hoàn tất.
+- Nếu task đã từng hiện trong cùng kỳ ngày rồi biến mất khỏi snapshot authoritative, đánh dấu `Done` và bỏ qua khi quest đang bật. Riêng `1001` cũng là `Done` nếu snapshot authoritative đầu tiên sau login đã không còn task, vì client xác nhận loại task này hoàn thành khi login.
 - `DailyQuestPresenceTracker` giữ dấu vết trong bộ nhớ của tiến trình; caller phải cung cấp task IDs, kỳ ngày và trạng thái enabled từ connector game. Hiện AutoDock chưa có connector đó, nên quy tắc đã được mô hình hóa nhưng chưa chạy trong runtime.
+
+## Công tắc tổng và thứ tự hàng chờ
+
+- Checkbox giả lập (`AutoRequested`) là công tắc tổng. Tắt nó thì các chức năng con không được phép gửi thao tác; cài đặt checkbox con vẫn được giữ.
+- Đóng hẳn AutoDock thoát tiến trình và dừng auto. Thu nhỏ xuống khay vẫn giữ tiến trình chạy.
+- Cấu hình nhiệm vụ có thứ tự `Ngẫu nhiên` (mặc định) hoặc `Tuần tự`. `DailyQuestExecutionQueue` loại task đã done/chưa resolve và chỉ dequeued từng task để caller await xong mới lấy task kế tiếp. `DeviceOperationCoordinator` tiếp tục tuần tự hóa lệnh ADB/game theo từng serial.
+- Vì chưa có connector game, hàng chờ chỉ tạo được kế hoạch; chưa có executor để chạy các task thật.
 
 ## Giới hạn đã xác minh
 

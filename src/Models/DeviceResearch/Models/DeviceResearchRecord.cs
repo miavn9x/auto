@@ -13,6 +13,7 @@ public sealed class DeviceResearchRecord
     public string Game { get; set; } = "Chưa cài";
     public string[] EnabledActivities { get; set; } = [];
     public string[] EnabledDailyQuestIds { get; set; } = [];
+    public string DailyQuestExecutionOrder { get; set; } = "Random";
     public bool CloseEventBanner { get; set; }
     public bool RestartAfterOtherDeviceLogin { get; set; }
     public int OtherDeviceLoginRestartDelayMinutes { get; set; } = 5;

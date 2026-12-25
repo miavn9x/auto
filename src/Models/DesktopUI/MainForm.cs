@@ -127,10 +127,11 @@ internal sealed partial class MainForm : Form
 
         LoadSavedEmulators();
         AddLog("AutoDock 1.0.0.0");
+        AddLog("Mở AutoDock: công tắc tổng auto mặc định OFF cho mọi giả lập; checkbox chức năng con chỉ là cấu hình.");
         AddLog("ADB tự cập nhật danh sách giả lập mỗi 5 giây. Chọn/bỏ chọn để theo dõi.");
         AddLog("Giám sát process game, activity và phản hồi ADB; chỉ tự phục hồi game khi checkbox auto bật.");
         AddLog("Chưa có connector game; tác vụ và nhận thưởng chưa khả dụng.");
-        AddLog("Thu nhỏ hoặc đóng cửa sổ: app vẫn quét ADB và chạy auto ngầm trong khay; chuột phải icon khay để thoát hẳn.");
+        AddLog("Thu nhỏ: AutoDock tiếp tục chạy trong khay. Bấm X hoặc chọn Thoát hẳn: dừng AutoDock và toàn bộ auto.");
         InitializeBackgroundMode();
 
         Shown += async (_, _) =>

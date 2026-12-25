@@ -117,7 +117,10 @@ internal sealed partial class MainForm
             SaveDeviceList();
         }
         leftListPanel.Invalidate();
-        AddLog($"{(item.Enabled ? "Đã bật" : "Đã tắt")} chức năng: {item.Title}", GetActiveDevice());
+        var logMessage = item.Title == "Làm nhiệm vụ ngày" && item.Enabled
+            ? "Đã bật cấu hình: Làm nhiệm vụ ngày. Trạng thái: CHƯA CHẠY — chưa có connector game."
+            : $"{(item.Enabled ? "Đã bật" : "Đã tắt")} chức năng: {item.Title}";
+        AddLog(logMessage, GetActiveDevice());
     }
 
     private static Rectangle GetActivitySettingsRect(int width, int y, int rowHeight, int badgeWidth) =>

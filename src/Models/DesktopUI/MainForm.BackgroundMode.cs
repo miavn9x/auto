@@ -4,7 +4,6 @@ internal sealed partial class MainForm
 {
     private NotifyIcon? trayIcon;
     private ContextMenuStrip? trayMenu;
-    private bool exitRequested;
     private bool trayHintShown;
 
     private void InitializeBackgroundMode()
@@ -56,19 +55,11 @@ internal sealed partial class MainForm
 
     private void ExitFromBackground()
     {
-        exitRequested = true;
         Close();
     }
 
     private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
     {
-        if (!exitRequested && e.CloseReason == CloseReason.UserClosing)
-        {
-            e.Cancel = true;
-            HideToBackground();
-            return;
-        }
-
         shuttingDown = true;
         refreshTimer.Stop();
         foreach (var row in rows) CancelAccountConflictRestart(row);

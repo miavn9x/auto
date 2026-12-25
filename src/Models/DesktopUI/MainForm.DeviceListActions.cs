@@ -61,6 +61,9 @@ internal sealed partial class MainForm
             deviceResearchService.Load();
             foreach (var profile in deviceResearchService.Devices)
             {
+                // Auto is an explicit per-launch opt-in. Keep child settings, but never
+                // resume a master switch that was saved as enabled by a previous run.
+                profile.AutoRequested = false;
                 profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(profile.Serials);
                 var acts = CreateDefaultActivities();
                 var enabledSet = profile.EnabledActivities?.ToHashSet(StringComparer.Ordinal) ?? [];
@@ -98,12 +101,13 @@ internal sealed partial class MainForm
             startRequestedKeys.Remove(row.Key);
             unsupportedAutoLoggedKeys.Remove(row.Key);
             gameRecoveryStates.Remove(row.Key);
+            CancelAccountConflictRestart(row);
             row.RuntimeStatus = null;
-            AddLog($"Đã bỏ yêu cầu auto cho {row.Name}; giả lập vẫn tiếp tục chạy nếu đang mở.", row);
+            AddLog($"Đã tắt công tắc tổng cho {row.Name}; toàn bộ auto dừng, cấu hình checkbox con được giữ lại.", row);
             return;
         }
 
-        AddLog($"Đã nhận yêu cầu auto cho {row.Name}.", row);
+        AddLog($"Đã bật công tắc tổng cho {row.Name}; chỉ các chức năng con đang bật mới được phép chạy.", row);
         if (row.State == "ONLINE")
         {
             await QueueRuntimeCheckAsync(row);

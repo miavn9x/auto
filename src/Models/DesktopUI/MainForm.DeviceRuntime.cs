@@ -24,7 +24,11 @@ internal sealed partial class MainForm
     private void ReportAutoUnsupported(DeviceRow row)
     {
         if (!unsupportedAutoLoggedKeys.Add(row.Key)) return;
-        AddLog("Giả lập đã kết nối; auto nhiệm vụ đang Unsupported vì chưa có connector game đã xác minh.", row);
+        var dailyQuestEnabled = row.Activities.Any(activity =>
+            activity.Title == "Làm nhiệm vụ ngày" && activity.Enabled);
+        AddLog(dailyQuestEnabled
+            ? "Làm nhiệm vụ ngày đang bật cấu hình nhưng CHƯA CHẠY: chưa có connector game đã xác minh."
+            : "Auto nhiệm vụ CHƯA CHẠY: chưa có connector game đã xác minh.", row);
     }
 
     private async Task QueueRuntimeCheckAsync(DeviceRow row)
@@ -88,12 +92,12 @@ internal sealed partial class MainForm
         }
 
         SetRuntimeStatus(row, snapshot);
-        if (snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.RestartAfterOtherDeviceLogin)
+        if (row.Selected && snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.RestartAfterOtherDeviceLogin)
             await ObserveAccountConflictAsync(row, snapshot);
         else if (row.AccountConflictRestartCancellation is not null)
             CancelAccountConflictRestart(row);
         if (shuttingDown) return;
-        if (snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.CloseEventBanner)
+        if (row.Selected && snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.CloseEventBanner)
             await HandleEventBannerAsync(row, snapshot);
         if (shuttingDown) return;
         if (shuttingDown) return;
@@ -133,7 +137,7 @@ internal sealed partial class MainForm
 
     private async Task HandleEventBannerAsync(DeviceRow row, GameRuntimeSnapshot snapshot)
     {
-        if (snapshot.ProcessId is null || snapshot.Serial is null) return;
+        if (!row.Selected || !row.Profile.CloseEventBanner || snapshot.ProcessId is null || snapshot.Serial is null) return;
         if (row.EventBannerCheckProcessId != snapshot.ProcessId)
         {
             row.EventBannerCheckProcessId = snapshot.ProcessId;
@@ -158,7 +162,8 @@ internal sealed partial class MainForm
 
     private async Task ObserveAccountConflictAsync(DeviceRow row, GameRuntimeSnapshot snapshot)
     {
-        if (snapshot.ProcessId is null || snapshot.Serial is null) return;
+        if (!row.Selected || !row.Profile.RestartAfterOtherDeviceLogin ||
+            snapshot.ProcessId is null || snapshot.Serial is null) return;
         if (row.AccountConflictHandledProcessId == snapshot.ProcessId) return;
         if (row.AccountConflictHandledProcessId is not null && row.AccountConflictHandledProcessId != snapshot.ProcessId)
             row.AccountConflictHandledProcessId = null;
@@ -170,7 +175,8 @@ internal sealed partial class MainForm
 
         try
         {
-            if (!await gameAccountConflictService.IsRestartDialogVisibleAsync(snapshot.Serial)) return;
+            if (!await gameAccountConflictService.IsRestartDialogVisibleAsync(snapshot.Serial) ||
+                !row.Selected || !row.Profile.RestartAfterOtherDeviceLogin) return;
 
             var cancellation = new CancellationTokenSource();
             row.AccountConflictRestartCancellation = cancellation;
@@ -198,6 +204,7 @@ internal sealed partial class MainForm
             await deviceOperations.EnqueueAsync(serial, async () =>
             {
                 if (cancellation.IsCancellationRequested ||
+                    !row.Selected ||
                     !row.Profile.RestartAfterOtherDeviceLogin ||
                     !string.Equals(row.CurrentSerial, serial, StringComparison.OrdinalIgnoreCase) ||
                     row.CurrentSerialAmbiguous ||

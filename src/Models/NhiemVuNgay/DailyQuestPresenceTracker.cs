@@ -40,7 +40,8 @@ public sealed class DailyQuestPresenceTracker
             return DailyQuestPresenceStatus.Present;
         }
 
-        if (flow.MissingAfterObservedMeansCompleted && previouslyObserved.Contains(key))
+        if (flow.MissingAfterObservedMeansCompleted &&
+            (previouslyObserved.Contains(key) || flow.CompletesOnGameLogin))
         {
             completed.Add(key);
             return DailyQuestPresenceStatus.Done;
