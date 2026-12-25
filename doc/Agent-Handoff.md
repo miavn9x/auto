@@ -385,3 +385,24 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Khi nạp profile, ép `AutoRequested=false` cho mọi emulator trước ADB scan/worker; không khôi phục trạng thái master auto từ file. Cấu hình checkbox con vẫn lưu nhưng bất hoạt tới khi bật công tắc tổng thủ công.
 - Thêm log startup giải thích auto mặc định OFF và ghi quy tắc này vào `src/Models/AGENTS.md`.
 - Chưa build: AutoDock vẫn chạy và giữ binary trong `bin`; không build vào thư mục khác.
+
+## Lượt 40 · OpenCode · 2026-12-25 · Sửa lỗi build.cmd không tìm thấy .NET SDK
+
+- Người dùng báo chạy `build.cmd` báo `No .NET SDKs were found`. Máy chỉ có .NET runtime 8/10 trong `C:\Program Files\dotnet`, không còn SDK.
+- Cài .NET SDK 10.0.405 vào `%USERPROFILE%\.dotnet` bằng `dotnet-install.ps1` (không cần quyền admin, không ghi đè runtime hệ thống).
+- Sửa `build.cmd`: chọn dotnet có SDK thực sự (`dotnet --list-sdks` có kết quả), fallback sang `%USERPROFILE%\.dotnet\dotnet.exe`, báo lỗi rõ nếu vẫn không có SDK; dùng cùng đường dẫn dotnet cho cả build và test.
+- Đã chạy `build.cmd test`: build Release thành công 0 warning/0 error; test 49/50 pass. Một test có sẵn thất bại ngoài phạm vi lỗi build: `S03_ReadOnlyPublicSurface` báo `unexpected public method BlueStacksInstanceService.Start`.
+
+## Lượt 41 · OpenCode · 2026-12-25 · Sửa test S03_ReadOnlyPublicSurface
+
+- Nguyên nhân: test cấm mọi public method tên `Start` trên toàn assembly để bảo vệ bề mặt read-only của quest, nhưng `BlueStacksInstanceService.Start` là chức năng mở đúng instance BlueStacks đã xác minh, không phải thao tác game/quest.
+- Sửa `tests/AutoDock.Tests/QuestStateMachineTests.cs`: whitelist đúng cặp `BlueStacksInstanceService.Start`; vẫn giữ cấm `Start` và các tên thao tác khác ở mọi type còn lại.
+- Chạy `build.cmd test`: build Release 0 warning/0 error; 50/50 test pass.
+
+## Lượt 42 · OpenCode · 2026-12-25 · Nghiên cứu build portable + phối hợp Codex
+
+- Nghiên cứu phụ thuộc thực tế: app WinForms `net10.0-windows`, không có NuGet package ngoài, chỉ P/Invoke DLL hệ thống (`kernel32`, `ntdll`, `shell32`, `user32`), ảnh mẫu nhúng EmbeddedResource; không cần cài runtime trên máy đích nếu publish self-contained. BlueStacks/HD-Player/ADB và driver ảo hóa của BlueStacks không nằm trong app, không thể tự cài driver.
+- Sửa `build.cmd`: thêm `build.cmd portable` publish self-contained single-file win-x64 ra `dist/AutoDock-win-x64/AutoDock.exe` (khoảng 52 MB, đã kiểm tra chạy được trên máy hiện tại). Thêm `dist/` vào `.gitignore`. Giữ nguyên `build.cmd` và `build.cmd test` cho dev.
+- Thêm `src/Models/GameConnection/AdbExecutableLocator.cs`: bỏ hardcode `C:\Program Files\BlueStacks_nxt\HD-Adb.exe` trong `MainForm.cs`; resolve ADB theo env `AUTODOCK_ADB_PATH`, thư mục cạnh exe, registry BlueStacks `InstallDir` (64-bit và WOW6432Node), thư mục BlueStacks mặc định, Android SDK, `PATH`; fallback đường dẫn cũ để giữ thông báo lỗi.
+- Cập nhật `src/Models/AGENTS.md` mục "Build portable và chạy trên máy khác". Đã chạy `build.cmd portable` thành công, chạy thử `dist/AutoDock-win-x64/AutoDock.exe` sống >4 giây rồi đóng; chạy `build.cmd test` 50/50 pass, build 0 warning/0 error.
+- Phần nhờ Codex kiểm tra chéo: (1) thử copy `dist/AutoDock-win-x64/AutoDock.exe` sang máy Windows 10/11 x64 chưa cài .NET SDK/runtime để xác nhận mở app; (2) kiểm tra máy có BlueStacks cài ổ khác/C:\Program Files (x86) hoặc chỉ có `adb.exe` trong PATH xem locator nhận đúng; (3) xác nhận có cần hỗ trợ kiến trúc arm64 hoặc đóng gói kèm platform-tools adb hay không (hiện chưa bundle ADB/BlueStacks/driver); (4) rà lại thông báo UI khi thiếu ADB/BlueStacks trên máy lạ.

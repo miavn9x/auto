@@ -11,7 +11,7 @@ namespace AutoDock.App;
 
 internal sealed partial class MainForm : Form
 {
-    private const string AdbPath = @"C:\Program Files\BlueStacks_nxt\HD-Adb.exe";
+    private static readonly string AdbPath = AdbExecutableLocator.Resolve();
     // Palette matching the dark reference UI
     private static readonly Color WindowBg = Color.FromArgb(14, 19, 25);
     private static readonly Color TitleBarBg = Color.FromArgb(24, 31, 39);

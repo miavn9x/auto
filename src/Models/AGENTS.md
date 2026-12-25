@@ -113,6 +113,12 @@ Chức năng đầu tiên cần triển khai là danh sách giả lập nghiên 
 
 Project hiện chưa có dependency database. Với danh sách nhỏ ở chức năng đầu tiên, dùng JSON versioned, dễ kiểm tra và không thêm package ngoài. Ghi file theo cách an toàn: ghi file tạm cùng ổ đĩa, flush, rồi thay file đích; lỗi ghi phải giữ được file cũ và báo trạng thái cho UI. Không ghi lại file mỗi tick nếu dữ liệu không đổi. Chỉ chuyển sang SQLite khi journal hoặc nhiều module cần transaction/index chung.
 
+## Build portable và chạy trên máy khác
+
+- `build.cmd portable` publish `src/Models/AutoDock.csproj` thành một file `dist/AutoDock-win-x64/AutoDock.exe` tự chứa .NET 10 Desktop Runtime (win-x64, single-file). Máy đích không cần cài .NET SDK/runtime; cần Windows 10/11 x64.
+- `GameConnection/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry BlueStacks `InstallDir`, thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI.
+- Không bundle BlueStacks/HD-Player/ADB/driver vào bản portable. Muốn điều khiển giả lập, máy đích vẫn phải cài BlueStacks (và driver/ảo hóa của nó) hoặc có `adb.exe` tương thích; nếu không có ADB, app vẫn mở và báo lỗi quét ADB rõ ràng.
+
 ## Hướng phụ thuộc
 
 ```text

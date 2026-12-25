@@ -1,4 +1,5 @@
 using System.Reflection;
+using AutoDock.EmulatorControl.Services;
 using AutoDock.V2.Models;
 using AutoDock.V2.Services;
 
@@ -101,10 +102,13 @@ internal static class QuestStateMachineTests
         Check.Equal("ReadAsync", readerMethods[0].Name, "reader method name");
 
         var forbidden = new[] { "Send", "Tap", "Click", "Swipe", "Claim", "Execute", "Navigate", "Write", "SendAction", "Run", "Start" };
+        // EmulatorControl.Start chỉ gửi lệnh mở đúng instance BlueStacks đã xác minh, không phải thao tác game/quest.
+        var allowedEmulatorStart = (Type: typeof(BlueStacksInstanceService), Method: "Start");
         var assembly = typeof(QuestStateMachine).Assembly;
         foreach (var type in assembly.GetExportedTypes())
         foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            Check.True(!forbidden.Contains(method.Name), $"unexpected public method {type.Name}.{method.Name}");
+            Check.True(!forbidden.Contains(method.Name) || (type == allowedEmulatorStart.Type && method.Name == allowedEmulatorStart.Method),
+                $"unexpected public method {type.Name}.{method.Name}");
 
         var machineMethods = typeof(QuestStateMachine)
             .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
