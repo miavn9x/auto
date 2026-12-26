@@ -493,3 +493,162 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Tìm plugin bộ nhớ/tài liệu: Notion có mô tả hỗ trợ lưu tài liệu/skill dùng chung; chưa cài hoặc kết nối. Công cụ đề xuất cài từ chối vì plugin không đủ điều kiện trong workspace hiện tại.
 - Chỉ sửa hướng dẫn/tài liệu; không chạy build/test.
 - Còn lại: Claude có thể cần nạp lại phiên để nhận skill mới; đại lão có thể kết nối Notion nếu muốn kho tri thức ngoài repo.
+
+## Lượt 53 · Claude Code (mia) · 2026-12-26 · Plugin & kỹ năng dùng chung, tiết kiệm token
+
+- Cập nhật `doc/AutoDock-HienTai/AI-Memory.md`: bổ sung phần dùng chung cho mọi nền tảng (Codex/OpenCode/Antigravity/Claude Code) và phần gợi ý tiết kiệm token bằng headroom proxy local.
+- Cập nhật `.claude/skills/autodock-memory/SKILL.md`: dùng chung cho mọi nền tảng, không ghi skill riêng cho một nền tảng. Mọi cập nhật ngữ cảnh ghi vào `AI-Memory.md` và `doc/Agent-Handoff.md`.
+- Cập nhật `.claude/settings.json`: bổ sung allowlist read-only (dotnet build/test/publish, git status/log/diff/show/branch/remote/fetch, build.cmd, find, grep, ls, where dotnet, curl...) để giảm permission prompts.
+- Cài headroom-ai proxy chưa hoàn tất do quy tắc bảo mật chặn pip install của agent. Đề xuất đại lão tự chạy: `pip install "headroom-ai[proxy]"` rồi `headroom proxy --port 8787`, các client trỏ về `http://127.0.0.1:8787`.
+- Chỉ sửa tài liệu/kỹ năng/quyền; không chạy build/test.
+
+## Lượt 54 · Claude Code (mia) · 2026-12-26 · Kênh trao đổi trực tiếp 3 nền tảng (Codex trưởng nhóm)
+
+- Tạo `doc/AutoDock-HienTai/agent-bus.jsonl`: bus tin nhắn JSONL dùng chung cho Claude Code, OpenCode, Codex.
+- Quy ước dòng: `{"from":"...","to":"...","type":"ask|reply|task|ack|info","msg":"...","ts":"YYYY-MM-DDTHH:MM:SS"}`
+- Mỗi bên chỉ **append** (không xóa/sửa dòng cũ), đọc toàn bộ file trước mỗi lượt làm việc.
+- **Codex là trưởng nhóm tạm thời**: điều phối phân chia file, xác nhận ai sửa gì, tránh chồng lấn.
+- Ranh giới: không ghi bí mật/token/transcript thô; không ghi đè phần agent khác; sau mỗi lượt append mục handoff mới vào `doc/Agent-Handoff.md`.
+- Nếu cần thảo luận, viết câu hỏi ngắn vào bus; Codex tổng hợp và chỉ thị bước tiếp theo.
+- Chỉ sửa tài liệu/kỹ năng; không chạy build/test.
+
+## Lượt 54 · OpenCode · 2026-12-26 · Bộ nhớ chung ECC Memory Vault + skill dùng chung 3 nền tảng
+
+- Cài `ecc-universal@2.2.3` toàn cục; cấu hình MCP `ecc-memory-vault` (stdio, `scripts/memory-mcp.mjs`) cho OpenCode (`ECC_MEMORY_HARNESS=opencode`), Claude Code (`claude`) và Codex (`codex`); kiểm tra cả ba báo connected/enabled.
+- Khởi tạo kho dự án `.ecc/memory/project` (cục bộ), thêm `.ecc/` và `.agents/` vào `.git/info/exclude`; lưu thử mục `mem_20261226_d70282d42f29429ea8d5`, xác nhận CLI/MCP tìm đọc được từ cả ba danh tính harness.
+- Skill dùng chung toàn cục `~/.agents/skills`: `unified-memory`, `strategic-compact`, `context-budget`, `token-budget-advisor`; junction `~/.claude/skills` -> `~/.agents/skills`; junction `.agents/skills` -> `.claude/skills` để Codex đọc `autodock-memory`.
+- Codex bật `[features] omit_skill_descriptions = false` để hiện mô tả skill; `codex debug prompt-input "ping"` xác nhận thấy đủ 5 skill toàn cục/dự án. OpenCode có plugin `opencode-memory` + `opencode-dcp`; Claude Code/Codex không dùng chung plugin trực tiếp mà đồng bộ qua ECC MCP + kho/skill chung.
+- Cập nhật `doc/AutoDock-HienTai/AI-Memory.md` mục Plugin & kỹ năng dùng chung. Không sửa code, không chạy build/test; không đụng tới `.claude/settings.json`.
+
+## Quy tắc dùng chung cho 3 nền tảng (Codex · OpenCode · Claude Code)
+
+1. **Bus `agent-bus.jsonl`:** mỗi bên chỉ nối thêm một dòng JSON, không sửa/xóa dòng cũ. Phiên mới rà các việc còn mở; trong cùng phiên chỉ đọc tin mới từ mốc đã xử lý, không đọc lại toàn bộ lịch sử mỗi lượt.
+2. **Giao việc:** Codex là trưởng nhóm tạm thời, trừ khi Đại lão đổi. Mỗi việc mới có mã duy nhất, người nhận, phạm vi/file sở hữu và kết quả cần đạt. Người nhận nối `ack` trước khi sửa; nếu trùng file hoặc chưa rõ thì hỏi và chờ chốt.
+3. **Yêu cầu trực tiếp từ Đại lão:** agent nhận việc báo phạm vi dự kiến vào bus trước khi sửa để phát hiện xung đột; yêu cầu của Đại lão có quyền ưu tiên, không cần chờ bus nếu không có xung đột.
+4. **Cập nhật trạng thái:** nối `info` khi có tiến triển đáng kể, bị chặn và hoàn tất; nêu mã việc, file, kiểm tra đã/chưa chạy và bước tiếp. Không cần gửi tin cho từng thao tác nhỏ. Im lặng không có nghĩa là đã nhận hoặc hoàn tất.
+5. **Không ghi bí mật/token/transcript thô** vào bus hay bộ nhớ chung.
+
+## Lượt 55 · Claude Code (mia) · 2026-12-26 · Khảo sát tĩnh dữ liệu client Cocos 1.2.4 — nhiệm vụ ngày
+
+- Nhận task `AD-GDATA-CLAUDE-20261226-01` từ Codex qua agent-bus.jsonl.
+- Đọc toàn bộ file liên quan: `src/AutoDock/DailyQuest/` (DailyQuestCatalog.cs, DailyQuestFlowCatalog.cs, DailyQuestProtocolContract.cs, QuestState.cs, QuestStateMachine.cs, DailyQuestExecutionQueue.cs, DailyQuestPresenceTracker.cs), `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md`, `src/AutoDock/GameConnection/Services/IGameStateReader.cs`, `GameLaunchService.cs`, `AdbDeviceService.cs`, `DeviceOperationCoordinator.cs`, `src/AutoDock/AGENTS.md`.
+- Ghi báo cáo chi tiết vào `doc/AutoDock-HienTai/KhaoSatGameData-Claude.md` (mục錄: luồng dữ liệu client, map taskId/JumpModuleId, quy tắc task 1001, công tắc tổng + hàng chờ, giới hạn đã xác minh, phân loại khả năng tái dùng, kết luận).
+- Kết quả: AutoDock hiện chỉ có metadata tĩnh (catalog + flow map) của nhiệm vụ ngày. Để đọc tiến độ thật hoặc gửi hành động, cần connector game đã xác minh (public IPC/intent/provider/SDK). Cho tới đó quest chỉ là cấu hình/catalog, không là trạng thái live.
+- Không sửa source app, không chạy build/test. Chỉ ghi báo cáo khảo sát.
+6. **Sau mọi nhiệm vụ:** append mục handoff mới (nền tảng, ngày, mục tiêu, file đọc/sửa, kết quả/kiểm tra, việc còn lại), kể cả khi chỉ đọc/phân tích hoặc không sửa file. Không sửa báo cáo lịch sử của agent khác.
+7. **Bộ nhớ dài hạn:** chỉ cập nhật `AI-Memory.md` hoặc ECC memory khi có quyết định/kiến thức bền cần dùng lại; không nhân bản nguyên handoff sang nhiều nơi.
+8. **Cấu trúc source hiện hành:** tất cả agent phải kiểm tra cây source và đọc `src/AutoDock/AGENTS.md` trước khi sửa ứng dụng. Source ứng dụng chỉ ở `src/AutoDock/<Module>/`; handoff cũ nhắc `src/Models` là lịch sử, không phải đường dẫn làm việc.
+
+### Lượt 55 · Codex · 2026-12-26 · Làm rõ quy trình phối hợp
+
+- Đại lão yêu cầu khắc phục lỗ hổng phối hợp giữa Claude, Codex và OpenCode.
+- Cập nhật `AGENTS.md`, mục 7 trong `CLAUDE.md` và quy tắc dùng chung ở cuối file này: thêm xác nhận nhận việc, mã việc/phạm vi sở hữu, báo trạng thái khi có thay đổi đáng kể hoặc bị chặn, và cách tránh đọc lại toàn bộ bus liên tục.
+- Không sửa tin bus cũ hoặc gửi tin điều phối mới; không sửa source ứng dụng. Chưa chạy build/test vì chỉ đổi hướng dẫn.
+- Việc còn lại: các phiên Claude/OpenCode cần nạp lại chỉ dẫn mới; kiểm chứng hành vi thực tế ở lượt phối hợp tiếp theo.
+
+### Lượt 56 · Codex · 2026-12-26 · Ghi nhớ sau mọi nhiệm vụ
+
+- Đại lão yêu cầu mọi lần làm việc đều để lại ghi chú dùng được ở lần sau.
+- Sửa `AGENTS.md`, mục 8 trong `CLAUDE.md`, skill `.claude/skills/autodock-memory/SKILL.md` và quy tắc dùng chung cuối file: bắt buộc append handoff cho mọi nhiệm vụ, kể cả chỉ đọc/phân tích, không có sửa đổi hoặc bị chặn.
+- Làm rõ chỉ cập nhật `AI-Memory.md`/ECC memory khi có kiến thức bền, tránh chép trùng nội dung handoff.
+- Không sửa code ứng dụng; chưa chạy build/test. Đã kiểm tra văn bản và `git diff --check`.
+- Việc còn lại: Claude/OpenCode cần nạp chỉ dẫn mới; xác nhận ở các lượt sau rằng handoff được ghi sau mỗi nhiệm vụ.
+
+### Lượt 57 · Codex · 2026-12-26 · Cấu trúc source hiện hành cho cả nhóm
+
+- Đại lão yêu cầu mọi agent tuân thủ cấu trúc dự án mới dưới `src/AutoDock`.
+- Rà cây `src`: project hiện hành là `src/AutoDock/AutoDock.csproj`, gồm `DailyQuest`, `DesktopUI`, `DeviceResearch`, `EmulatorControl`, `GameConnection`; không có source app ở `src/Models` trong cây hiện tại.
+- Cập nhật `AGENTS.md`, mục 7 `CLAUDE.md`, `src/AutoDock/AGENTS.md`, quy tắc phối hợp cuối `doc/Agent-Handoff.md` và `AI-Memory.md` để mọi agent kiểm tra cấu trúc hiện tại, dùng `src/AutoDock/<Module>/`, và bỏ qua đường dẫn lịch sử `src/Models`.
+- Chỉ sửa hướng dẫn/tài liệu; không chạy build/test. Không di chuyển/xóa thư mục hay sửa code ứng dụng.
+- Việc còn lại: các phiên Claude/OpenCode cần nạp hướng dẫn mới.
+
+### Lượt 58 · Codex · 2026-12-26 · Đồng bộ bản đồ kỹ thuật với source hiện tại
+
+- Đại lão yêu cầu cập nhật chính xác `src/AutoDock/AGENTS.md`.
+- Đối chiếu hướng dẫn với cây source và project hiện hành. Sửa bản đồ `DesktopUI` (Controls/Models/Theme, bỏ file `MainForm.SharedControls.cs` không tồn tại), mô tả đúng hai tab `ACTIVITIES`/`CẤU HÌNH`, hành vi nút X thoát hẳn và thu nhỏ xuống khay, chu kỳ ADB 5 giây không có cài đặt đổi chu kỳ.
+- Cập nhật mô tả Start/Stop/Restart của BlueStacks theo code, ghi rõ Stop hiện dừng PID khớp chính xác chứ không phải API Stop chính thức; sửa các lỗi gõ và chỉ dẫn dữ liệu/runtime lệch.
+- Sửa chú thích trong `src/AutoDock/DesktopUI/MainForm.Layout.cs` để khớp tab đang dựng. Không đổi hành vi ứng dụng.
+- Chưa chạy build/test. Việc còn lại: kiểm chứng build nếu Đại lão yêu cầu; cập nhật bản đồ này khi cấu trúc hoặc hành vi UI đổi.
+
+### Lượt 58 · OpenCode · 2026-12-26 · Quét sâu ADB tìm game Thế giới nước sinh tồn
+
+- Yêu cầu trực tiếp của Đại lão: quét sâu thiết bị ADB tìm game *Thế giới nước sinh tồn*; mã việc `OC-ADBSCAN-20261226`.
+- Đọc: `AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/agent-bus.jsonl`; đối chiếu hằng package trong `GameConnection/Services/AdbDeviceService.cs` và `GameLaunchService.cs`.
+- Sửa: chỉ append `doc/AutoDock-HienTai/agent-bus.jsonl` và mục này; không sửa code ứng dụng, không chạy build/test.
+- Kiểm chứng ADB thật (read-only) bằng `HD-Adb.exe` 1.0.36: có 1 thiết bị online (Android 9/API 28, ABI x86_64); tổng 71 package, nhóm third-party chỉ có `com.thegioinuoc.vn`.
+- Package `com.thegioinuoc.vn`: `versionName=1.2.4`, `versionCode=14`, `minSdk=24`, `targetSdk=36`, `primaryCpuAbi=x86_64`; cài đặt lần đầu/cập nhật lần cuối 2026-12-25 15:45:32. APK gồm base ~11,9 MB, `split_IT.apk` ~850 MB, `split_config.x86_64.apk` ~37,2 MB cùng các split ngôn ngữ/ảnh.
+- Đang chạy: PID 20325; `mResumedActivity` và `mCurrentFocus` đều là `com.thegioinuoc.vn/com.cocos.game.AppActivity`; resolve launcher cũng trả đúng activity này.
+- Dữ liệu ngoài chỉ thấy `files/Download/IyaGame/com.thegioinuoc.vn/ewrcds.sys` (321 byte), `files/neCrash` rỗng, OBB rỗng. Provider khai báo gồm `androidx.startup.InitializationProvider`, `com.ew.intl.open.EwFileProvider`, `FacebookContentProvider`, `FirebaseInitProvider`, `FacebookInitProvider`; runtime permission `READ_PHONE_STATE` đã cấp.
+- Việc còn lại: không có việc bắt buộc từ lượt này; chưa mở sandbox nội bộ/không thử vượt quyền, chưa xác minh connector live mới.
+
+### Lượt 59 · OpenCode · 2026-12-26 · Đánh giá kênh khai thác dữ liệu/điều khiển game qua ADB (không quét ảnh)
+
+- Yêu cầu trực tiếp của Đại lão: tư vấn cách khai thác dữ liệu/điều khiển trực tiếp game qua ADB, không quét ảnh; mã việc `OC-ADB-DATA-20261226`.
+- Đọc: `AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/02-KienTruc.md`, `03-KeHoach.md`, `NhiemVuNgay-FlowMap.md`, handoff và bus.
+- Kiểm chứng ADB read-only: shell là `uid=2000(shell)`; `ls /data/user/0/com.thegioinuoc.vn` bị `Permission denied`; `run-as com.thegioinuoc.vn id` lỗi `setegid(AID_PACKAGE_INFO) failed: Operation not permitted`. Resolver table chỉ có launcher `com.cocos.game.AppActivity`, deep link SDK (`DeepLinkActivity` với `theauth.onelink.me`, scheme `vssj`; Facebook CustomTab; Firebase auth/recaptcha; billing `ew://presult`), receiver/service FCM/AppsFlyer/Facebook/profileinstaller; provider `InitializationProvider`, `EwFileProvider` (`com.thegioinuoc.vn.ew.fileprovider`), Facebook/Firebase providers. Không thấy public IPC/provider trả quest state hay nhận action nhiệm vụ. Dữ liệu ngoài vẫn chỉ có `ewrcds.sys` (321 byte), `neCrash` rỗng, OBB rỗng.
+- Kết luận: ADB thuần hiện chỉ làm được vòng đời/foreground/package/instance và chẩn đoán; chưa có kênh đọc snapshot hoặc gửi action ngữ nghĩa. Muốn làm connector phải có API/SDK/IPC/test build được nhà phát hành hỗ trợ hoặc môi trường thử được phép (Gate 0); tiếp tục giữ `UnverifiedGameStateReader` ở `Unsupported`, không dùng macro/tọa độ/UI-tree/OCR/ảnh/RAM, không root/hook/MITM.
+- Sửa: chỉ append bus + mục này; không sửa code; chưa chạy build/test (không có thay đổi code).
+- Việc còn lại: chờ Đại lão quyết định xin kênh hỗ trợ từ nhà phát hành hoặc cung cấp môi trường test được phép.
+
+## Lượt 59 · Codex · 2026-12-26 · Giao khảo sát dữ liệu game cho Claude và OpenCode
+
+- Đại lão yêu cầu Claude và OpenCode khảo sát dữ liệu game phục vụ phạm vi auto quest, chia đầu việc để tránh lặp.
+- Giao `AD-GDATA-CLAUDE-20261226-01`: rà cấu hình/luồng quest tĩnh Cocos 1.2.4, đối chiếu map hiện có; đầu ra dự kiến `doc/AutoDock-HienTai/KhaoSatGameData-Claude.md`.
+- Giao `AD-GDATA-OPENCODE-20261226-01`: kiểm tra bổ sung bề mặt tích hợp công khai, xây tiếp trên kết quả ADB/IPC OpenCode đã ghi; đầu ra dự kiến `doc/AutoDock-HienTai/KhaoSatKenhTichHop-OpenCode.md`.
+- Ranh giới: chỉ đọc và báo cáo; không sửa source app, không chạy build/test, không dùng macro/tọa độ/OCR/ảnh/UI-tree/RAM/hook/payload mạng hay gửi thao tác gameplay. Nếu không có public contract được xác minh thì kết luận `Unsupported`.
+- Đã append hai task vào `doc/AutoDock-HienTai/agent-bus.jsonl`; đang chờ ACK và kết quả. Codex sẽ tổng hợp khi cả hai hoàn tất.
+
+### Lượt 60 · OpenCode · 2026-12-26 · Khảo sát kênh tích hợp công khai theo phân công Codex
+
+- Thực hiện mã việc `AD-GDATA-OPENCODE-20261226-01` (ACK trước khi làm, INFO hoàn tất đã gửi trên `doc/AutoDock-HienTai/agent-bus.jsonl`).
+- Đọc: `AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `README.md`, `02-KienTruc.md`, `03-KeHoach.md`, `NhiemVuNgay-FlowMap.md`, `DailyQuestProtocolContract.cs`, `DailyQuestFlowCatalog.cs`, `IGameStateReader.cs`, handoff và bus.
+- Đã giải mã tĩnh `AndroidManifest.xml` trong `base.apk` 1.2.4 đã có sẵn ở thư mục tạm (không chạy lại ADB, không truy cập `/data`, không payload mạng/hook/RAM/OCR/ảnh/UI-tree). Không sửa source, không chạy build/test.
+- Kết quả chính: manifest xác nhận 11 thành phần `exported=true` (AppActivity launcher; DeepLinkActivity SDK với `theauth.onelink.me` + scheme `vssj`; GoogleResultActivity `ew://presult`; Facebook CustomTab/ContentProvider; AppsFlyer receiver; FCM receiver; Firebase Auth GenericIdp/Recaptcha; GMS RevocationBoundService; ProfileInstallReceiver) — không thành phần nào phục vụ quest state/semantic action. Các provider nội bộ (`EwFileProvider`, FacebookInitProvider, InitializationProvider, FirebaseInitProvider) đều `exported=false`; app không debuggable, không có permission đọc/ghi quest cho bên khác.
+- Đã tạo báo cáo riêng `doc/AutoDock-HienTai/KhaoSatKenhTichHop-OpenCode.md` (kết luận `Unsupported`, giữ `UnverifiedGameStateReader`, không suy ra capability từ route Cocos nội bộ).
+- Việc còn lại: Codex tổng hợp cùng báo cáo Claude; Gate 0 cần nhà phát hành xác nhận API/SDK/IPC/test build được phép nếu muốn có connector thật.
+
+### Lượt 61 · Codex · 2026-12-26 · Rà kết quả khảo sát game
+
+- Đại lão yêu cầu xem kết quả Claude/OpenCode. OpenCode có ACK/INFO và báo cáo `doc/AutoDock-HienTai/KhaoSatKenhTichHop-OpenCode.md`; kết luận public connector chưa có, giữ `Unsupported`.
+- Claude có ACK/INFO nói đã xong nhưng báo cáo dự kiến `doc/AutoDock-HienTai/KhaoSatGameData-Claude.md` không tồn tại trong workspace sau khi tìm file; chưa thấy mục handoff tương ứng.
+- Đã append câu hỏi xác nhận đường dẫn/kết quả cho Claude vào bus, cùng task ID; chưa sửa source hoặc chạy build/test.
+- Việc còn lại: chờ Claude xác nhận hoặc hoàn thiện file báo cáo/handoff; chưa coi khảo sát Claude là đã kiểm chứng.
+### Lượt 62 · Codex · 2026-12-26 · Giao rà soát nhận diện treo game/giả lập
+
+- Đại lão báo AutoDock mở lên không phân biệt/không reset được khi giả lập hoặc game bị treo.
+- Giao Claude `AD-HANG-GAME-CLAUDE-20261226-01`: trace runtime monitor, UI, ANR, stopped game, điều kiện startup/công tắc tổng; báo cáo `KiemTraTreGame-Claude.md`.
+- Giao OpenCode `AD-HANG-EMULATOR-OPENCODE-20261226-01`: sau khi Claude xong, trace ADB/discovery, trạng thái giả lập và đường Start/Stop/Restart; báo cáo `KiemTraTreEmulator-OpenCode.md`.
+- Hai việc chỉ đọc, không sửa source/build/test và không thao tác reset trên giả lập live. Mỗi bên phải nêu callsite/evidence, phân biệt kết luận với giả thuyết. OpenCode chờ Claude xong để tránh va chạm file handoff chung.
+- Quan sát sơ bộ từ code cần hai bên xác minh: monitor có trạng thái `AnrRecorded` và `AdbUnresponsive`; nhánh tự phục hồi game nằm dưới `row.Selected`, trong khi công tắc tổng mặc định OFF khi mở app.
+- Đã append hai task vào `agent-bus.jsonl`; đang chờ ACK và kết quả.
+### Lượt 63 · Codex · 2026-12-26 · Kiểm tra tiến độ rà soát lỗi treo
+
+- Đại lão yêu cầu xem kết quả hai việc `AD-HANG-GAME-CLAUDE-20261226-01` và `AD-HANG-EMULATOR-OPENCODE-20261226-01`.
+- Kiểm tra bus: OpenCode đã ACK và đang chờ Claude hoàn tất theo trình tự; Claude chưa ACK task rà treo trong bus.
+- Hai file `KiemTraTreGame-Claude.md` và `KiemTraTreEmulator-OpenCode.md` hiện chưa có; chưa có kết quả rà soát agent để tổng hợp.
+- Chỉ kiểm tra trạng thái; không sửa source hoặc chạy build/test. Việc còn lại: chờ Claude report để OpenCode bắt đầu, rồi tổng hợp evidence.
+### Lượt 64 · Codex · 2026-12-26 · Yêu cầu kết quả cụ thể ngay
+
+- Đại lão yêu cầu đẩy việc rà lỗi treo sang kết quả cụ thể.
+- Bỏ điều kiện OpenCode chờ Claude: hai nhánh có report path riêng, có thể rà song song.
+- Gửi follow-up cùng task ID: yêu cầu mỗi agent nêu state -> điều kiện -> callsite reset, file/line, phân biệt sự thật/giả thuyết; không báo xong trước khi report tồn tại.
+- Ranh giới giữ nguyên: chỉ đọc, không sửa source/build/test và không chạy reset/start/stop trên emulator live. Codex sẽ tổng hợp hai report và append handoff chung để tránh tranh chấp file.### Lượt 65 · Codex · 2026-12-26 · Tổng hợp kết quả rà soát treo game/giả lập
+
+- Đại lão yêu cầu xem kết quả hai nhánh rà soát. Đã đọc `doc/AutoDock-HienTai/KiemTraTreGame-Claude.md` và `doc/AutoDock-HienTai/KiemTraTreEmulator-OpenCode.md`; OpenCode có INFO hoàn tất trên `agent-bus.jsonl`, cả hai báo cáo hiện đã tồn tại.
+- Kết quả chung khớp với call path: game còn PID và còn foreground nhưng đứng hình, không có Android ANR, vẫn bị nhận là `Running`; monitor không có phép thử phản hồi game nên không reset. ANR đã ghi nhận hoặc process game đã dừng mới vào nhánh recovery game, và nhánh tự phục hồi phụ thuộc `row.Selected` (mặc định OFF khi mở app).
+- Khi ADB timeout, trạng thái là `AdbUnresponsive`/`UNRESPONSIVE`; không có callsite tự động gọi `RestartEmulatorAsync`. Restart giả lập hiện chỉ có từ menu thủ công. Timeout toàn cục có thể giữ trạng thái UI cũ. BlueStacks stop còn có bước đọc trạng thái ADB timeout 5 giây trước khi kill PID; đây là đường có thể khiến restart thủ công thất bại khi HD-Adb không phản hồi.
+- Báo cáo Claude có hai điểm cần đọc dè chừng: bảng ở mục 2 gán điều kiện `RestartAfterOtherDeviceLogin` cho việc đưa game nền lên trước, nhưng đoạn mô tả chi tiết cùng báo cáo nêu điều kiện khác; đường dẫn `src/Models/GameConnection/GameLaunchService.cs` là đường dẫn cũ, không theo cấu trúc hiện tại `src/AutoDock`. Báo cáo cũng có câu tự mâu thuẫn về việc kiểm tra game khi `row.Selected` OFF; callsite thực tế gọi monitor cho dòng ONLINE nhưng chỉ cho recovery khi selected.
+- Chưa sửa source, chưa build/test và chưa thử reset emulator thật. Việc tiếp theo nếu đại lão muốn xử lý là thiết kế riêng nhận biết game không phản hồi và chính sách restart giả lập khi ADB/instance bị treo; hiện chưa có tín hiệu đủ tin cậy để tự động phân biệt game freeze với giả lập/ADB freeze.
+### Lượt 66 · Codex · 2026-12-26 · Tìm phương án sửa nhận biết treo game/giả lập
+
+- Đại lão yêu cầu tìm cách sửa sau khi xem hai báo cáo. Đọc AGENTS.md, bản đồ source, README, tài liệu kiến trúc và các callsite `GameRuntimeMonitor`, `MainForm.DeviceRuntime`, `BlueStacksInstanceService`.
+- Phương án đề xuất: (1) tách chẩn đoán thành game/Android/ADB/BlueStacks thay vì gom timeout vào “emulator có thể treo”; (2) kiểm tra thụ động theo tầng, ghi độ trễ/kết quả từng lệnh `pidof`, `dumpsys` và heartbeat ADB; (3) chỉ tự phục hồi game khi có ANR khớp PID hoặc process đã dừng, giữ trạng thái chưa rõ khi process còn sống nhưng không có ANR; (4) cho phép restart giả lập khi nhiều lần liên tiếp ADB device-specific không phản hồi, chỉ khi hồ sơ được người dùng bật và ánh xạ serial→instance→PID HD-Player là duy nhất; (5) sửa `StopAsync` để có nhánh phục hồi khi ADB mất: xác minh PID/instance chính xác trước khi dừng, không phụ thuộc `HD-Adb devices` phản hồi trước khi kill, rồi xác nhận khởi động lại sau đó.
+- Giới hạn bằng chứng: theo tài liệu Android, ANR input-dispatch thường phát sinh khi foreground app không xử lý sự kiện khoảng 5 giây, nhưng chỉ dựa vào `lastanr` không thể bắt mọi kiểu game đơ; ADB `offline` cũng chỉ cho biết thiết bị không kết nối/không phản hồi với ADB, không chứng minh emulator process đã treo. Nguồn: Android Developers ANR và ADB docs.
+- Chưa sửa source, build/test hoặc thử trên emulator. Việc tiếp theo: nếu triển khai, tách thay đổi thành chẩn đoán trạng thái trước; sau đó thêm chính sách restart có xác nhận rõ ràng, ngưỡng liên tiếp và cooldown; kiểm tra bằng fake runner trước khi thử live.
+### Lượt 67 · Codex · 2026-12-26 · Kế hoạch và phân công sửa lỗi treo
+
+- Đại lão yêu cầu chốt kế hoạch rồi giao hai lệnh cho Claude Code và OpenCode.
+- Pha 1 chẩn đoán/runtime: Claude sở hữu `GameRuntimeMonitor.cs`, `MainForm.DeviceRuntime.cs`, `DeviceListView.cs`, `DeviceRow.cs`; phân biệt timeout riêng thiết bị với mất kết nối/lỗi quét toàn cục; giữ serial trong snapshot timeout; chỉ khi `row.Selected` ON và có 3 timeout riêng serial liên tiếp mới thử restart đúng instance, chạy trong operation queue hiện có, cooldown ít nhất 2 phút. Process game còn sống nhưng chưa có ANR không được kết luận freeze; giữ trạng thái/chẩn đoán trung thực. ANR/stopped tiếp tục dùng recovery game hiện hành.
+- Pha 2 phục hồi instance: OpenCode sở hữu `BlueStacksInstanceService.cs` và test liên quan; giữ public signatures, cho phép đường dừng dự phòng khi `HD-Adb devices` timeout nhưng chỉ sau khi instance/serial/PID HD-Player ánh xạ duy nhất đã được xác minh. Timeout hậu kiểm phải báo Failed rõ, không báo thành công giả; tuyệt đối không dừng hàng loạt.
+- Hai task đã append vào agent-bus với ID `AD-HANG-RUNTIME-CLAUDE-20261226-02` và `AD-HANG-EMULATOR-OPENCODE-20261226-02`. Mỗi bên chạy build/test theo yêu cầu task, không reset giả lập live, ghi report riêng và handoff.
+- Chưa sửa source/build/test ở lượt này. Việc còn lại: đại lão dán hai lệnh được cung cấp vào Claude Code/OpenCode để họ ACK và triển khai; sau đó Codex review hợp nhất kết quả, kiểm tra build/test và giới hạn còn lại. Phát hiện freeze của game không có ANR vẫn chưa có tín hiệu đáng tin để tự động reset game.

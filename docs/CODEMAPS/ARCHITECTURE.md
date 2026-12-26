@@ -129,11 +129,13 @@ hoặc menu "Chọn/Bỏ chọn giả lập"
 ```
 
 `DeviceOperationCoordinator` xếp hàng tuần tự mọi thao tác ADB/game **trên cùng một serial**:
+
 - Cùng serial: chạy nối tiếp theo thứ tự enqueue, lỗi/hủy operation trước không chặn operation sau; hủy operation đang chờ thì không chạy.
 - Khác serial: chạy song song.
 - `IsBusy(serial)` kiểm tra theo key đã trim, so sánh không phân biệt hoa thường.
 
 Các thao tác đi qua coordinator trong `MainForm`:
+
 - Start/Stop/Restart BlueStacks khi đã có `CurrentSerial`.
 - Runtime check (`QueueRuntimeCheckAsync`, có chống trùng bằng `runtimeCheckQueuedKeys`).
 - Delayed press "Khởi Động Lại" sau popup account-conflict.
@@ -159,6 +161,7 @@ QueueRuntimeCheckAsync(row)
 ```
 
 `GameLaunchService`:
+
 - `OpenInstalledGameAsync(knownSerials)`: chỉ mở khi đúng **một** serial online thuộc danh sách đã lưu và `pm path com.thegioinuoc.vn` xác nhận package tồn tại; chạy `am start -W -n com.thegioinuoc.vn/com.cocos.game.AppActivity`; kiểm tra output có `Status: ok` + component.
 - `RecoverAfterAnrAsync(knownSerials, expectedProcessId)`: chỉ `force-stop` + start lại nếu `pidof` hiện tại vẫn bằng `expectedProcessId`.
 

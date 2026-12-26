@@ -96,7 +96,12 @@ Nếu không thể chạy kiểm thử, phải ghi rõ nguyên nhân.
 Khi nhiều Agent cùng tham gia dự án:
 
 - Phải đọc Agent-Handoff.md trước khi tiếp nhận công việc nếu file tồn tại.
+- Phải kiểm tra tin mới/liên quan trong `doc/AutoDock-HienTai/agent-bus.jsonl` trước khi nhận việc; Codex là trưởng nhóm tạm thời theo quy định chung trong `AGENTS.md`, trừ khi Đại lão đổi phân công.
+- Việc nhận qua bus phải được trả lời bằng một dòng `ack` có mã việc và phạm vi file. Không bắt đầu sửa trước khi xác nhận quyền sở hữu; nếu nhận việc trực tiếp từ Đại lão thì báo phạm vi lên bus trước khi sửa để phát hiện xung đột.
+- Báo `info` lên bus khi đổi trạng thái đáng kể, bị chặn và khi hoàn tất; nêu mã việc, file, kiểm tra đã chạy/chưa chạy và bước tiếp. Không cần gửi tin cho từng thao tác nhỏ.
+- Bus là nhật ký nối thêm. Lượt đầu phiên rà các việc còn mở; trong cùng phiên chỉ đọc dòng mới kể từ mốc đã xử lý, không tải lại toàn bộ lịch sử mỗi lượt.
 - Phải kiểm tra trạng thái code hiện tại trước khi tiếp tục.
+- Trước khi sửa source, kiểm tra cây thư mục hiện tại và tuân thủ `src/AutoDock/AGENTS.md`; source ứng dụng thuộc `src/AutoDock/<Module>/`. Không dùng đường dẫn cũ trong handoff như `src/Models` làm nơi sửa/tạo source.
 - Không giả định Agent trước đã hoàn thành đúng.
 - Không tự ý ghi đè thay đổi của Agent khác.
 - Phân chia nhiệm vụ rõ ràng.
@@ -104,13 +109,13 @@ Khi nhiều Agent cùng tham gia dự án:
 - Agent tiếp nhận phải xác nhận những gì đã hiểu trước khi triển khai.
 - Phải kiểm tra kết quả của Agent khác trước khi sử dụng.
 
-## 8. BẮT BUỘC CẬP NHẬT Agent-Handoff.md
+## 8. BẮT BUỘC GHI NHỚ SAU MỌI NHIỆM VỤ
 
-Sau mỗi nhiệm vụ có thay đổi code, bắt buộc tạo hoặc cập nhật file:
+Sau **mọi nhiệm vụ**, bắt buộc append một mục mới vào sổ:
 
-Agent-Handoff.md
+`doc/Agent-Handoff.md`
 
-File này nằm tại thư mục gốc của dự án.
+Áp dụng cả khi nhiệm vụ chỉ đọc/phân tích, không sửa file, bị chặn hoặc chưa hoàn tất. Giữ nguyên các mục cũ; không sửa báo cáo của agent khác.
 
 Nội dung bàn giao phải bao gồm:
 
@@ -155,9 +160,7 @@ Nội dung bàn giao phải bao gồm:
 - Những vấn đề còn tồn đọng.
 - Các lưu ý quan trọng để tránh phá vỡ code hiện tại.
 
-Không được ghi thông tin giả hoặc khẳng định những việc chưa thực hiện.
-
-Nếu nhiệm vụ chỉ đọc và phân tích, không thay đổi code thì không cần tạo handoff mới.
+Không được ghi thông tin giả hoặc khẳng định những việc chưa thực hiện. Ghi rõ phần nào chưa kiểm tra, chưa chạy build/test, bị chặn và bước tiếp theo.
 
 ## 9. QUY TẮC BÁO CÁO CUỐI CÙNG
 

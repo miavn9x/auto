@@ -62,7 +62,7 @@ internal sealed partial class MainForm
         split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         split.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // Left panel: ACTIVITIES / MISC tabs + list
+        // Left panel: ACTIVITIES / CẤU HÌNH tabs + list
         var left = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
