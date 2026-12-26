@@ -10,12 +10,12 @@ Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét m
 
 ## Trạng thái thật hôm nay
 
-- App WinForms .NET 10: `src/Models/DesktopUI/`.
-- Một project hiện hành: `src/Models/AutoDock.csproj`; output `bin/AutoDock.exe`.
-- Thư mục chức năng: `GameConnection`, `NhiemVuNgay`, `DesktopUI`.
+- App WinForms .NET 10: `src/AutoDock/DesktopUI/`.
+- Một project hiện hành: `src/AutoDock/AutoDock.csproj`; output `bin/AutoDock.exe`.
+- Thư mục chức năng: `GameConnection`, `DailyQuest`, `DesktopUI`.
 - `GameConnection` hiện có model và interface reader. `UnverifiedGameStateReader` trả `Unsupported`; `OfflineGameStateReader` chỉ đọc fixture JSON.
-- `NhiemVuNgay` xác thực snapshot mô phỏng/ngoại tuyến và phân loại nhiệm vụ. Chưa có connector game, executor, SQLite journal hay service điều phối nhiều nhân vật.
-- `src/Models/Legacy/AutoDock-1.1/` giữ mã 1.1 ngoài compile của project hiện hành.
+- `DailyQuest` xác thực snapshot mô phỏng/ngoại tuyến và phân loại nhiệm vụ. Chưa có connector game, executor, SQLite journal hay service điều phối nhiều nhân vật.
+- `archive/AutoDock-1.1/` giữ mã 1.1 ngoài compile của project hiện hành.
 - Build gần nhất đã đạt 0 cảnh báo/0 lỗi. Điều đó chỉ xác minh biên dịch, không chứng minh app đọc được game.
 
 ## Tài liệu trong bộ này

@@ -1,9 +1,10 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
-using AutoDock.V2.Models;
-using AutoDock.V2.Services;
+using AutoDock.DailyQuest.Models;
+using AutoDock.GameConnection.Models;
+using AutoDock.GameConnection.Services;
 
-namespace AutoDock.V2.Tests;
+namespace AutoDock.Tests;
 
 internal static class GameStateReaderTests
 {

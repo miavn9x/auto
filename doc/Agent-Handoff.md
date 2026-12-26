@@ -386,6 +386,13 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Thêm log startup giải thích auto mặc định OFF và ghi quy tắc này vào `src/Models/AGENTS.md`.
 - Chưa build: AutoDock vẫn chạy và giữ binary trong `bin`; không build vào thư mục khác.
 
+## Lượt 40 · Codex · 2026-12-25 · Rà wiring checkbox → daily queue
+
+- Rà call path: checkbox con chỉ lưu `EnabledActivities`; master checkbox gọi `HandleAutoRequestChangedAsync`/runtime monitor. Không có callsite nào gọi `DailyQuestExecutionQueue.Create` hoặc `DailyQuestPresenceTracker.Observe`; queue/tracker hiện mới là policy model, không phải executor.
+- Profile file đang có 1 thiết bị với master auto lưu ON, daily activity ON và quest `login` được chọn. Startup source mới ép master OFF trong bộ nhớ; binary đang chạy chưa build lại nên cần build vào `bin` sau khi app đóng.
+- Sửa log toggle để chỉ rõ chưa chạy do master OFF, hoặc do chưa có connector khi master ON. Ghi thêm rule bắt buộc trace đủ call path trước khi tuyên bố feature hoạt động vào `src/Models/AGENTS.md`.
+- Không build; app còn chạy và giữ `bin\\AutoDock.exe`.
+
 ## Lượt 40 · OpenCode · 2026-12-25 · Sửa lỗi build.cmd không tìm thấy .NET SDK
 
 - Người dùng báo chạy `build.cmd` báo `No .NET SDKs were found`. Máy chỉ có .NET runtime 8/10 trong `C:\Program Files\dotnet`, không còn SDK.
@@ -457,3 +464,32 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Người dùng yêu cầu ghi nhớ: hiện chưa dùng/tích hợp Obfuscation để chống dịch ngược.
 - Chỉ triển khai Obfuscation sau khi code AutoDock hoàn chỉnh; trước thời điểm đó không thêm công cụ hay bước obfuscation vào build.
 - Đã ghi cùng quyết định vào `doc/AutoDock-HienTai/06-GiamDungLuong-ChongDichNguoc.md` để các lượt sau không hiểu nhầm trạng thái.
+
+## Lượt 50 · Claude Code (mia) · 2026-12-26 · Chuẩn hoá file hướng dẫn chung ở gốc repo
+
+- Đồng bộ code từ `origin/main` về `90ceb80` (Lượt 40–49), bảo toàn các sửa local chưa commit.
+- Thêm `AGENTS.md` ở gốc repo làm entry point chung cho mọi agent/model AI (Claude Code, Codex, OpenCode, Gemini CLI, Antigravity): quy ước giao tiếp tiếng Việt / xưng "đại lão", danh sách tài liệu bắt buộc, quy tắc code/vận hành, build, sổ bàn giao.
+- Chuyển nguyên văn bộ "PROJECT AI ENGINEERING RULES" (10 mục, do Đại lão viết trong `.claude/CLAUDE.md`) sang `CLAUDE.md` ở gốc repo, kèm liên kết tới `AGENTS.md`; `.claude/CLAUDE.md` trước đó bị `.gitignore` nên agent/máy khác không đọc được, giờ đổi thành bản trỏ. Giữ `.claude/settings.json` (quyền tooling) nguyên.
+- Sửa các dòng lỗi thời trong `src/Models/AGENTS.md`: cây thư mục `EmulatorControl`, dòng 37 và bản đồ UI (đã có `DeviceResearchStore`, tab `CẤU HÌNH` với 18 checkbox quest, danh sách nạp bền vững); thêm liên kết lên `AGENTS.md` gốc.
+- Chỉ sửa tài liệu, không đổi source ứng dụng; không chạy build/test.
+
+## Lượt 51 · Claude Code (mia) · 2026-12-26 · Tái cấu trúc thư mục & namespace
+
+- Đại lão yêu cầu chuẩn hoá cấu trúc để AI/dev đọc hiểu: tạo cây thư mục mới chuẩn hoá, chuyển code sang, giữ `src/Models` cũ tới khi test xanh mới hỏi có xoá không.
+- Tạo `src/AutoDock/` (copy, chưa xoá `src/Models`): `DesktopUI/` (namespace `AutoDock.DesktopUI`, bỏ `AutoDock.App`), `DeviceResearch/{Models,Services,Persistence}`, `EmulatorControl/{Models,Services}`, `GameConnection/{Models,Services,Resources}` (tách `GameState.cs` sang Models; `Adb*`, `Game*`, `IGameStateReader` sang Services), `DailyQuest/{Models,Services,DesktopUI}` (đổi tên module từ `NhiemVuNgay`; tách Models: `DailyQuestCatalog`, `DailyQuestFlowCatalog`, `DailyQuestProtocolContract`, `QuestState`; Services: `QuestStateMachine`, `DailyQuestExecutionQueue`, `DailyQuestPresenceTracker`).
+- Namespace đổi: `AutoDock.V2.Models/Services` → `AutoDock.GameConnection.Models/Services` hoặc `AutoDock.DailyQuest.Models/Services` theo thư mục; `AutoDock.NhiemVuNgay*` → `AutoDock.DailyQuest.*`; `AutoDock.App` → `AutoDock.DesktopUI`. Thêm using chéo module (`GameState.cs` dùng `QuestState`, `QuestStateMachine` dùng `GameConnection.Models/Services`, `IGameStateReader` dùng `DailyQuest.Models`, `DailyQuestConfigurationPanel` dùng `DailyQuest.Models/Services`). Không đổi logic.
+- `Legacy/AutoDock-1.1` → `archive/AutoDock-1.1` (ngoài `src`); `.csproj` đổi `<Compile Remove="..\..\archive\**\*.cs" />`. `error/loi.PNG` → `doc/images/loi.PNG`.
+- Test: `AutoDock.V2.Tests.csproj` → `AutoDock.Tests.csproj`, RootNamespace `AutoDock.Tests`, namespace/usings test đổi theo; ProjectReference → `..\..\src\AutoDock\AutoDock.csproj`.
+- Solution: `build.cmd` build `AutoDock.slnx` (thay `AutoDock.sln` đã mất), test project path mới, publish `src\AutoDock\AutoDock.csproj`. `AutoDock.slnx` cập nhật project mới.
+- Docs cập nhật: `AGENTS.md` gốc, `CLAUDE.md`, `src/AutoDock/AGENTS.md` (cây mới + bỏ `Legacy`/`NhiemVuNgay`), `doc/AutoDock-HienTai/02-KienTruc.md` (cấu trúc mục tiêu), `README.md`, `03-KeHoach.md`, `04-*`, `doc/README.md` (`src/Models` → `src/AutoDock`, `NhiemVuNgay` → `DailyQuest`, `AutoDock.sln` → `.slnx`).
+- Build/test: `build.cmd test` → build 0 warning/0 error, **50/50 pass** trên cây `src/AutoDock`. Không chạy `build.cmd portable`.
+- Còn tồn: `src/Models/` cũ, `AutoDock.sln`, `tests/AutoDock.Tests/AutoDock.V2.Tests.csproj`, `error/` chưa xoá — chờ đại lão xác nhận. Hai file `.sln`/`.slnx` cùng tồn tại (sln cũ đã bị xoá khỏi working tree từ trước).
+
+## Lượt 52 · Codex · 2026-12-26 · Bản nhớ nhanh và skill AutoDock
+
+- Đọc hướng dẫn plugin, `AGENTS.md`, `src/AutoDock/AGENTS.md`, README chuẩn và phần cuối handoff. Repo có nhiều thay đổi local chưa commit; không đụng/xóa các thay đổi đó.
+- Thêm `doc/AutoDock-HienTai/AI-Memory.md` làm mục lục trạng thái ngắn, nhấn mạnh nguồn hiện hành và nạp tài liệu theo việc cần làm.
+- Thêm skill Claude `.claude/skills/autodock-memory/SKILL.md`; cập nhật `AGENTS.md` để agent khác cũng dùng bản nhớ nhanh mà không dựa vào skill riêng của Claude.
+- Tìm plugin bộ nhớ/tài liệu: Notion có mô tả hỗ trợ lưu tài liệu/skill dùng chung; chưa cài hoặc kết nối. Công cụ đề xuất cài từ chối vì plugin không đủ điều kiện trong workspace hiện tại.
+- Chỉ sửa hướng dẫn/tài liệu; không chạy build/test.
+- Còn lại: Claude có thể cần nạp lại phiên để nhận skill mới; đại lão có thể kết nối Notion nếu muốn kho tri thức ngoài repo.

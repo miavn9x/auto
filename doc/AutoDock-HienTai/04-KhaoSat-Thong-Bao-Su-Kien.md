@@ -7,7 +7,7 @@ Ngày kiểm tra: 25/12/2026
 - ADB BlueStacks nhận `emulator-5554`; package `com.thegioinuoc.vn` đang chạy ở `com.cocos.game.AppActivity` khi kiểm tra.
 - Log của tiến trình cho thấy game thử tải `https://dhyaoj-asia-cdn.flotsheltergame.com/HotUpdateRes/vi_gf/android/notice.manifest` nhiều lần và nhận `Not Found`.
 - Log không cung cấp nội dung popup hoặc trạng thái nút. Vì vậy chưa xác nhận được popup có nút đóng, nút “không hiện lại mỗi ngày”, hay cách lưu lựa chọn đó.
-- Không quét UI tree, ảnh, RAM hoặc traffic mạng. Quy tắc này nằm trong `src/Models/AGENTS.md`.
+- Không quét UI tree, ảnh, RAM hoặc traffic mạng. Quy tắc này nằm trong `src/AutoDock/AGENTS.md`.
 
 ## Thông báo sự kiện công khai tìm được
 
@@ -34,7 +34,7 @@ Thông báo `notice.manifest` hiện bị CDN trả 404 trong log của lần ch
   - Không có dòng log nào mô tả nội dung popup, nút đóng hay cờ "không hiện lại hôm nay".
   - Bộ nhớ ngoài công khai `/sdcard/Android/data/com.thegioinuoc.vn/files/` chỉ có `Download/IyaGame/com.thegioinuoc.vn/ewrcds.sys` (321 byte, file SDK) và thư mục `neCrash` rỗng; không có cache thông báo.
   - Package khai báo thêm `DeepLinkActivity` của SDK (`com.ew.intl...`) nhưng không có activity/intent nào liên quan tới đóng thông báo sự kiện.
-- Kết luận: trong phạm vi quy tắc dự án (`src/Models/AGENTS.md`, `01-YeuCau.md`), không có cách hợp lệ để tự đóng popup sự kiện trong game: không phải notification Android, không có API/intent/cài đặt đã xác minh, và dự án cấm macro/chạm/tọa độ/OCR/UI tree/đọc RAM/root/hook.
+- Kết luận: trong phạm vi quy tắc dự án (`src/AutoDock/AGENTS.md`, `01-YeuCau.md`), không có cách hợp lệ để tự đóng popup sự kiện trong game: không phải notification Android, không có API/intent/cài đặt đã xác minh, và dự án cấm macro/chạm/tọa độ/OCR/UI tree/đọc RAM/root/hook.
 - Hướng hợp lệ duy nhất: Gate 0 — đề nghị KAN/nhà phát hành xác nhận có API/SDK/intent/cấu hình tài khoản để tắt thông báo sự kiện khi vào game.
 
 ## Cập nhật từ phiên Codex (Lượt 11–13 · 2026-12-25)

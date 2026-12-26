@@ -16,19 +16,21 @@ ADB là transport/thiết bị, không phải nguồn nghiệp vụ mặc địn
 ## Cấu trúc code mục tiêu
 
 ```text
-src/Models/
+src/AutoDock/                     namespace gốc AutoDock; namespace = AutoDock.<Module>.<Lớp>
   AutoDock.csproj                 một executable WinForms
-  GameConnection/                ADB device adapter + supported connector contracts
-  NhiemVuNgay/                   quest models, validator, state machine, policies
-  Session/                       character/session coordinator và bounded queues
-  Persistence/                   SQLite journal, migrations, recovery
-  DesktopUI/                     views và presenters
-  Legacy/AutoDock-1.1/            mã lịch sử, không compile vào v2
-tests/AutoDock.Tests/             tests đơn vị/integration bằng fake connector
+  DeviceResearch/{Models,Services,Persistence}   danh sách giả lập đã lưu
+  EmulatorControl/{Models,Services}              điều khiển đúng instance BlueStacks
+  GameConnection/{Models,Services,Resources}     ADB adapter + connector contracts + ảnh mẫu nhúng
+  DailyQuest/{Models,Services,DesktopUI}         quest models, validator, state machine, policies
+  DesktopUI/                      views và presenters (AutoDock.DesktopUI)
+  Session/                        character/session coordinator; chỉ tạo khi bắt đầu triển khai
+  Persistence/                    SQLite journal dùng chung; chỉ tạo khi nhiều module cần
+archive/AutoDock-1.1/             mã lịch sử, không compile vào v2
+tests/AutoDock.Tests/             tests đơn vị/integration bằng fake connector (AutoDock.Tests)
 bin/AutoDock.exe                  app build hiện hành
 ```
 
-`Legacy` được loại khỏi compile. Không để một DLL/project app v2 thứ hai hoặc output build bên trong thư mục nguồn. Project tests có thể giữ assembly riêng nhưng phải tham chiếu duy nhất `src/Models/AutoDock.csproj`.
+`archive/` được loại khỏi compile (`<Compile Remove="..\..\archive\**\*.cs" />`). Không để một DLL/project app v2 thứ hai hoặc output build bên trong thư mục nguồn. Project tests có thể giữ assembly riêng nhưng phải tham chiếu duy nhất `src/AutoDock/AutoDock.csproj`. Không dùng lại namespace cũ `AutoDock.V2.*`, `AutoDock.App`, tên module `NhiemVuNgay`.
 
 ## Contract tối thiểu của connector
 
@@ -76,7 +78,7 @@ Một lần khảo sát BlueStacks Android 9, game 1.2.4, package `com.thegioinu
 
 ## Gear hoạt động và cấu hình quest ngày
 
-Click gear cạnh một hoạt động trong ACTIVITIES sẽ chuyển sang CẤU HÌNH và mở phần cài đặt của hoạt động đó. Với `Làm nhiệm vụ ngày`, checkbox lấy tên từ `NhiemVuNgay/DailyQuestCatalog.cs`; lựa chọn lưu riêng vào `DeviceResearchRecord.EnabledDailyQuestIds`. Danh sách tên được quan sát thủ công từ bảng Daily Quests hiện tại, không dùng để suy ra tiến độ hoặc tự động thao tác nhiệm vụ.
+Click gear cạnh một hoạt động trong ACTIVITIES sẽ chuyển sang CẤU HÌNH và mở phần cài đặt của hoạt động đó. Với `Làm nhiệm vụ ngày`, checkbox lấy tên từ `DailyQuest/Models/DailyQuestCatalog.cs`; lựa chọn lưu riêng vào `DeviceResearchRecord.EnabledDailyQuestIds`. Danh sách tên được quan sát thủ công từ bảng Daily Quests hiện tại, không dùng để suy ra tiến độ hoặc tự động thao tác nhiệm vụ.
 
 ### Cập nhật giao diện nhiệm vụ
 
@@ -85,4 +87,4 @@ Tab `CẤU HÌNH` hiển thị setting giả lập mặc định; khi bấm gear
 
 ### Kết quả rà luồng nhiệm vụ ngày trong client 1.2.4
 
-NhiemVuNgay/DailyQuestFlowCatalog.cs giữ map 17 taskId sang JumpModuleId; DailyQuestProtocolContract.cs ghi DailyTaskInfoRequest/Response, update/reset events và DrawDailyTaskRewardRequest. Bản đồ route đầy đủ nằm tại [NhiemVuNgay-FlowMap.md](NhiemVuNgay-FlowMap.md). Mục tiêu hao Thể Lực trong UI quan sát được không có taskId trong bảng cài kèm, nên chưa map. Client nội bộ biết cách điều hướng nhưng package không cung cấp public IPC để AutoDock gọi các module này; live connector và executor vẫn Unsupported.
+DailyQuest/Models/DailyQuestFlowCatalog.cs giữ map 17 taskId sang JumpModuleId; DailyQuestProtocolContract.cs ghi DailyTaskInfoRequest/Response, update/reset events và DrawDailyTaskRewardRequest. Bản đồ route đầy đủ nằm tại [NhiemVuNgay-FlowMap.md](NhiemVuNgay-FlowMap.md). Mục tiêu hao Thể Lực trong UI quan sát được không có taskId trong bảng cài kèm, nên chưa map. Client nội bộ biết cách điều hướng nhưng package không cung cấp public IPC để AutoDock gọi các module này; live connector và executor vẫn Unsupported.

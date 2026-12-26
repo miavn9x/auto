@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AutoDock.V2.Tests;
+namespace AutoDock.Tests;
 
 internal static class Fixtures
 {

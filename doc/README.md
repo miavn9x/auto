@@ -6,4 +6,4 @@ Tài liệu chuẩn duy nhất nằm trong [AutoDock-HienTai](AutoDock-HienTai/R
 - [Kiến trúc](AutoDock-HienTai/02-KienTruc.md)
 - [Kế hoạch triển khai](AutoDock-HienTai/03-KeHoach.md)
 
-Mã hiện hành: `src/Models/AutoDock.csproj`; build: `dotnet build AutoDock.sln -c Release`; executable: `bin/AutoDock.exe`.
+Mã hiện hành: `src/AutoDock/AutoDock.csproj`; build: `dotnet build AutoDock.slnx -c Release`; executable: `bin/AutoDock.exe`.

@@ -1,9 +1,11 @@
 using System.Reflection;
+using AutoDock.DailyQuest.Models;
+using AutoDock.DailyQuest.Services;
 using AutoDock.EmulatorControl.Services;
-using AutoDock.V2.Models;
-using AutoDock.V2.Services;
+using AutoDock.GameConnection.Models;
+using AutoDock.GameConnection.Services;
 
-namespace AutoDock.V2.Tests;
+namespace AutoDock.Tests;
 
 internal static class QuestStateMachineTests
 {

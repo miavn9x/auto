@@ -1,6 +1,6 @@
-using AutoDock.V2.Services;
+using AutoDock.GameConnection.Services;
 
-namespace AutoDock.V2.Tests;
+namespace AutoDock.Tests;
 
 internal static class DeviceOperationCoordinatorTests
 {

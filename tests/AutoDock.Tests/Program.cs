@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text;
 
-namespace AutoDock.V2.Tests;
+namespace AutoDock.Tests;
 
 [AttributeUsage(AttributeTargets.Method)]
 internal sealed class TestCaseAttribute(string id) : Attribute
