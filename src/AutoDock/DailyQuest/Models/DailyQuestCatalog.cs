@@ -8,7 +8,7 @@ public static class DailyQuestCatalog
     public static IReadOnlyList<DailyQuestOption> All { get; } =
     [
         new("city-siege", "Tham gia Tranh Đoạt Thành Trì 3 lần từ 20:00 đến 21:00 (UTC+9)"),
-        new("login", "Đăng nhập vào trò chơi."),
+        new("login", "Nhận thưởng đăng nhập vào trò chơi."),
         new("summon-heroes", "Chiêu Mộ Anh Hùng 2 lần."),
         new("challenge-battle", "Chiến đấu trong Thử Thách 1 lần"),
         new("claim-challenge-idle-reward", "Nhận thưởng Vắng Mặt Thử Thách 1 lần"),

@@ -68,7 +68,7 @@ src/AutoDock/                       namespace gốc AutoDock; namespace = AutoDo
     Models/                         DailyQuestCatalog, DailyQuestFlowCatalog,
                                     DailyQuestProtocolContract, QuestState
     Services/                       QuestStateMachine, DailyQuestExecutionQueue,
-                                    DailyQuestPresenceTracker
+                                    DailyQuestPresenceTracker, HeroRecruitmentPlanner
     DesktopUI/                      DailyQuestConfigurationPanel
 archive/ (gốc repo)                AutoDock-1.1 — mã cũ, không sửa, loại khỏi compile
 ```
@@ -101,7 +101,7 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - Cửa sổ tối, không viền hệ thống; title bar tự vẽ có làm mới ADB, lưu danh sách, thu nhỏ xuống khay, phóng to/khôi phục, thoát hẳn và kéo cửa sổ.
 - Vùng trên là danh sách giả lập có cuộn. Mỗi dòng cao 28 px, vẽ checkbox, biểu tượng BlueStacks, tên, trạng thái, serial/aliases và trạng thái package game. Click dòng để chọn dòng hiện hành; click checkbox để bật/tắt `Selected`.
 - Vùng dưới chia hai cột: trái có tab `ACTIVITIES` và `CẤU HÌNH`; phải là `ACTIVITY LOG`. Không có tab `MISC` trong giao diện hiện tại.
-- `ACTIVITIES` vẽ danh sách hoạt động có checkbox và nút bánh răng. Bánh răng `Làm nhiệm vụ ngày` mở 18 lựa chọn trong `CẤU HÌNH`, lưu theo hồ sơ qua `EnabledDailyQuestIds`; lựa chọn này chỉ lưu cấu hình, chưa đọc tiến độ hay chạy quest vì chưa có connector/executor.
+- `ACTIVITIES` vẽ danh sách hoạt động có checkbox và nút bánh răng. Bánh răng `Làm nhiệm vụ ngày` mở 18 lựa chọn trong `CẤU HÌNH`, lưu theo hồ sơ qua `EnabledDailyQuestIds`; quest `summon-heroes` có lựa chọn `UseFreeHeroRecruitment` để chọn nguồn lượt miễn phí (bỏ chọn dùng thẻ). `HeroRecruitmentPlanner` lập/skip số lượt còn thiếu để đạt 2/2 theo target và số lượng tài nguyên do caller cung cấp. Các lựa chọn chưa được runtime nối với connector/executor game, nên chưa có thao tác live.
 - `CẤU HÌNH` hiển thị cấu hình theo hồ sơ đang chọn: đóng banner sự kiện, khởi động lại khi popup tài khoản đăng nhập nơi khác (độ trễ 1–120 phút), và cấu hình quest khi mở bằng bánh răng tương ứng.
 - ADB tự quét mỗi 5 giây (`refreshTimer.Interval = 5000`); hiện không có điều khiển đổi chu kỳ quét. Danh sách nạp từ `device-research.json` khi khởi động và giữ hồ sơ offline; discovery cập nhật trạng thái/aliases mà không tự xóa hồ sơ.
 

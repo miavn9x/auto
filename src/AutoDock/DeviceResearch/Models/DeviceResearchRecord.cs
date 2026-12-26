@@ -14,6 +14,7 @@ public sealed class DeviceResearchRecord
     public string[] EnabledActivities { get; set; } = [];
     public string[] EnabledDailyQuestIds { get; set; } = [];
     public string DailyQuestExecutionOrder { get; set; } = "Random";
+    public bool UseFreeHeroRecruitment { get; set; }
     public bool CloseEventBanner { get; set; }
     public bool RestartAfterOtherDeviceLogin { get; set; }
     public int OtherDeviceLoginRestartDelayMinutes { get; set; } = 5;

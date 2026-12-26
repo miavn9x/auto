@@ -779,3 +779,146 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Đọc và sửa `src/AutoDock/DesktopUI/Controls/DeviceListView.cs`: thay tọa độ cố định bằng chia tỷ lệ theo bề rộng khả dụng (`x = 56` tới `width - 38`, khoảng cách `8px` giữa các cột): Tên giả lập `30%` (căn trái), Trạng thái `16%` (căn giữa), Serial/Aliases `28%` (căn giữa), Trạng thái game `26%` (căn phải).
 - Kiểm chứng: lần chạy đầu `.\build.cmd test` báo khóa `bin/tests/AutoDock.dll` do tiến trình `bin\tests\AutoDock.exe` (PID 33040) đang chạy; đã đóng tiến trình ở vùng test rồi chạy lại `.\build.cmd test` thành công (`0 Warning(s)`, `0 Error(s)`), xuất [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe), toàn bộ test `AutoDock.Tests` đạt `passed=71 failed=0 total=71`.
 - Việc còn lại: đại lão mở [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe) để xem độ cân đối thực tế của các cột trên danh sách giả lập.
+### Lượt 80 · Codex · 2026-12-26 · Dọn lối vào tài liệu
+
+- Đại lão yêu cầu làm gọn `doc/` và bỏ bớt trao đổi đã quá dài. Đã kiểm kê: `Agent-Handoff.md` khoảng 124 KB; `agent-bus.jsonl` khoảng 38 KB; có ba báo cáo chẩn đoán cũ/trùng (`KiemTraTreGame-Claude.md`, `KiemTraTreEmulator-OpenCode.md`, `PhanTichIntentStop-Claude.md`).
+- Đã thêm mục Đọc nhanh vào `doc/README.md`, trỏ tới trạng thái dự án, AI-Memory, codemap và handoff; hướng dẫn agent chỉ mở report chuyên đề khi liên quan.
+- Xóa/viết lại lịch sử handoff, bus và các report bị trùng bị auto-review từ chối vì làm mất nhật ký append-only. Không thử đường vòng; các file cũ vẫn còn nguyên. Cần đại lão xác nhận rõ phạm vi nếu muốn xóa lịch sử.
+- Không sửa UI/source và không build/test. Việc còn lại: chờ lựa chọn của đại lão về giữ nguyên lịch sử hay cho phép xóa cụ thể.
+
+### Lượt 81 · OpenCode · 2026-12-26 · Đọc lại toàn bộ tài liệu sau khi gom doc và đổi quy trình build
+
+- Đại lão yêu cầu đọc lại `doc/` sau thay đổi. Đã đọc `doc/README.md`, `doc/AutoDock-HienTai/{README,AI-Memory,01-YeuCau,02-KienTruc,03-KeHoach,05-KiemThu-Portable-2May,06-GiamDungLuong-ChongDichNguoc}.md`, `doc/CODEMAPS/INDEX.md`, `build.cmd` hiện hành và các mục handoff Lượt 74-80.
+- Quy tắc mới nắm rõ: mọi output dưới `bin/`; bản dùng thật `bin/AutoDock.exe`; AI bắt buộc dùng `build.cmd verify` → `bin/build-test/` hoặc `build.cmd verify test` để build/chạy test không chạm/đóng bản đang dùng; `build.cmd`/`build.cmd test` đụng bản thật và `bin/tests/`; portable `bin/portable/AutoDock.exe` (stage `bin/.publish-stage` tự xóa, không phát hành stage).
+- Nắm cấu trúc tài liệu: chỉ còn `doc/` (không còn `docs/`); `doc/README.md` là lối vào nhanh, codemap ở `doc/CODEMAPS/`; report chuyên đề chỉ mở khi liên quan.
+- Điểm lệch cần lưu ý: `doc/AutoDock-HienTai/AI-Memory.md` mục "Lệnh dự án" vẫn ghi `build.cmd`/`build.cmd test` cũ; `doc/CODEMAPS/INDEX.md` vẫn ghi 50 test (C01-C05) trong khi hiện có nhiều test hơn (C06-C09 đã thêm, các báo cáo gần nhất ghi 71/71 test). Không sửa tài liệu trong lượt đọc này.
+- Không sửa source/tài liệu khác, không build/test, không thao tác emulator live. Việc còn lại: dùng đúng `build.cmd verify`/`verify test` cho mọi lần kiểm tra AI sau này; cân nhắc cập nhật AI-Memory/CODEMAPS nếu đại lão cho phép.
+### Lượt 81 · Codex · 2026-12-26 · Phân công sửa ý định tắt và hàng đợi mở giả lập/game
+
+- Đại lão yêu cầu phân tích vì sao đóng riêng một giả lập không tắt auto đúng, phân biệt tắt chủ động với crash, và giãn thời gian boot/game để giảm tải máy.
+- Đã trace: DeviceListView hiện không có nút X riêng; nút ⋮ có “Tắt giả lập”. Stop trong AutoDock đặt Selected OFF/UserStopIntent và gọi StopAsync, nhưng UserStopIntent/StopObservationCount/LastStopObservationTime hiện mới có/được set một phần, runtime chưa dùng đủ. Selected ON + OFFLINE gọi Start ngay trong tick quét; Task.WhenAll cho nhiều row có thể khởi động nhiều instance song song. UNRESPONSIVE chưa có recovery. X trên bản UI cũ từng là xóa record, không phải stop.
+- Phân biệt đáng tin chỉ có khi thao tác đi qua AutoDock. Đóng BlueStacks bằng nút X bên ngoài app không có signal đáng tin phân biệt với crash/lag; policy giữ Selected và có thể recovery. Chủ động stop dùng menu AutoDock để công tắc OFF/cancel hàng đợi.
+- Giao Claude `AD-EMULATOR-INTENT-CLAUDE-20261226-06` sở hữu `MainForm.DeviceListActions.cs`, `MainForm.DeviceRuntime.cs`, `DeviceRow.cs`; hoàn thiện intent, debounce 3 lần quan sát thiết bị, không đụng layout UI, tích hợp service queue, không block refresh timer.
+- Giao OpenCode `AD-EMULATOR-STARTQUEUE-OPENCODE-20261226-06` sở hữu service queue mới + test riêng; FIFO/dedupe/cancel, one startup pipeline, khoảng mặc định 20s giữa pipeline và 15s warm-up sau ADB online trước mở game, max wait ADB 120s, timings injectable. Hai bên chạy `build.cmd verify test`, không thao tác emulator live; khi xong chỉ gửi INFO ngắn.
+- Việc còn lại: agents ACK/implement, Codex review; output AI phải ở `bin/build-test/` theo CLAUDE.md.
+
+### Lượt 82 · OpenCode · 2026-12-26 · Hàng đợi khởi động giả lập tuần tự (AD-EMULATOR-STARTQUEUE-OPENCODE-20261226-06)
+
+- Đại lão yêu cầu hàng đợi khởi động tuần tự, mặc định cách nhau 20 giây; đợi ADB online rồi chờ 15 giây mới mở game; timeout chờ ADB 120 giây. Đã ACK, gửi INFO signature cho Claude trên bus trước khi viết code.
+- Đã thêm mới `src/AutoDock/EmulatorControl/Services/EmulatorStartupModels.cs` và `EmulatorStartupQueue.cs`; không sửa `MainForm.*`, `DeviceRow`, UI hay file của Claude/Codex.
+- API chính: `EmulatorStartupQueue.EnqueueAsync(EmulatorStartupRequest, CancellationToken)`, `Cancel(deviceKey)`, `IsActive(deviceKey)`, `ActiveCount`, `CancelAll()`; options mặc định `EmulatorSpacing=20s`, `GameStartDelayAfterAdbOnline=15s`, `AdbOnlineTimeout=120s`, `AdbPollInterval=1s` (inject delay/TimeProvider để test). FIFO toàn cục, một pipeline chạy tại một thời điểm trên worker nền; dedupe theo DeviceKey trim/ignore-case trả chung task; callback async có token; khoảng cách 20 giây giữa các lần bắt đầu `StartEmulator`; nếu có `StartGameAsync` thì poll `IsAdbOnlineAsync` tối đa 120 giây (quá hạn → `TimedOut` stage `WaitForAdbOnline`, không mở game, nhả queue), online rồi chờ 15 giây mới gọi `StartGameAsync`; lỗi/exception → `Failed` đúng stage; hủy job chờ/chạy → `Canceled`.
+- Đã thêm `tests/AutoDock.Tests/EmulatorStartupQueueTests.cs` gồm 12 test `Q01`–`Q12` (FIFO, dedupe, cancel chờ/chạy/token ngoài, spacing 20s, ADB online + 15s, timeout 120s nhả queue, lỗi stage, hủy trong 15s, game-only).
+- Kiểm tra: chạy `build.cmd verify test` (vùng riêng `bin/build-test/`) → build thành công 0 warning/0 error; **83/83 test PASS** (71 test cũ + 12 test mới). Không chạy live emulator/ADB.
+- Báo cáo chi tiết: `doc/AutoDock-HienTai/EmulatorStartupQueue-OpenCode.md`. Việc còn lại: Claude tích hợp queue vào MainForm; OpenCode chưa sửa UI.
+
+### Lượt 83 · Codex · 2026-12-26 · Làm rõ tên nhiệm vụ đăng nhập
+
+- Đại lão yêu cầu đổi nhãn “Đăng nhập vào trò chơi” thành “Nhận thưởng đăng nhập vào trò chơi” để tránh hiểu nhầm.
+- Đã đổi tiêu đề lựa chọn có ID `login` trong `src/AutoDock/DailyQuest/Models/DailyQuestCatalog.cs`; ID và logic không đổi.
+- Chưa build/test vì đây là thay đổi chuỗi hiển thị đơn giản.
+
+### Lượt 84 · Codex · 2026-12-26 · Kiểm tra vì sao nhiệm vụ đăng nhập chưa chạy
+
+- Đại lão yêu cầu kiểm tra vì sao chọn nhiệm vụ đăng nhập nhưng không chạy.
+- Trace xác nhận `DailyQuestConfigurationPanel` chỉ lưu `EnabledDailyQuestIds`; `MainForm.DeviceRuntime.CheckGameRuntimeAsync` chỉ gọi `GameRuntimeMonitor` và ghi trạng thái connector unsupported. Không có callsite app nào gọi `IGameStateReader`, `DailyQuestExecutionQueue` hoặc `DailyQuestPresenceTracker`; `DailyQuestExecutionQueue` chỉ có định nghĩa và test.
+- Chạy `build.cmd verify test` vào `bin/build-test/`: build 0 warning/0 error, **83/83 test PASS**. Bộ test không có kiểm thử tích hợp UI→quest runner; kết quả không xác nhận gameplay/nhận thưởng trên giả lập.
+- Kết luận: lựa chọn được lưu, nhưng runtime chưa đọc trạng thái hoặc gọi executor nhiệm vụ đăng nhập. Chưa thao tác giả lập live.
+
+### Lượt 85 · Codex · 2026-12-26 · Xác định chặn kỹ thuật để đọc trạng thái DONE
+
+- Đại lão yêu cầu sửa để biết quest đã xong. Đối chiếu lại flow map và protocol: client có `DailyTaskInfoResponse` mang `id`, `progress`, `targetProgress`, `rewardClaimed`; parser/state model sẵn có thể biểu diễn DONE và trạng thái nhận thưởng.
+- Nút thắt là acquisition: khảo sát manifest/bề mặt tích hợp hiện có không tìm thấy public API/IPC cho snapshot hoặc semantic action; app chưa có transport/reader live. `AGENTS.md` yêu cầu ADB chỉ discovery/transport và connector chưa xác minh phải giữ `Unsupported`; không dùng OCR/UI-tree/RAM hay đoán từ route tĩnh.
+- Tra cứu trang hỗ trợ chính thức Google Play chỉ thấy thông tin liên hệ nhà phát hành, chưa thấy API/SDK công khai. Không liên hệ thay đại lão.
+- Chưa sửa source vì chưa có nguồn snapshot được hỗ trợ để nối; cần contract/API/SDK/test channel do nhà phát hành cung cấp hoặc thay đổi rõ ràng quy tắc dự án.
+
+### Lượt 85 · OpenCode · 2026-12-26 · Bổ sung log & hạn thời gian cho hàng đợi khởi động (AD-EMULATOR-STARTQUEUE-OPENCODE-20261226-06)
+
+- Đại lão yêu cầu đối chiếu lời nhắn phối hợp của Claude và bảo đảm mỗi tiến trình khởi động đều có log biết đang chạy/chờ bao lâu để tiến trình khác chạy tiếp. Rà bus/handoff xác nhận Claude chưa gửi tin mới và chưa tích hợp queue; Codex giao Claude task `AD-EMULATOR-INTENT-CLAUDE-20261226-06` dùng `EmulatorStartupQueue` API của OpenCode.
+- Bổ sung vào `src/AutoDock/EmulatorControl/Services/EmulatorStartupModels.cs` + `EmulatorStartupQueue.cs`: enum `EmulatorStartupEventKind` và record `EmulatorStartupLogEntry` (TimestampUtc, DeviceKey chuẩn hóa, Kind, Stage?, WaitDuration?, QueuePosition, Message tiếng Việt); constructor nhận `Action<EmulatorStartupLogEntry>? log = null`. Phát log ở mọi mốc: Queued (vị trí chờ), Deduplicated (key trùng dùng chung task), Waiting (khoảng cách 20s còn lại / chờ ADB tối đa 120s / warm-up 15s), StageStarted/StageCompleted, Completed/Failed/TimedOut/Canceled (tổng thời gian + số job còn chờ), QueueIdle (hàng đợi trống, tiến trình kế tiếp chạy). Callback log chạy worker thread, được bọc try/catch không làm chết queue.
+- Bổ sung hạn thời gian callback: options `StartEmulatorTimeout = 60s`, `StartGameTimeout = 60s` (phải > 0); callback quá hạn bị `WaitAsync(timeout)` ngắt → `TimedOut` đúng stage, hủy token callback, log `TimedOut`, nhả hàng đợi cho job kế tiếp. ADB probe cũng bị giới hạn bởi ngân sách `AdbOnlineTimeout` (probe treo → coi như chưa online → `TimedOut` stage `WaitForAdbOnline`).
+- Thêm test `Q13` (log vòng đời, thời gian chờ 20s/120s/15s, dedupe, QueueIdle) và `Q14` (callback treo timeout đúng stage, hủy token, nhả queue) vào `tests/AutoDock.Tests/EmulatorStartupQueueTests.cs`; cập nhật `Q01` kiểm tra default/validation timeout mới.
+- Kiểm tra: `build.cmd verify test` tại vùng riêng `bin/build-test/` → build thành công 0 warning/0 error; **85/85 test PASS** (Q01–Q14 mới, các test cũ giữ nguyên). Không sửa MainForm/UI/file Claude; không live emulator/ADB.
+- Đã gửi INFO cập nhật signature log/timeout cho ClaudeCode trên bus để tích hợp vào MainForm (`log: entry => BeginInvoke(() => AddLog(entry.Message, row))` theo `entry.DeviceKey`). Report chi tiết: `doc/AutoDock-HienTai/EmulatorStartupQueue-OpenCode.md`. Việc còn lại: Claude nối queue vào `EnsureRequestedEmulatorStartedAsync`/runtime và gọi `Cancel(row.Key)` khi user tắt.
+
+### Lượt 86 · OpenCode · 2026-12-26 · Kiểm tra luồng hàng đợi khởi động và log thời gian chờ (AD-STARTQUEUE-FLOW-AUDIT-OPENCODE-20261226-26)
+
+- Đại lão yêu cầu kiểm tra luồng “giao lộ”: sau khi start emulator cần có khoảng cách/phái thời gian (20s giữa các lần bắt đầu pipeline giả lập), chờ ADB online tối đa 120s, warm-up 15s trước khi mở game, và log mỗi mốc thời gian chờ để biết tiến trình kế tiếp có thể chạy tiếp.
+- Đối chiếu lại `src/AutoDock/EmulatorControl/Services/EmulatorStartupQueue.cs` + `EmulatorStartupModels.cs`: chuỗi stage `StartEmulator` → spacing (20s) → `StartEmulator` (timeout 60s) → `WaitForAdbOnline` (≤120s, poll mỗi 1s) → warm-up 15s → `StartGame` (timeout 60s); timeout ADB → `TimedOut` stage `WaitForAdbOnline`, không gọi `StartGameAsync`; timeout từng callback (emulator/game) → `TimedOut` đúng stage, hủy token callback, nhả hàng đợi cho job kế tiếp; chỉ một pipeline chạy tại một thời điểm; log `Waiting`/`StageStarted`/`StageCompleted`/`Completed`/`Failed`/`TimedOut`/`Canceled`/`QueueIdle` kèm `WaitDuration` và tổng thời gian từ lúc enqueue, message có “tiến trình kế tiếp”.
+- Test xác nhận: Q13 log vòng đời (spacing wait còn lại ≤20s, ADB wait 120s, warm-up 15s, dedupe theo key chuẩn hóa, completion có tổng thời gian, QueueIdle khi rảnh); Q14 callback treo → `TimedOut` đúng stage, token hủy, job kế tiếp chạy, log `TimedOut` + `QueueIdle`.
+- Kiểm tra: `build.cmd verify test` tại vùng riêng `bin/build-test/` → build 0 warning/0 error, **85/85 test PASS** (Q01–Q14, các test cũ giữ nguyên). Không sửa MainForm/UI/file Claude; không live emulator/ADB.
+
+### Lượt 87 · Codex · 2026-12-26 · Cấu hình Chiêu Mộ Anh Hùng 2 lần
+
+- Đại lão yêu cầu task `summon-heroes` chạy đúng 2 lần: chọn miễn phí thì chỉ dùng lượt miễn phí; bỏ chọn thì dùng đúng 2 thẻ; nếu thiếu thì bỏ qua.
+- Thêm `DeviceResearchRecord.UseFreeHeroRecruitment` (mặc định false) và checkbox con trong `DailyQuestConfigurationPanel`, chỉ hiện khi quest Chiêu Mộ Anh Hùng được tích chọn. Nội dung/tooltip ghi rõ chọn miễn phí, bỏ chọn dùng thẻ.
+- Thêm `HeroRecruitmentPlanner`: chỉ plan khi quest được chọn, snapshot Tracking có taskId 1002 chưa DONE, target=2, và có đủ tài nguyên thuộc mode đã chọn để hoàn tất phần còn thiếu. Từ 0/2 plan 2 lượt; từ 1/2 plan 1 lượt. Thiếu tài nguyên, target lệch, trạng thái không rõ hoặc connector Unsupported thì `Skipped`; DONE thì `Completed`; unchecked thì không tạo plan.
+- Thêm test HR01-HR06 cho unchecked, free/ticket đủ/thiếu, DONE, target lệch và Unsupported. `build.cmd verify test` → 0 warning/0 error, **91/91 PASS** tại `bin/build-test/`.
+- Giới hạn: planner chưa được gọi từ runtime; chưa có snapshot/inventory live hoặc executor game đã xác minh, nên chưa thể mở nhà Chiêu Mộ hay thao tác summon trên giả lập.
+- Đại lão bổ sung quy tắc nút: nếu game báo còn nhận thưởng thì nhận trước; trạng thái DONE đã xong; chỉ trạng thái còn tiến độ mới đi đến nhà Chiêu Mộ. Planner đã thêm kết quả `ClaimReward` cho `RewardAvailable`/`CompletedUnclaimed`; test HR07 xác nhận không summon thêm khi cần nhận thưởng. Chưa build lại phần bổ sung này.
+
+### Lượt 88 · Codex · 2026-12-26 · Ưu tiên nhận thưởng trước khi Chiêu Mộ
+
+- Cập nhật `HeroRecruitmentPlanner`: `RewardAvailable`/`CompletedUnclaimed` trả `ClaimReward` với 0 lượt summon; `RewardConfirmed`/`CompletedRewardUnknown` coi là xong; chỉ `InProgress` mới tính số lượt còn thiếu.
+- Thêm test HR07 cho trạng thái có thể nhận thưởng. Lần build đầu phát hiện HR04 đang dùng trạng thái unclaimed cũ nên kỳ vọng sai; sửa test về `RewardConfirmed`, chạy lại `build.cmd verify test` đạt 0 warning/0 error, **92/92 PASS**.
+- Planner vẫn chưa được gọi từ runtime và không có executor/reader live; chưa thao tác game thật.
+
+### Lượt 89 · Codex · 2026-12-26 · Đối chiếu ID quest Chiêu Mộ Anh Hùng
+
+- Đại lão yêu cầu xác minh ID trước khi thao tác. Đối chiếu catalog local `summon-heroes`, flow map trích từ bundle Cocos client 1.2.4, và route: **game taskId 1002**, **JumpModuleId 3 (HeroRecruit)**.
+- Sửa `HeroRecruitmentPlanner` tra `GameTaskId` và `JumpModule` từ `DailyQuestFlowCatalog` thay vì hardcode taskId riêng; test HR08 xác nhận map 1002/module 3.
+- Chạy `build.cmd verify test`: 0 warning/0 error, **93/93 PASS**. Đây là xác minh theo bundle tĩnh 1.2.4 trong tài liệu, chưa đối chiếu version live trên 5554 và chưa có thao tác game live.
+
+### Lượt 90 · Codex · 2026-12-26 · Xác minh kết nối ADB với game 5554
+
+- Đại lão nghi ADB chưa kết nối/can thiệp vào game. Chạy read-only bằng `C:\Program Files\BlueStacks_nxt\HD-Adb.exe`: `devices -l` thấy emulator-5554 và emulator-5564 ở trạng thái `device`; `-s emulator-5554 shell pidof com.thegioinuoc.vn` trả PID 3420; `dumpsys activity activities` cho `mResumedActivity` là `com.thegioinuoc.vn/com.cocos.game.AppActivity`.
+- Kết luận: ADB kết nối và game 5554 đang foreground. `GameRuntimeMonitor` chỉ dùng `pidof`, `dumpsys activity activities`, `dumpsys activity lastanr`; không có lệnh gửi input hay đọc trạng thái quest. Thiếu quest connector/action executor, không phải lỗi ADB transport.
+
+### Lượt 91 · Codex · 2026-12-26 · Rà route mở bảng nhiệm vụ bằng ID
+
+- Đại lão yêu cầu rà và thử mở bảng nhiệm vụ ngày qua ID. Mã tĩnh xác nhận bảng dùng `JumpModuleId 9` và tab index `1`; task 1002 là quest Chiêu Mộ, route module 3.
+- Rà package trên 5554 thấy Cocos `AppActivity` (launcher) cùng các activity SDK, không có public IPC/component nhận `JumpProxy`/JumpModuleId. FlowMap xác nhận route là hàm nội bộ Cocos, chưa có connector/transport ngoài app.
+- Không gửi intent/ADB extra đoán mò vì không có contract; lệnh đó chỉ có thể khởi chạy AppActivity, không gọi `JumpProxy.jumpToModule`. Chưa mở bảng quest live.
+
+### Lượt 92 · Codex · 2026-12-26 · Quét workspace tìm cầu gọi JumpProxy
+
+- Đại lão yêu cầu quét để tìm cách gọi bảng. `rg` toàn workspace thấy chỉ có map/contract tĩnh và tài liệu; không có `JumpProxy` implementation, game `main/index.js`, IPC client hay callsite từ AutoDock.
+- Xác nhận route biết được vẫn là module 9/tab 1, nhưng package chỉ công khai launcher `com.cocos.game.AppActivity`; không có intent/service/provider nhận JumpModuleId. Không tồn tại lệnh ADB đã xác minh để gọi route nội bộ.
+- Chưa sửa code hoặc gửi lệnh vào game; cần bridge/IPC được game hỗ trợ hoặc mã trong-process có quyền gọi `JumpProxy`.
+
+### Lượt 93 · Codex · 2026-12-26 · Mở bảng nhiệm vụ và nhận quest Chiêu Mộ trên 5554
+
+- Đại lão nói rõ thử mọi thao tác để mở bảng nhiệm vụ. Chụp màn hình hiện tại qua ADB, chạm biểu tượng bảng nhiệm vụ ở góc trái dưới trên `emulator-5554`; bảng Nhiệm Vụ Hàng Ngày đã mở.
+- Tại thời điểm đó quest “Chiêu Mộ Anh Hùng 2 lần” hiển thị 2/2 và nút `Nhận`. Theo chỉ dẫn trước đó của đại lão, chỉ chạm nút `Nhận` của đúng dòng này; ảnh xác nhận sau thao tác cho thấy dòng quest biến mất và điểm hoạt động ngày tăng từ 5 lên 20 (+15). Không chạm nút `Nhận` của quest khác.
+- Ảnh tạm local và trên emulator đã được xóa sau khi kiểm tra. Đây là thao tác live một lần bằng UI; chưa triển khai/call từ AutoDock và không chứng minh `JumpProxy` có IPC ngoài game.
+
+### Lượt 94 · Codex · 2026-12-26 · Đọc logic route nội bộ trong bundle Cocos
+
+- Đại lão nhấn mạnh game có xử lý trong code dù không có public API. Lấy đường dẫn APK qua `pm path`; bundle nằm trong `split_IT.apk` (811 MB), entry `assets/assets/main/index.js`.
+- Quét nội dung bundle xác nhận bảng nhiệm vụ được gọi nội bộ bằng `jumpToModule(n.日常任务,1)`; `DailyTaskItem` khi đủ tiến độ nhưng chưa nhận tạo `DrawDailyTaskRewardRequest` với `{id:this._task.id}`; task còn thiếu dùng `jumpToModule(this._getUiModuleToJump())`. Map đã có: task 1002 → module 3.
+- Đây là xác nhận logic nội bộ, không phải external callsite. Cần thực thi trong Cocos process hoặc bridge; package không cung cấp IPC công khai để AutoDock gọi trực tiếp. Không gửi thêm lệnh gameplay trong lượt này.
+
+### Lượt 94 · OpenCode · 2026-12-26 · Kiểm tra bôi bỏ tick tổng Auto và thao tác mở game Nhiệm vụ ngày
+
+- Đại lão hỏi: bôi bỏ tick tổng (`AutoRequested`/`row.Selected`) thì auto đang chờ có dừng không; và có thao tác mở game Nhiệm vụ ngày nào hiện có.
+- Đối chiếu `HandleAutoRequestChangedAsync` (src/AutoDock/DesktopUI/MainForm.DeviceListActions.cs, dòng 89): khi `row.Selected == false` → bỏ `row.Key` khỏi `startRequestedKeys`, `unsupportedAutoLoggedKeys`, `gameRecoveryStates`; gọi `CancelAccountConflictRestart(row)`; đặt `row.RuntimeStatus = null`; log "Đã tắt công tắc tổng...". `EnsureRequestedEmulatorStartedAsync` (src/AutoDock/DesktopUI/MainForm.DeviceRuntime.cs, dòng 15) không thêm key nên không bắt đầu emulator mới; `CheckGameRuntimeAsync` (dòng 72, 105) với `row.Selected == false` lấy `recovery = null` và return sớm, nên op đã queued trong `deviceOperations` vẫn chạy 1 lần nhưng no-op. Không dừng (bằng thiết kế): process emulator/game đã chạy; op đã queued không tự cancel theo key; `EmulatorStartupQueue` chưa nối vào MainForm nên không liên quan đến cancel.
+- Về game Nhiệm vụ ngày: activity mặc định ghi "Chưa có executor nhiệm vụ đã xác minh"; không có callsite cho `DailyQuestExecutionQueue.Create/TryDequeue`, `QuestStateMachine`, `IGameStateReader` trong app (chỉ định nghĩa + test); route mở bảng quest (JumpModuleId 9) là hàm nội bộ Cocos, không có public IPC; theo quy tắc chưa có connector/executor → Unsupported, không tạo thao tác "đang chạy". Lượt 93 đã ghi nhận thao tác thủ công (chụp màn hình, bấm Nhận đúng dòng) nhưng chưa có thao tác từ AutoDock.
+
+### Lượt 95 · Codex · 2026-12-26 · Kiểm tra ba phương thức truy cập game
+
+- Đại lão yêu cầu thử Memory Reading, Packet Analysis, Process Monitoring để xác định phương thức nào hoạt động.
+- Process Monitoring hoạt động: ADB trả PID 3420 cho game 1.2.4 trên 5554; `dumpsys activity` đã xác nhận game foreground.
+- Memory Reading bị chặn: package không có `DEBUGGABLE`; `run-as` trả `Operation not permitted`; `/proc/3420/mem` không đọc được (`mem_readable:1`). Không dump RAM.
+- Packet Analysis: `tcpdump` có nhưng bắt header gói tin bị Android từ chối `Operation not permitted`; không capture/decrypt payload. `ss -tpn` chỉ liệt kê trạng thái kết nối.
+
+### Lượt 97 · Codex · 2026-12-26 · Rà công cụ decompile lớp Android
+
+- Đại lão hỏi liệu dịch ngược APK có tìm được cách gọi không. Bundle Cocos `main/index.js` đã được trích từ APK hiện cài và tìm ra route/action nội bộ (Lượt 94).
+- Kiểm tra máy hiện tại không có Android SDK/JADX/apkanalyzer/apktool/dexdump; chưa decompile `classes.dex` để xác định AppActivity có bridge nhận Intent hoặc chạy script hay không. Manifest/Package Manager audit trước đó không có component quest IPC.
+- Cần decompiler DEX để kiểm tra nốt wrapper Java; kết quả đó vẫn chỉ tìm được cầu nối nếu nó thật sự tồn tại, không tự tạo quyền gọi Cocos JS từ AutoDock.
+
+### Lượt 96 · Codex · 2026-12-26 · Thử lệnh ADB chạm mở bảng nhiệm vụ
+
+- Đại lão yêu cầu thử lệnh chạm màn hình để mở bảng. Trên 5554, panel đang mở; chạm back (80,1787) đưa game ra màn chọn chiến đấu, tiếp tục back đưa về căn cứ, sau đó `adb shell input tap 75 1580` trên biểu tượng checklist mở lại `Nhiệm Vụ Hàng Ngày` thành công.
+- Xác nhận panel mở qua screenshot sau lệnh. Dòng Chiêu Mộ không còn vì đã bấm `Nhận` ở lượt trước; các nút Nhận khác giữ nguyên.
+- Đây là chạm tọa độ theo UI trên một độ phân giải hiện tại, không phải gọi `JumpProxy` theo ID và không chứng minh giải pháp tổng quát cho các kích thước/màn hình khác. Ảnh tạm đã xóa; chưa sửa source.
+

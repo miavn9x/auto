@@ -96,6 +96,32 @@ public static class DailyQuestConfigurationPanel
                 save();
             };
             list.Controls.Add(questCheck);
+
+            if (quest.Id == "summon-heroes")
+            {
+                var freeRecruitmentCheck = new CheckBox
+                {
+                    Text = "Dùng lượt chiêu mộ miễn phí",
+                    AutoSize = true,
+                    Checked = profile.UseFreeHeroRecruitment,
+                    Visible = questCheck.Checked,
+                    ForeColor = foreground,
+                    BackColor = background,
+                    FlatStyle = FlatStyle.Flat,
+                    Font = new Font("Segoe UI", 8.5f),
+                    Margin = new Padding(22, 0, 0, 5),
+                    Cursor = Cursors.Hand
+                };
+                toolTip.SetToolTip(freeRecruitmentCheck,
+                    "Chọn để chỉ dùng lượt miễn phí còn thiếu để đạt 2/2. Bỏ chọn để chỉ dùng đúng số thẻ còn thiếu; thiếu lượt/thẻ thì bỏ qua nhiệm vụ.");
+                freeRecruitmentCheck.CheckedChanged += (_, _) =>
+                {
+                    profile.UseFreeHeroRecruitment = freeRecruitmentCheck.Checked;
+                    save();
+                };
+                questCheck.CheckedChanged += (_, _) => freeRecruitmentCheck.Visible = questCheck.Checked;
+                list.Controls.Add(freeRecruitmentCheck);
+            }
         }
 
         return list;

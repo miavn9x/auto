@@ -14,7 +14,7 @@ internal sealed partial class MainForm
 {
     private async Task EnsureRequestedEmulatorStartedAsync(DeviceRow row)
     {
-        if (!row.Selected || row.State != "OFFLINE" || !startRequestedKeys.Add(row.Key)) return;
+        if (!row.Selected || row.State != "OFFLINE" || row.UserStopIntent || !startRequestedKeys.Add(row.Key)) return;
 
         row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         var result = blueStacksInstances.Start(row.Profile.BlueStacksInstanceName);

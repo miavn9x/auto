@@ -169,9 +169,11 @@ internal sealed partial class MainForm
         if (row.Selected)
         {
             row.Selected = false;
+            row.UserStopIntent = true;
             MarkListDirty();
             UpdateCount();
             startRequestedKeys.Remove(row.Key);
+            CancelAccountConflictRestart(row);
         }
         row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         deviceListPanel.Invalidate();

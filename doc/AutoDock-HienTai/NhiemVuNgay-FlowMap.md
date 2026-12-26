@@ -14,7 +14,7 @@ Nguồn rà là bundle Cocos `main/index.js` và bảng `config_vi/DailyTaskCfg`
 | taskId | Mục trong AutoDock | JumpModuleId | Luồng client đã xác định |
 |---:|---|---:|---|
 | 1001 | Đăng nhập | 0 | Mở TaskView qua JumpModuleId 9 với args[0]=1 để chọn tab nhiệm vụ ngày; sau đó thao tác task 1001 mới route sang scene chính tuyến (module 0). Task hoàn thành khi login game. |
-| 1002 | Chiêu mộ Anh Hùng | 3 | Kiểm tra tòa nhà Broadcast rồi mở tuyển Anh Hùng |
+| 1002 | Chiêu mộ Anh Hùng | 3 | Kiểm tra tòa nhà Broadcast rồi mở tuyển Anh Hùng; quest yêu cầu 2 lần. Cấu hình có thể chọn chỉ dùng lượt miễn phí hoặc dùng đúng 2 thẻ chiêu mộ. Thiếu đủ 2 tài nguyên đã chọn thì bỏ qua, không chạy một phần. |
 | 1003 | Chiến đấu Thử Thách | 12 | Kiểm tra module chính tuyến rồi mở scene Stage |
 | 1004 | Thưởng vắng mặt Thử Thách | 7 | Kiểm tra module chính tuyến rồi mở Offline Reward |
 | 1005 | Đấu Trường | 5 | Qua sea scene tới tòa Arena |
@@ -44,6 +44,12 @@ Nguồn rà là bundle Cocos `main/index.js` và bảng `config_vi/DailyTaskCfg`
 - Đóng hẳn AutoDock thoát tiến trình và dừng auto. Thu nhỏ xuống khay vẫn giữ tiến trình chạy.
 - Cấu hình nhiệm vụ có thứ tự `Ngẫu nhiên` (mặc định) hoặc `Tuần tự`. `DailyQuestExecutionQueue` loại task đã done/chưa resolve và chỉ dequeued từng task để caller await xong mới lấy task kế tiếp. `DeviceOperationCoordinator` tiếp tục tuần tự hóa lệnh ADB/game theo từng serial.
 - Vì chưa có connector game, hàng chờ chỉ tạo được kế hoạch; chưa có executor để chạy các task thật.
+
+### Chiêu Mộ Anh Hùng 2 lần
+
+- Checkbox con `UseFreeHeroRecruitment` được lưu theo hồ sơ. Chọn thì chỉ dùng lượt miễn phí; bỏ chọn thì chỉ dùng thẻ chiêu mộ.
+- `HeroRecruitmentPlanner` chỉ lập plan khi quest đã chọn và snapshot Tracking có taskId 1002. `RewardAvailable`/`CompletedUnclaimed` thì lập bước nhận thưởng trước, không summon thêm; `CompletedRewardUnknown`/`RewardConfirmed` coi là xong; trạng thái `InProgress` với target=2 thì đi tới nhà Chiêu Mộ và chỉ lập số lượt còn thiếu (0/2 cần 2, 1/2 cần 1). Thiếu tài nguyên thì skip toàn quest, không fallback sang nguồn khác.
+- Planner chỉ nhận số lượt từ caller; chưa có nguồn inventory live hoặc executor game được nối. Vì vậy đây là logic kiểm tra/kế hoạch, chưa thao tác trên giả lập.
 
 ## Giới hạn đã xác minh
 

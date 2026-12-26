@@ -123,7 +123,7 @@ File `tests/AutoDock.Tests/BlueStacksInstanceServiceTests.cs` có 17 test `B01`�
 - Chưa kiểm thử live trên emulator/ADB thật theo yêu cầu; chỉ kiểm chứng bằng build, test offline và delegate giả.
 - Việc dừng PID và polling ADB thực tế vẫn cần được đại lão/Codex nghiệm thu trong một ca cho phép thao tác emulator live.
 - Không thay đổi `Start`, không sửa `MainForm`/`GameRuntimeMonitor`/source ngoài phạm vi.
-- Báo cáo rà soát trước đó: `doc/AutoDock-HienTai/KiemTraTreEmulator-OpenCode.md`.
+- Báo cáo rà soát trước đó: `doc/AutoDock-HienTai/PhanTichIntentStop-OpenCode.md`.
 
 ## Kiểm tra lại sau bổ sung chất lượng
 

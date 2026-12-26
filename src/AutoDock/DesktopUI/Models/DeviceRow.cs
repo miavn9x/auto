@@ -8,6 +8,9 @@ internal sealed class DeviceRow(DeviceResearchRecord profile, List<ActivityItem>
 {
     public DeviceResearchRecord Profile { get; } = profile;
     public bool Selected { get => Profile.AutoRequested; set => Profile.AutoRequested = value; }
+    public bool UserStopIntent { get; set; }
+    public int StopObservationCount { get; set; }
+    public DateTimeOffset? LastStopObservationTime { get; set; }
     public string Key => Profile.Key;
     public string Name => Profile.DisplayName;
     public string Serials => string.Join(" · ", Profile.Serials);
