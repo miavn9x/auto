@@ -922,3 +922,56 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Xác nhận panel mở qua screenshot sau lệnh. Dòng Chiêu Mộ không còn vì đã bấm `Nhận` ở lượt trước; các nút Nhận khác giữ nguyên.
 - Đây là chạm tọa độ theo UI trên một độ phân giải hiện tại, không phải gọi `JumpProxy` theo ID và không chứng minh giải pháp tổng quát cho các kích thước/màn hình khác. Ảnh tạm đã xóa; chưa sửa source.
 
+
+### Lượt 98 · Codex · 2026-12-26 · Cài JADX và rà cầu Intent của APK
+
+- Cài JADX CLI 1.5.7 tại `bin/tools/jadx-1.5.7`; xác nhận `jadx.bat --version` trả `1.5.7`. Không sửa mã nguồn AutoDock.
+- Decompile APK base của game bằng giới hạn JVM 1 GB; dừng phần xử lý thư viện còn lại sau khi các lớp đích đã được xuất. Đọc `com.cocos.game.AppActivity` và manifest: activity exported là launcher (`MAIN`/`LAUNCHER`), không thấy intent-filter data/scheme; `onNewIntent` chỉ chuyển Intent cho `SDKWrapper` và `SDKSupport`, không đọc extra hoặc gọi route Cocos/`JumpProxy`.
+- Kết luận: APK base đã rà không có cầu Intent công khai để AutoDock gọi mở bảng nhiệm vụ theo ID. Route quest trong bundle JS vẫn là logic nội bộ Cocos. Decompile đầy đủ APK chưa hoàn tất; chưa chạy build/test vì không sửa source.
+- Mã decompile tạm nằm trong `%TEMP%` và đã dừng trước khi hoàn tất mọi lớp; cần chạy tiếp/thu hẹp đầu vào nếu muốn khảo sát sâu hơn.
+
+### Lượt 99 · Codex · 2026-12-26 · Giải nén XAPK 1.2.4 và rà đường deep link
+
+- Tìm thấy XAPK đại lão chỉ tại `bin/tools/Thế+giới+nước+sinh+tồn_1.2.4_APKPure.xapk` (914,525,534 byte). Giữ nguyên tệp gốc; giải nén base, `IT.apk`, các config và icon vào `%TEMP%\autodock-xapk-1.2.4`.
+- `IT.apk` chứa `assets/assets/main/index.js` 7,193,392 byte. Bundle xác nhận route nội bộ `jumpToModule(...日常任务...)`, `DailyTaskItem` gọi `DrawDailyTaskRewardRequest` khi nhận thưởng, và route module khác; không tìm thấy callsite JS dùng `getDeeplinkParams` để tự mở quest.
+- JADX 1.5.7 xuất 9,157 tệp Java vào `%TEMP%\autodock-xapk-1.2.4\jadx-full`; tiến trình toàn APK kết thúc với 19 lỗi giải mã (các marker kiểm được nằm ở lớp thư viện), nên không ghi là decompile sạch 100%. Giải mã riêng thành công `AppActivity`, `SDKSupport`, `DeepLinkActivity` và helper deep link.
+- Manifest: `com.cocos.game.AppActivity` exported nhưng chỉ có `MAIN`/`LAUNCHER`; `onNewIntent` chuyển Intent cho `SDKWrapper` và `SDKSupport`. Có activity SDK `DeepLinkActivity` exported với scheme HTTP/HTTPS và `vssj`; activity đọc JSON query `p`, lấy trường function `f` rồi lưu qua helper. Helper mở trang authorized login cho `authorized`; trường hợp khác chỉ lưu tham số và gọi callback nếu có đăng ký. Chưa tìm thấy callback hay callsite JS trong bundle route dữ liệu này sang `JumpProxy`/Nhiệm vụ ngày. Vì vậy deep link SDK không chứng minh được khả năng mở quest theo ID.
+- Không sửa source AutoDock; không chạy build/test. File XAPK gốc còn nguyên. Bản giải mã/tệp tạm nằm trong `%TEMP%`.
+
+### Lượt 100 · Codex · 2026-12-26 · Đối chiếu APK XAPK với game đang cài trên 5554
+
+- ADB xác nhận `com.thegioinuoc.vn` trên 5554 là versionName 1.2.4, versionCode 14; package path có base, `split_IT.apk` và split cấu hình x86_64/hdpi/vi.
+- So sánh hash: `IT.apk` trong XAPK trùng SHA-256 với `split_IT.apk` đang cài. APK base có hash tổng khác, nhưng `classes.dex` đến `classes6.dex` và `resources.arsc` trùng byte-for-byte; binary manifest khác. XAPK APKPure dùng split cấu hình arm64/mdpi/en còn BlueStacks cài x86_64/hdpi/vi. Không có dấu hiệu APK tải thiếu bundle hay khác mã DEX so với bản đang chạy.
+- ADB đã truy cập được package và kéo APK base; Developer options/USB debugging không cần bật thêm để tiếp tục rà tĩnh. Package release không cho `run-as`/debugger thường đọc dữ liệu riêng (`run-as` đã trả Operation not permitted); bật Developer options không đổi cờ debuggable/root của app. Không đọc RAM hay inject.
+- Không sửa source, không build/test. Bằng chứng hash và phiên bản được lấy trực tiếp từ thiết bị và tệp XAPK.
+
+### Lượt 101 · Codex · 2026-12-26 · Chọn giả lập cho quy trình debug Android
+
+- Đại lão hỏi chọn giả lập nào dễ và hỗ trợ chuẩn. Đối chiếu tài liệu Android hiện hành: Android Studio Emulator là lựa chọn chuẩn cho phát triển/debug ứng dụng do mình build; debugger cần build variant `debuggable=true`, emulator bật debug sẵn. Gắn vào app đang chạy chỉ liệt kê mọi process khi emulator đã root; thiết bị thường chỉ hiện process debuggable.
+- Genymotion có công tắc root riêng trong UI nhưng root không đổi thuộc tính `debuggable` của APK và không bổ sung route Cocos. Không đề nghị chuyển giả lập để tìm quest route; XAPK và game trên BlueStacks đã đối chiếu cùng mã DEX + IT split.
+- Không cài phần mềm, không đổi cấu hình giả lập, không sửa source/build/test. Việc còn lại nếu muốn debug Android chuẩn là có build game debug từ nhà phát triển; Android Studio chỉ hữu ích cho build đó hoặc app Android do mình sở hữu.
+
+### Lượt 102 · Codex · 2026-12-26 · Cài Android Studio, chờ chấp nhận SDK để cài Emulator
+
+- Đại lão yêu cầu cài Android Studio và Emulator. `winget install --id Google.AndroidStudio --exact --silent` đã cài Android Studio 2026.2.3.7 tại `C:\Program Files\Android\Android Studio`; `studio64.exe` đang chạy.
+- Chưa thấy Android SDK hoặc `emulator.exe` trong `%LOCALAPPDATA%\Android\Sdk`; cài IDE không tự tải system image. Setup Wizard đang mở và cần người dùng chọn Standard/giữ Android Emulator rồi chấp nhận điều khoản SDK. Codex không chấp nhận điều khoản thay đại lão.
+- Chưa tạo AVD/system image, không sửa repo source, không chạy build/test. Việc còn lại: đại lão hoàn tất Setup Wizard; sau đó kiểm tra `emulator.exe` và SDK platform-tools.
+
+### Lượt 103 · Codex · 2026-12-26 · Mở Android Studio để đại lão thao tác Setup Wizard
+
+- Đại lão yêu cầu chạy Android Studio. Đã khởi chạy lại `C:\Program Files\Android\Android Studio\bin\studio64.exe` ở chế độ cửa sổ; xác nhận hai tiến trình `studio64` phản hồi.
+- Setup Wizard/SDK Emulator vẫn cần đại lão thao tác và chấp nhận điều khoản SDK. Chưa xác nhận `emulator.exe` đã được cài; không sửa source/build/test.
+### Lượt 104 · OpenCode · 2026-12-26 · Đọc danh sách 7 nhóm kỹ thuật ưu tiên
+
+- Người dùng gửi danh sách kỹ thuật cần nghiên cứu: Memory Management; Process Memory; Memory Scanning; Reverse Engineering; Android Memory; C#/Windows API; Công cụ nghiên cứu. Thứ tự ưu tiên: Process Memory → Memory Scanning → Pointer Analysis → Reverse Engineering → Android Memory → C# WinForms Integration.
+- Đã đọc/đối chiếu: `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/agent-bus.jsonl` và bản đồ source hiện hành. Không có task mở nào trên bus giao OpenCode; mục mới nhất vẫn là Lượt 103 (Android Studio chờ Setup Wizard/SDK của đại lão).
+- Kết quả: đã nắm danh sách và phân nhóm kiến thức theo thứ tự ưu tiên; xác định rõ ranh giới hiện hành: không dùng đọc/ghi RAM, debugger, `/proc/[pid]/mem`, hook, root hay chụp màn hình/OCR/pixel matching để suy ra quest state hoặc gameplay. Memory Reading và Packet Analysis trên package release 1.2.4 đang bị chặn (không debuggable, `run-as`/`tcpdump` bị từ chối); chỉ Process Monitoring qua ADB đã xác nhận hoạt động. Các hướng memory/RE chỉ ở mức kiến thức/thử nghiệm an toàn, không đưa vào AutoDock nếu trái quy tắc.
+- Chưa sửa source, chưa thêm dependency; không chạy build/test. Chỉ append mục handoff này và một dòng `info` trên bus.
+- Việc còn lại: chờ đại lão chốt muốn tài liệu nghiên cứu/lộ trình học chi tiết hay một phạm vi áp dụng cụ thể; nếu muốn thay đổi quy tắc cấm đọc RAM thì cần đại lão quyết định rõ.
+### Lượt 105 · OpenCode · 2026-12-26 · Hỏi cách bật root BlueStacks 5
+
+- Người dùng hỏi cách root BlueStacks 5. Đã kiểm tra `E:\BlueStacks_nxt\bluestacks.conf`: `bst.feature.rooting="0"`, các instance Pie64 (`Pie64`, `Pie64_1`…`Pie64_10`) đều `enable_root_access="0"`; ADB đang bật (`bst.enable_adb_access="1"`, remote `0`). Root hiện đang tắt.
+- Trả lời hướng dẫn: mở instance → menu ba gạch → Settings → Advanced → bật Root access (hoặc Multi-Instance Manager → gear của instance → Settings → Advanced), sau đó restart instance; kiểm tra bằng `adb shell su -c id` hoặc `adb root` tùy bản. Có thể xác nhận lại trong `bluestacks.conf` hai khóa trên thành `1`.
+- Nhắc rõ: root BlueStacks chỉ cấp quyền root cho môi trường giả lập; không làm APK release 1.2.4 thành `debuggable`, không mở route quest mới. Quy tắc AutoDock vẫn cấm dùng root/đọc RAM/debugger/`/proc/[pid]/mem` để suy ra quest state/gameplay.
+- Không sửa `bluestacks.conf`, không bật root, không đổi cấu hình giả lập, không sửa source, không build/test. Chỉ append handoff và một dòng `info` bus.
+- Việc còn lại: nếu đại lão muốn OpenCode bật root giúp thì cần chốt instance và cho phép dừng/khởi động lại instance đó (có thể ảnh hưởng phiên game đang chạy).
