@@ -32,6 +32,7 @@ Chỉ sau khi Gate 2 đạt: thêm SQLite intent journal, unique business key, u
 
 - `dotnet build AutoDock.slnx -c Release --nologo` sạch; chạy tests suite.
 - `bin/AutoDock.exe` được build từ `src/AutoDock/AutoDock.csproj`.
+- Test runner nằm trong `bin/tests/`; bản portable một file nằm tại `bin/portable/AutoDock.exe`. Toàn bộ output build cuối cùng tập trung dưới `bin/`.
 - Không có reference compile tới `Legacy`; không có macro/OCR/capture/input coordinate trong v2.
 - UI nêu rõ capability thật hay unsupported, data source và timestamp.
 - Tài liệu cũ được đánh dấu lịch sử hoặc link tới bộ này; không còn hướng dẫn người dùng build từ path cũ.

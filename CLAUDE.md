@@ -4,6 +4,14 @@
 
 # Ngôn ngữ giao tiếp
 
+## Build thống nhất
+
+- Output build cuối luôn ở `bin/`.
+- Bản dùng thật: `build.cmd` → `bin/AutoDock.exe`; lệnh này có thể đóng bản AutoDock đang mở để thay file.
+- AI không được ghi vào bản dùng thật khi rà lỗi: dùng `build.cmd verify` → `bin/build-test/`. Dùng `build.cmd verify test` để build riêng rồi chạy bộ test từ thư mục đó.
+- `build.cmd test` chạy test từ `bin/tests/`; `build.cmd portable` tạo `bin/portable/AutoDock.exe`.
+- Không build vào `dist/` hoặc `bin/AutoDock.exe` để kiểm tra lỗi khi app đang mở.
+
 ## 1. NGÔN NGỮ VÀ CÁCH GIAO TIẾP
 
 - Luôn gọi người dùng là **Đại lão**.

@@ -27,7 +27,10 @@ src/AutoDock/                     namespace gốc AutoDock; namespace = AutoDock
   Persistence/                    SQLite journal dùng chung; chỉ tạo khi nhiều module cần
 archive/AutoDock-1.1/             mã lịch sử, không compile vào v2
 tests/AutoDock.Tests/             tests đơn vị/integration bằng fake connector (AutoDock.Tests)
-bin/AutoDock.exe                  app build hiện hành
+bin/AutoDock.exe                  app dev build
+bin/build-test/                   vùng build riêng để AI kiểm tra, không khóa app dùng thật
+bin/tests/                        test runner/build output
+bin/portable/AutoDock.exe         app portable 1 file
 ```
 
 `archive/` được loại khỏi compile (`<Compile Remove="..\..\archive\**\*.cs" />`). Không để một DLL/project app v2 thứ hai hoặc output build bên trong thư mục nguồn. Project tests có thể giữ assembly riêng nhưng phải tham chiếu duy nhất `src/AutoDock/AutoDock.csproj`. Không dùng lại namespace cũ `AutoDock.V2.*`, `AutoDock.App`, tên module `NhiemVuNgay`.

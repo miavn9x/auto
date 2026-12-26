@@ -11,11 +11,19 @@ auto/
 ├─ CLAUDE.md                       bản trỏ tới AGENTS.md cho Claude Code
 ├─ AutoDock.slnx                   solution chứa AutoDock.csproj + AutoDock.Tests.csproj
 ├─ build.cmd                       build / test / portable
-├─ bin/                            output build dev (AutoDock.exe)
-├─ dist/                           output portable (AutoDock-win-x64/AutoDock.exe)
+├─ bin/                            mọi output build cuối (dev, tests, portable)
+│  ├─ AutoDock.exe                 bản dev
+│  ├─ build-test/                  vùng build riêng để AI kiểm tra
+│  ├─ tests/                       test runner
+│  └─ portable/AutoDock.exe        bản portable một file
 ├─ doc/                            tài liệu sản phẩm, bàn giao, flow map
 │  ├─ README.md
 │  ├─ Agent-Handoff.md
+│  ├─ CODEMAPS/                    codemap hiện hành
+│  │  ├─ INDEX.md
+│  │  ├─ ARCHITECTURE.md
+│  │  ├─ MODULES.md
+│  │  └─ FILES.md
 │  └─ AutoDock-HienTai/
 │     ├─ README.md
 │     ├─ 01-YeuCau.md
@@ -25,12 +33,6 @@ auto/
 │     ├─ 05-KiemThu-Portable-2May.md
 │     ├─ 06-GiamDungLuong-ChongDichNguoc.md
 │     └─ NhiemVuNgay-FlowMap.md
-├─ docs/
-│  └─ CODEMAPS/                    codemap hiện hành
-│     ├─ INDEX.md
-│     ├─ ARCHITECTURE.md
-│     ├─ MODULES.md
-│     └─ FILES.md
 ├─ src/
 │  └─ AutoDock/
 │     ├─ AutoDock.csproj
@@ -217,7 +219,7 @@ Chạy: `build.cmd test` hoặc `dotnet run --project tests\AutoDock.Tests\AutoD
 | `AGENTS.md` | Entry point chung cho mọi agent: quy ước giao tiếp, tài liệu bắt buộc đọc, quy tắc code/vận hành, build |
 | `CLAUDE.md` | Bản trỏ tới `AGENTS.md` cho Claude Code |
 | `AutoDock.slnx` | Solution XML gồm `src/AutoDock/AutoDock.csproj` và `tests/AutoDock.Tests/AutoDock.Tests.csproj` |
-| `build.cmd` | `build.cmd` (build Release), `build.cmd test` (+ chạy test), `build.cmd portable` (publish 1 file `dist/AutoDock-win-x64/AutoDock.exe`); tự đóng `bin\AutoDock.exe` đang chạy trước khi build |
+| `build.cmd` | `build.cmd` (build bản dùng thật), `build.cmd verify` (AI build riêng vào `bin/build-test`), `build.cmd verify test` (build + chạy test riêng), `build.cmd test` (test trong `bin/tests`), `build.cmd portable` (1 file `bin/portable/AutoDock.exe`); mọi output nằm dưới `bin/` |
 | `doc/README.md` | Trỏ tới tài liệu chuẩn trong `doc/AutoDock-HienTai/` |
 | `doc/Agent-Handoff.md` | Sổ bàn giao append-only giữa các agent |
 | `doc/AutoDock-HienTai/README.md` | Mục tiêu sản phẩm, trạng thái thật, nguyên tắc bắt buộc |
@@ -228,10 +230,10 @@ Chạy: `build.cmd test` hoặc `dotnet run --project tests\AutoDock.Tests\AutoD
 | `doc/AutoDock-HienTai/05-KiemThu-Portable-2May.md` | Kiểm thử portable trên 2 máy |
 | `doc/AutoDock-HienTai/06-GiamDungLuong-ChongDichNguoc.md` | Giảm dung lượng portable, chống dịch ngược |
 | `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` | Bản đồ luồng nhiệm vụ ngày từ client 1.2.4 |
-| `docs/CODEMAPS/INDEX.md` | Mục lục codemap + trạng thái capability + điểm lệch |
-| `docs/CODEMAPS/ARCHITECTURE.md` | Kiến trúc, luồng dữ liệu, đồng thời, giới hạn |
-| `docs/CODEMAPS/MODULES.md` | API công khai từng module + ví dụ |
-| `docs/CODEMAPS/FILES.md` | File map này |
+| `doc/CODEMAPS/INDEX.md` | Mục lục codemap + trạng thái capability + điểm lệch |
+| `doc/CODEMAPS/ARCHITECTURE.md` | Kiến trúc, luồng dữ liệu, đồng thời, giới hạn |
+| `doc/CODEMAPS/MODULES.md` | API công khai từng module + ví dụ |
+| `doc/CODEMAPS/FILES.md` | File map này |
 
 ## 10. File không nên chạm / không tồn tại
 

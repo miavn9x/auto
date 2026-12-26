@@ -2,10 +2,10 @@
 
 ## Kết quả giảm dung lượng (đã áp dụng)
 
-- Trước: `dist\AutoDock-win-x64\AutoDock.exe` = 51.872.147 byte.
+- Trước khi gom output: `dist\AutoDock-win-x64\AutoDock.exe` = 51.872.147 byte.
 - Sau khi thêm `-p:SatelliteResourceLanguages=en` vào `build.cmd portable`: còn 49.341.374 byte (~47 MB), giảm 2.530.773 byte (~4,9%).
 - Vẫn là 1 file self-contained single-file nén, win-x64, không cần cài .NET trên máy đích. Chuỗi UI tiếng Việt nằm trong `AutoDock.dll` nên không bị ảnh hưởng; chỉ bỏ bớt resource ngôn ngữ khác của framework.
-- `build.cmd portable` ghi build tạm vào `dist\.publish-stage` rồi xóa sau khi publish, tránh ghi đè/khóa file trong `bin\win-x64` nếu app đang chạy từ đó.
+- Lịch sử: `build.cmd portable` trước đây ghi tạm vào `dist\.publish-stage`; output hiện hành đã chuyển sang `bin\portable\AutoDock.exe`, tạm build ở `bin\.publish-stage`.
 - Đã chạy lại `build.cmd portable` và `build.cmd test`: build 0 warning/0 error, 50/50 test pass, chạy thử file portable với `DOTNET_ROOT` không tồn tại vẫn khởi động.
 
 ## Các hướng không khả dụng / không khuyến nghị

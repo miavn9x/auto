@@ -27,7 +27,7 @@ File này là điểm vào chung cho **mọi agent/model AI** (Claude Code, Code
 - ADB chỉ là transport/discovery. Chưa có game connector/executor đã xác minh → trả `Unsupported`, không gọi "đang chạy" khi mới bật checkbox, không tạo worker giả báo completed.
 - Mọi thao tác ADB/game trên cùng serial đi qua `DeviceOperationCoordinator` (tuần tự); serial khác chạy song song.
 - Hoãn Obfuscation tới khi code hoàn chỉnh; chưa thêm công cụ/bước obfuscation vào build. Không bật `PublishTrimmed`/NativeAOT cho WinForms.
-- Build dev/test: `build.cmd`, `build.cmd test`. Bản portable 1 file: `build.cmd portable` → `dist/AutoDock-win-x64/AutoDock.exe`.
+- Toàn bộ output build nằm dưới `bin/`. Bản dùng thật: `build.cmd` → `bin/AutoDock.exe` (đóng bản đang mở trước khi ghi). **AI bắt buộc kiểm tra trong vùng riêng:** `build.cmd verify` → `bin/build-test/`, không chạm/đóng bản đang dùng; `build.cmd verify test` build rồi chạy test từ vùng đó. `build.cmd test` chạy test từ `bin/tests/`. Portable: `build.cmd portable` → `bin/portable/AutoDock.exe`. Không phát hành file trong `bin/.publish-stage` (thư mục tạm được xóa sau publish).
 - Nếu code và tài liệu khác nhau, ghi rõ điểm lệch; không tự tuyên bố capability chưa có là đã hoạt động. Khi rà bug "bật không chạy", trace hết call path và xác nhận có callsite thực tế, không chỉ tìm thấy class/service.
 
 ## Phân biệt file hướng dẫn
@@ -147,7 +147,7 @@ Project hiện chưa có dependency database. Với danh sách nhỏ ở chức 
 
 ## Build portable và chạy trên máy khác
 
-- `build.cmd portable` publish `src/AutoDock/AutoDock.csproj` thành một file `dist/AutoDock-win-x64/AutoDock.exe` tự chứa .NET 10 Desktop Runtime (win-x64, single-file, nén, `SatelliteResourceLanguages=en`, build tạm ở `dist/.publish-stage` rồi xóa). Máy đích không cần cài .NET SDK/runtime; cần Windows 10/11 x64. Không bật `PublishTrimmed`/NativeAOT vì WinForms không hỗ trợ (đã thử trim báo `NETSDK1175`).
+- `build.cmd portable` publish `src/AutoDock/AutoDock.csproj` thành một file `bin/portable/AutoDock.exe` tự chứa .NET 10 Desktop Runtime (win-x64, single-file, nén, `SatelliteResourceLanguages=en`, build tạm ở `bin/.publish-stage` rồi xóa). Máy đích không cần cài .NET SDK/runtime; cần Windows 10/11 x64. Không bật `PublishTrimmed`/NativeAOT vì WinForms không hỗ trợ (đã thử trim báo `NETSDK1175`). Mọi agent dùng `build.cmd verify` hoặc `build.cmd verify test`, không build vào bản dùng thật khi AutoDock đang mở.
 - `GameConnection/Services/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry BlueStacks `InstallDir` (64-bit và WOW6432Node), thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
 - Không bundle BlueStacks/HD-Player/ADB/driver vào bản portable. Muốn điều khiển giả lập, máy đích vẫn phải cài BlueStacks (và driver/ảo hóa của nó) hoặc có `adb.exe` tương thích; nếu không có ADB, app vẫn mở và báo lỗi quét ADB rõ ràng.
 

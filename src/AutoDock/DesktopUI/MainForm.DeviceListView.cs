@@ -61,10 +61,4 @@ internal sealed partial class MainForm
         OpenDeviceMenu(row, screenLocation);
         deviceListPanel.Invalidate();
     }
-
-    private void OnDeviceDeleteRequested(DeviceRow row)
-    {
-        SelectActiveDevice(row.Key);
-        RemoveDeviceRow(row);
-    }
 }

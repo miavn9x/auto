@@ -11,12 +11,15 @@ internal sealed class TitleBarControl : UserControl
     public TitleBarControl(ToolTip toolTip, Action dragWindow, Action toggleMaximize)
     {
         this.toolTip = toolTip;
+        Dock = DockStyle.Fill;
+        Margin = new Padding(0);
         BackColor = DarkPalette.TitleBarBg;
 
         var bar = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 8,
+            ColumnCount = 3,
+            RowCount = 1,
             BackColor = DarkPalette.TitleBarBg,
             Padding = new Padding(10, 0, 6, 0),
             Margin = new Padding(0)
@@ -24,11 +27,7 @@ internal sealed class TitleBarControl : UserControl
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var title = new Label
         {
@@ -37,11 +36,12 @@ internal sealed class TitleBarControl : UserControl
             TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = DarkPalette.TextPrimary,
             Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+            AutoEllipsis = true,
             Margin = new Padding(0)
         };
-        title.MouseDown += (_, e) => dragWindow();
+        title.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) dragWindow(); };
         title.MouseDoubleClick += (_, _) => toggleMaximize();
-        bar.MouseDown += (_, _) => dragWindow();
+        bar.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) dragWindow(); };
         bar.MouseDoubleClick += (_, _) => toggleMaximize();
 
         adbBadge.Text = "ADB · Đang kết nối";
@@ -49,14 +49,14 @@ internal sealed class TitleBarControl : UserControl
         adbBadge.ForeColor = DarkPalette.TextMuted;
         adbBadge.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
         adbBadge.Margin = new Padding(0, 9, 10, 0);
-        adbBadge.MouseDown += (_, _) => dragWindow();
+        adbBadge.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) dragWindow(); };
 
         deviceCountLabel.Text = "0 online · 0 chọn";
         deviceCountLabel.AutoSize = true;
         deviceCountLabel.ForeColor = DarkPalette.TextMuted;
         deviceCountLabel.Font = new Font("Segoe UI", 8f);
         deviceCountLabel.Margin = new Padding(0, 9, 10, 0);
-        deviceCountLabel.MouseDown += (_, _) => dragWindow();
+        deviceCountLabel.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) dragWindow(); };
 
         var refreshBtn = TitleIconButton("↻", "Làm mới danh sách giả lập");
         refreshBtn.Click += (_, _) => RefreshRequested?.Invoke();
@@ -93,14 +93,41 @@ internal sealed class TitleBarControl : UserControl
         closeBtn.MouseEnter += (_, _) => closeBtn.BackColor = DarkPalette.AccentRed;
         closeBtn.MouseLeave += (_, _) => closeBtn.BackColor = DarkPalette.TitleBarBg;
 
+        var statusStrip = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Dock = DockStyle.Fill,
+            BackColor = DarkPalette.TitleBarBg,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
+        };
+        statusStrip.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) dragWindow(); };
+        statusStrip.Controls.Add(adbBadge);
+        statusStrip.Controls.Add(deviceCountLabel);
+
+        var actionStrip = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Dock = DockStyle.Fill,
+            BackColor = DarkPalette.TitleBarBg,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
+        };
+        actionStrip.Controls.Add(refreshBtn);
+        actionStrip.Controls.Add(saveListBtn);
+        actionStrip.Controls.Add(minBtn);
+        actionStrip.Controls.Add(maxBtn);
+        actionStrip.Controls.Add(closeBtn);
+
         bar.Controls.Add(title, 0, 0);
-        bar.Controls.Add(adbBadge, 1, 0);
-        bar.Controls.Add(deviceCountLabel, 2, 0);
-        bar.Controls.Add(refreshBtn, 3, 0);
-        bar.Controls.Add(saveListBtn, 4, 0);
-        bar.Controls.Add(minBtn, 5, 0);
-        bar.Controls.Add(maxBtn, 6, 0);
-        bar.Controls.Add(closeBtn, 7, 0);
+        bar.Controls.Add(statusStrip, 1, 0);
+        bar.Controls.Add(actionStrip, 2, 0);
         Controls.Add(bar);
     }
 

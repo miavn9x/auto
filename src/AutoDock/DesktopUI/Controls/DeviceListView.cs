@@ -7,7 +7,6 @@ internal sealed class DeviceListView : DoubleBufferedPanel
 {
     private const int RowHeight = 28;
     private int hoveredIndex = -1;
-    private int hoveredDeleteIndex = -1;
     private int hoveredMenuIndex = -1;
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -18,7 +17,6 @@ internal sealed class DeviceListView : DoubleBufferedPanel
 
     public event Action<DeviceRow, Point>? RowClicked;
     public event Action<DeviceRow, Point>? MenuRequested;
-    public event Action<DeviceRow>? DeleteRequested;
     public event Action? HoverCleared;
 
     public DeviceListView()
@@ -34,9 +32,8 @@ internal sealed class DeviceListView : DoubleBufferedPanel
 
     public void ClearHover()
     {
-        if (hoveredIndex == -1 && hoveredDeleteIndex == -1 && hoveredMenuIndex == -1) return;
+        if (hoveredIndex == -1 && hoveredMenuIndex == -1) return;
         hoveredIndex = -1;
-        hoveredDeleteIndex = -1;
         hoveredMenuIndex = -1;
         Cursor = Cursors.Default;
         Invalidate();
@@ -87,7 +84,21 @@ internal sealed class DeviceListView : DoubleBufferedPanel
             DrawCheckbox(g, new Rectangle(10, y + 7, 14, 14), row.Selected);
             DrawEmulatorIcon(g, 34, y + 7);
 
-            var nameRect = new Rectangle(56, y, 165, RowHeight);
+            const int contentLeft = 56;
+            const int columnGap = 8;
+            var contentRight = Math.Max(contentLeft + 320, width - 38);
+            var innerWidth = Math.Max(280, contentRight - contentLeft - columnGap * 3);
+            var nameWidth = (int)(innerWidth * 0.30);
+            var stateWidth = (int)(innerWidth * 0.16);
+            var serialWidth = (int)(innerWidth * 0.28);
+            var gameWidth = Math.Max(80, innerWidth - nameWidth - stateWidth - serialWidth);
+
+            var nameX = contentLeft;
+            var stateX = nameX + nameWidth + columnGap;
+            var serialX = stateX + stateWidth + columnGap;
+            var gameX = serialX + serialWidth + columnGap;
+
+            var nameRect = new Rectangle(nameX, y, nameWidth, RowHeight);
             TextRenderer.DrawText(g, row.Name, Font, nameRect, DarkPalette.TextPrimary,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -103,16 +114,15 @@ internal sealed class DeviceListView : DoubleBufferedPanel
                 "UNRESPONSIVE" => "ADB treo",
                 _ => row.State
             };
-            var stateRect = new Rectangle(224, y, 72, RowHeight);
+            var stateRect = new Rectangle(stateX, y, stateWidth, RowHeight);
             TextRenderer.DrawText(g, stateText, Font, stateRect, stateColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-            var serialWidth = Math.Max(80, width - 515);
-            var serialRect = new Rectangle(300, y, serialWidth, RowHeight);
+            var serialRect = new Rectangle(serialX, y, serialWidth, RowHeight);
             TextRenderer.DrawText(g, row.Serials, Font, serialRect, DarkPalette.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-            var gameRect = new Rectangle(Math.Max(380, width - 210), y, 140, RowHeight);
+            var gameRect = new Rectangle(gameX, y, gameWidth, RowHeight);
             var gameStatus = GetGameRuntimeLabel(row);
             var gameColor = row.RuntimeStatus?.State switch
             {
@@ -123,9 +133,7 @@ internal sealed class DeviceListView : DoubleBufferedPanel
             TextRenderer.DrawText(g, gameStatus, Font, gameRect, gameColor,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
-            var deleteRect = GetDeviceDeleteRect(width, y, RowHeight);
             var menuRect = GetDeviceMenuRect(width, y, RowHeight);
-            DrawDeleteIcon(g, deleteRect, i == hoveredDeleteIndex ? DarkPalette.AccentRed : DarkPalette.TextMuted);
             DrawThreeDotsIcon(g, menuRect, i == hoveredMenuIndex ? DarkPalette.OnlineBlue : DarkPalette.TextMuted);
         }
     }
@@ -137,21 +145,18 @@ internal sealed class DeviceListView : DoubleBufferedPanel
         var index = (e.Y + scrollY) / RowHeight;
         if (index < 0 || index >= rows.Count) index = -1;
 
-        var deleteIndex = -1;
         var menuIndex = -1;
         if (index >= 0)
         {
             var y = index * RowHeight - scrollY;
             var width = ClientSize.Width;
-            if (GetDeviceDeleteRect(width, y, RowHeight).Contains(e.Location)) deleteIndex = index;
-            else if (GetDeviceMenuRect(width, y, RowHeight).Contains(e.Location)) menuIndex = index;
+            if (GetDeviceMenuRect(width, y, RowHeight).Contains(e.Location)) menuIndex = index;
         }
 
-        Cursor = (deleteIndex >= 0 || menuIndex >= 0) ? Cursors.Hand : Cursors.Default;
-        if (index != hoveredIndex || deleteIndex != hoveredDeleteIndex || menuIndex != hoveredMenuIndex)
+        Cursor = menuIndex >= 0 ? Cursors.Hand : Cursors.Default;
+        if (index != hoveredIndex || menuIndex != hoveredMenuIndex)
         {
             hoveredIndex = index;
-            hoveredDeleteIndex = deleteIndex;
             hoveredMenuIndex = menuIndex;
             Invalidate();
         }
@@ -170,12 +175,6 @@ internal sealed class DeviceListView : DoubleBufferedPanel
         var y = index * RowHeight - scrollY;
         var width = ClientSize.Width;
 
-        if (GetDeviceDeleteRect(width, y, RowHeight).Contains(e.Location))
-        {
-            DeleteRequested?.Invoke(row);
-            return;
-        }
-
         if (GetDeviceMenuRect(width, y, RowHeight).Contains(e.Location) || e.Button == MouseButtons.Right)
         {
             MenuRequested?.Invoke(row, PointToScreen(e.Location));
@@ -186,9 +185,6 @@ internal sealed class DeviceListView : DoubleBufferedPanel
         RowClicked?.Invoke(row, e.Location);
         Invalidate();
     }
-
-    private static Rectangle GetDeviceDeleteRect(int width, int y, int rowHeight) =>
-        new(width - 56, y + 3, 24, rowHeight - 6);
 
     private static Rectangle GetDeviceMenuRect(int width, int y, int rowHeight) =>
         new(width - 30, y + 3, 24, rowHeight - 6);
@@ -217,16 +213,6 @@ internal sealed class DeviceListView : DoubleBufferedPanel
         g.FillRectangle(blue, x, y + 8, 13, 4);
         g.FillRectangle(orange, x, y + 4, 13, 4);
         g.FillRectangle(green, x, y, 13, 4);
-    }
-
-    private static void DrawDeleteIcon(Graphics g, Rectangle rect, Color color)
-    {
-        var cx = rect.Left + rect.Width / 2f;
-        var cy = rect.Top + rect.Height / 2f;
-        const float r = 4.2f;
-        using var pen = new Pen(color, 1.5f);
-        g.DrawLine(pen, cx - r, cy - r, cx + r, cy + r);
-        g.DrawLine(pen, cx + r, cy - r, cx - r, cy + r);
     }
 
     private static void DrawThreeDotsIcon(Graphics g, Rectangle rect, Color color)

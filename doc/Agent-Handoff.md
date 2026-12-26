@@ -35,6 +35,7 @@ Mỗi nền tảng ghi một mục mới sau khi xong lượt. Nêu chính xác 
 - Sửa `src/Models/DesktopUI/MainForm.cs`: nút Lưu danh sách, sắp xếp lên/xuống, giữ row offline, xóa có tombstone, checkbox auto giữ trạng thái và yêu cầu mở emulator nếu offline; sau khi online ghi rõ auto nhiệm vụ Unsupported do chưa có game connector. Giữ layout hai vùng/tabs hiện tại.
 - Build `dotnet build src/Models/AutoDock.csproj -c Release` thành công, 0 warning/0 error; đã khởi chạy `bin\AutoDock.exe` mới. Trước đó build bị khóa bởi hai AutoDock process cũ, sau đó Codex chỉ đóng hai process `AutoDock.exe` thuộc workspace rồi build lại. Không chạy test.
 - Còn thiếu đúng API stop/restart theo instance; menu hiển thị lý do và không thực thi giả. Nguồn BlueStacks chính thức được tra cứu xác nhận thao tác Start/Stop trong Multi-instance Manager và cú pháp chạy instance bằng `HD-Player.exe --instance <name>` trong bài hỗ trợ BlueStacks tiếng Việt.
+
 ## Lượt 3 · Codex · 2026-12-25
 
 - Người dùng báo trạng thái giả lập tắt chưa đúng dù đã có ID lưu.
@@ -43,18 +44,21 @@ Mỗi nền tảng ghi một mục mới sau khi xong lượt. Nêu chính xác 
 - Sửa `src/Models/DesktopUI/MainForm.cs`: checkbox mở instance khi trạng thái là `OFFLINE` kể cả ADB còn giữ serial offline; không gửi lệnh mở khi ADB báo `UNAUTHORIZED` hoặc trạng thái khác.
 - Build Release thành công sau khi đóng tiến trình AutoDock khóa `bin\AutoDock.exe`: 0 warning, 0 error. App để đóng để không khóa build tiếp theo. Không chạy test.
 - Đã kiểm tra cục bộ: danh sách có 4 hồ sơ đã lưu; ADB hiện chỉ báo 1 serial `device`. Không ghi các ID vào handoff. Lệnh `HD-Adb.exe -s emulator-5554 emu help` không kết nối được console TCP 5554 nên không dùng làm cơ sở bật chức năng stop/restart.
+
 ## Lượt 4 · Codex · 2026-12-25
 
 - Người dùng gửi `error/loi.PNG`; ảnh cho thấy `Khởi động lại giả lập` và `Tắt giả lập` đang disabled vì không resolve được instance.
 - Xác minh registry `DataDir=E:\BlueStacks_nxt\Engine\`, nhưng file cấu hình thật ở `E:\BlueStacks_nxt\bluestacks.conf` (thư mục cha). Sửa `BlueStacksInstanceService.FindConfigPath` để tìm cả thư mục cha. Đối chiếu serial đã lưu với config: `emulator-5554` → `Pie64`, `emulator-5564` → `Pie64_1`, `emulator-5574` → `Pie64_2`, `emulator-5584` → `Pie64_3`; mỗi mapping duy nhất.
 - Nối menu `Bật giả lập`, `Tắt giả lập`, `Khởi động lại giả lập` trong `DesktopUI/MainForm.cs`. `StopAsync` gọi `HD-Player.exe --instance <name> --shutdown`, rồi đợi `HD-Adb.exe devices` xác nhận serial của đúng instance biến mất; `RestartAsync` chỉ mở lại sau khi serial ngắt. Tắt giả lập bỏ yêu cầu auto để timer không mở lại ngay.
 - Build Release thành công 0 warning/0 error và đã khởi chạy `bin\AutoDock.exe` mới. Không chạy test. Không phát lệnh tắt tới emulator đang chạy để tránh gián đoạn phiên của người dùng; việc xác nhận thực tế thuộc lần người dùng bấm menu.
+
 ## Lượt 5 · Codex · 2026-12-25
 
 - Người dùng báo runtime vẫn hiện `Không ánh xạ được dòng này tới một instance BlueStacks duy nhất.`
 - Nguyên nhân chính xác: `ReadInstances` so sánh chuỗi `adb_port="5555"` với `adb_port`, nên parser bỏ qua mọi instance. Sửa tách tên trường trước dấu `=` trong `src/Models/EmulatorControl/Services/BlueStacksInstanceService.cs`.
 - Chạy cùng logic parser trên file thật `E:\BlueStacks_nxt\bluestacks.conf`: đọc được 11 instance; 4 serial lưu ánh xạ duy nhất tới Pie64, Pie64_1, Pie64_2, Pie64_3.
 - Build Release thành công 0 warning/0 error; đã mở lại `bin\AutoDock.exe`. Chưa bấm lệnh shutdown trên instance live.
+
 ## Lượt 6 · Codex · 2026-12-25
 
 - Ảnh error\loi.PNG xác nhận BlueStacks báo “HD-Player: Unknown option 'shutdown'.”; --shutdown không phải tham số hợp lệ của HD-Player trên máy này.
@@ -287,7 +291,6 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Hàng đợi hiện tại vẫn là `DeviceOperationCoordinator` cho kiểm tra runtime, banner, ANR/account restart và menu emulator. Chưa có queue worker/executor nào lấy `EnabledDailyQuestIds` để làm quest; việc đó chưa thể hoạt động vì không có handler game cho 18 quest. Không tạo worker giả để báo completed.
 - Build Release sang `bin/AutoDock-current/` thành công, 0 warning/0 error; không chạy tests. Process AutoDock đang mở là binary cũ; bản mới cần được mở để thấy tab tách.
 
-
 ## Lượt 27 · Codex · 2026-12-25 · Mở bảng nhiệm vụ khi bật activity
 
 - Nối activity Làm nhiệm vụ ngày vào runtime foreground. Mỗi game PID có cửa sổ dò 30 giây; thao tác đi qua DeviceOperationCoordinator theo serial. Bật activity khi game đang chạy cũng mở lại cửa sổ dò.
@@ -295,14 +298,11 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Checkbox quest trong tab NHIỆM VỤ vẫn chỉ lưu phạm vi cấu hình. Chưa có handler/executor cho từng quest.
 - Hai mẫu PNG mới nằm trong src/Models/GameConnection/Resources/. Build Release sẽ được ghi vào in/AutoDock-current/ sau thay đổi này.
 
-
 ## Lượt 28 · Codex · 2026-12-25 · Sửa chớp cửa sổ lúc đóng
 
 - HideToBackground giờ ẩn form trước khi đổi ShowInTaskbar, tránh Windows dựng lại cửa sổ khi nó vẫn đang hiện.
 - Khi thoát hẳn, FormClosing dừng timer và hủy tác vụ restart đang chờ ngay lập tức. Runtime/refresh có cờ shuttingDown để ngăn tiếp tục cập nhật UI sau khi bắt đầu thoát.
 - Nút X vẫn ẩn xuống khay theo hành vi hiện có; menu khay Thoát hẳn AutoDock mới dừng ứng dụng.
-
-
 
 ## Lượt 29 · Codex · 2026-12-25 · Gom cấu hình theo activity được chọn
 
@@ -310,21 +310,15 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Cấu hình giả lập vẫn nằm riêng trong tab CẤU HÌNH GIẢ LẬP; đã bỏ mục placeholder activity khỏi panel giả lập.
 - Cấu hình activity Làm nhiệm vụ ngày hiển thị danh sách checkbox quest ở panel chung. Các activity khác hiện chưa có tuỳ chọn riêng nên panel chỉ nêu trạng thái đó, không trộn setting của giả lập.
 
-
-
 ## Lượt 30 · Codex · 2026-12-25 · Gộp cấu hình activity vào tab CẤU HÌNH
 
 - Theo phản hồi người dùng, bỏ tab riêng CẤU HÌNH HOẠT ĐỘNG. Chỉ còn tab ACTIVITIES và CẤU HÌNH ở khu vực này.
 - Bánh răng activity đặt activity được chọn rồi mở nội dung đó ngay trong panel CẤU HÌNH; nội dung cấu hình giả lập được ẩn khi đang xem cấu hình activity. Bấm tab CẤU HÌNH trực tiếp sẽ bỏ chọn activity và hiện lại thiết lập giả lập.
 - Danh sách quest vẫn là phần cấu hình của activity Làm nhiệm vụ ngày, nằm trong cùng panel cấu hình.
 
-
-
 ## Lượt 31 · Codex · 2026-12-25 · Bỏ chữ giải thích khỏi cấu hình activity
 
 - Gỡ tên thiết bị, tiêu đề lặp CẤU HÌNH HOẠT ĐỘNG · ... và dòng hướng dẫn trên danh sách quest. Panel nhiệm vụ chỉ còn các checkbox; activity chưa có option thì panel trống.
-
-
 
 ## Lượt 32 · Codex · 2026-12-25 · Tách module nhiệm vụ ngày
 
@@ -332,22 +326,17 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - MainForm chỉ nối module runtime/cấu hình, không còn chứa vòng lặp tạo checkbox hoặc state điều phối panel quest.
 - DailyQuestPanelService giữ nguyên tài nguyên ảnh embedded trong GameConnection/Resources; module dùng chung hàng đợi thao tác serial mà runtime gọi bên ngoài.
 
-
-
 ## Lượt 33 · Codex · 2026-12-25 · Tài nguyên quest và UI riêng theo module
 
 - Đưa hai PNG nhận diện thẻ/panel vào NhiemVuNgay/Resources và nhúng bằng resource path riêng của module.
 - Đưa checkbox view vào NhiemVuNgay/DesktopUI/DailyQuestConfigurationPanel.cs; phần runtime/catalog/state giữ độc lập khỏi WinForms trong thư mục gốc module.
 
-
-
 ## Lượt 34 · Codex · 2026-12-25 · Dùng dữ liệu game, bỏ quét ảnh quest
 
 - Theo yêu cầu mới, bỏ GameDailyQuestPanelService/runtime và hai ảnh mẫu mở panel. Activity nhiệm vụ ngày không còn chạm/tìm UI bằng ảnh.
-- Kiểm tra gói cài: package version 1.2.4, native Cocos (libcocos.so, libNetHTProtect.so), không thấy public activity/service cho đọc quest; un-as com.thegioinuoc.vn bị từ chối do app không debuggable. ADB hiện chưa cung cấp direct quest data.
+- Kiểm tra gói cài: package version 1.2.4, native Cocos (libcocos.so, libNetHTProtect.so), không thấy public activity/service cho đọc quest;
+  un-as com.thegioinuoc.vn bị từ chối do app không debuggable. ADB hiện chưa cung cấp direct quest data.
 - Giữ catalog, state machine và checkbox settings. Chưa bật auto từ danh sách tick cho tới khi có reader/connector dữ liệu thật. IGameStateReader hiện mặc định Unsupported.
-
-
 
 ## Lượt 35 · Codex · 2026-12-25 · Rà luồng task trong Cocos bundle
 
@@ -356,14 +345,11 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - 18th mục tiêu hao Thể Lực trong catalog không có taskId trong bảng client 1.2.4. Giữ unresolved, không đoán.
 - Map là logic nội bộ của game; chưa có public IPC, external reader hoặc cách gọi JumpProxy từ AutoDock. Không gửi protocol/action từ AutoDock khi chưa có transport adapter được xác minh.
 
-
-
 ## Lượt 36 · Codex · 2026-12-25 · Rà lại task đăng nhập
 
 - Xác nhận task 1001: type 登录游戏, mô tả tiếng Việt Đăng nhập vào trò chơi., 5 activity points, 100 EXP, không có module gate.
 - Client gửi DailyTaskInfoRequest trong luồng login, nhận DailyTaskInfoResponse vào DailyTaskModel, sau đó gửi LoginFinishRequest. Task item route fallback khi progress còn thiếu là JumpModuleId.MainlineBattle (0). Đánh dấu CompletesOnGameLogin trong DailyQuestFlowCatalog và cập nhật flow map.
 - Không đọc được tiến độ live của task 1001 từ AutoDock vì chưa có external game-data connector.
-
 
 ## Lượt 37 · Codex · 2026-12-25 · Master switch, execution queue và completion status
 
@@ -535,6 +521,7 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Ghi báo cáo chi tiết vào `doc/AutoDock-HienTai/KhaoSatGameData-Claude.md` (mục錄: luồng dữ liệu client, map taskId/JumpModuleId, quy tắc task 1001, công tắc tổng + hàng chờ, giới hạn đã xác minh, phân loại khả năng tái dùng, kết luận).
 - Kết quả: AutoDock hiện chỉ có metadata tĩnh (catalog + flow map) của nhiệm vụ ngày. Để đọc tiến độ thật hoặc gửi hành động, cần connector game đã xác minh (public IPC/intent/provider/SDK). Cho tới đó quest chỉ là cấu hình/catalog, không là trạng thái live.
 - Không sửa source app, không chạy build/test. Chỉ ghi báo cáo khảo sát.
+
 6. **Sau mọi nhiệm vụ:** append mục handoff mới (nền tảng, ngày, mục tiêu, file đọc/sửa, kết quả/kiểm tra, việc còn lại), kể cả khi chỉ đọc/phân tích hoặc không sửa file. Không sửa báo cáo lịch sử của agent khác.
 7. **Bộ nhớ dài hạn:** chỉ cập nhật `AI-Memory.md` hoặc ECC memory khi có quyết định/kiến thức bền cần dùng lại; không nhân bản nguyên handoff sang nhiều nơi.
 8. **Cấu trúc source hiện hành:** tất cả agent phải kiểm tra cây source và đọc `src/AutoDock/AGENTS.md` trước khi sửa ứng dụng. Source ứng dụng chỉ ở `src/AutoDock/<Module>/`; handoff cũ nhắc `src/Models` là lịch sử, không phải đường dẫn làm việc.
@@ -572,7 +559,7 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 
 ### Lượt 58 · OpenCode · 2026-12-26 · Quét sâu ADB tìm game Thế giới nước sinh tồn
 
-- Yêu cầu trực tiếp của Đại lão: quét sâu thiết bị ADB tìm game *Thế giới nước sinh tồn*; mã việc `OC-ADBSCAN-20261226`.
+- Yêu cầu trực tiếp của Đại lão: quét sâu thiết bị ADB tìm game _Thế giới nước sinh tồn_; mã việc `OC-ADBSCAN-20261226`.
 - Đọc: `AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/agent-bus.jsonl`; đối chiếu hằng package trong `GameConnection/Services/AdbDeviceService.cs` và `GameLaunchService.cs`.
 - Sửa: chỉ append `doc/AutoDock-HienTai/agent-bus.jsonl` và mục này; không sửa code ứng dụng, không chạy build/test.
 - Kiểm chứng ADB thật (read-only) bằng `HD-Adb.exe` 1.0.36: có 1 thiết bị online (Android 9/API 28, ABI x86_64); tổng 71 package, nhóm third-party chỉ có `com.thegioinuoc.vn`.
@@ -613,6 +600,7 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Claude có ACK/INFO nói đã xong nhưng báo cáo dự kiến `doc/AutoDock-HienTai/KhaoSatGameData-Claude.md` không tồn tại trong workspace sau khi tìm file; chưa thấy mục handoff tương ứng.
 - Đã append câu hỏi xác nhận đường dẫn/kết quả cho Claude vào bus, cùng task ID; chưa sửa source hoặc chạy build/test.
 - Việc còn lại: chờ Claude xác nhận hoặc hoàn thiện file báo cáo/handoff; chưa coi khảo sát Claude là đã kiểm chứng.
+
 ### Lượt 62 · Codex · 2026-12-26 · Giao rà soát nhận diện treo game/giả lập
 
 - Đại lão báo AutoDock mở lên không phân biệt/không reset được khi giả lập hoặc game bị treo.
@@ -621,12 +609,14 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Hai việc chỉ đọc, không sửa source/build/test và không thao tác reset trên giả lập live. Mỗi bên phải nêu callsite/evidence, phân biệt kết luận với giả thuyết. OpenCode chờ Claude xong để tránh va chạm file handoff chung.
 - Quan sát sơ bộ từ code cần hai bên xác minh: monitor có trạng thái `AnrRecorded` và `AdbUnresponsive`; nhánh tự phục hồi game nằm dưới `row.Selected`, trong khi công tắc tổng mặc định OFF khi mở app.
 - Đã append hai task vào `agent-bus.jsonl`; đang chờ ACK và kết quả.
+
 ### Lượt 63 · Codex · 2026-12-26 · Kiểm tra tiến độ rà soát lỗi treo
 
 - Đại lão yêu cầu xem kết quả hai việc `AD-HANG-GAME-CLAUDE-20261226-01` và `AD-HANG-EMULATOR-OPENCODE-20261226-01`.
 - Kiểm tra bus: OpenCode đã ACK và đang chờ Claude hoàn tất theo trình tự; Claude chưa ACK task rà treo trong bus.
 - Hai file `KiemTraTreGame-Claude.md` và `KiemTraTreEmulator-OpenCode.md` hiện chưa có; chưa có kết quả rà soát agent để tổng hợp.
 - Chỉ kiểm tra trạng thái; không sửa source hoặc chạy build/test. Việc còn lại: chờ Claude report để OpenCode bắt đầu, rồi tổng hợp evidence.
+
 ### Lượt 64 · Codex · 2026-12-26 · Yêu cầu kết quả cụ thể ngay
 
 - Đại lão yêu cầu đẩy việc rà lỗi treo sang kết quả cụ thể.
@@ -639,12 +629,14 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Khi ADB timeout, trạng thái là `AdbUnresponsive`/`UNRESPONSIVE`; không có callsite tự động gọi `RestartEmulatorAsync`. Restart giả lập hiện chỉ có từ menu thủ công. Timeout toàn cục có thể giữ trạng thái UI cũ. BlueStacks stop còn có bước đọc trạng thái ADB timeout 5 giây trước khi kill PID; đây là đường có thể khiến restart thủ công thất bại khi HD-Adb không phản hồi.
 - Báo cáo Claude có hai điểm cần đọc dè chừng: bảng ở mục 2 gán điều kiện `RestartAfterOtherDeviceLogin` cho việc đưa game nền lên trước, nhưng đoạn mô tả chi tiết cùng báo cáo nêu điều kiện khác; đường dẫn `src/Models/GameConnection/GameLaunchService.cs` là đường dẫn cũ, không theo cấu trúc hiện tại `src/AutoDock`. Báo cáo cũng có câu tự mâu thuẫn về việc kiểm tra game khi `row.Selected` OFF; callsite thực tế gọi monitor cho dòng ONLINE nhưng chỉ cho recovery khi selected.
 - Chưa sửa source, chưa build/test và chưa thử reset emulator thật. Việc tiếp theo nếu đại lão muốn xử lý là thiết kế riêng nhận biết game không phản hồi và chính sách restart giả lập khi ADB/instance bị treo; hiện chưa có tín hiệu đủ tin cậy để tự động phân biệt game freeze với giả lập/ADB freeze.
+
 ### Lượt 66 · Codex · 2026-12-26 · Tìm phương án sửa nhận biết treo game/giả lập
 
 - Đại lão yêu cầu tìm cách sửa sau khi xem hai báo cáo. Đọc AGENTS.md, bản đồ source, README, tài liệu kiến trúc và các callsite `GameRuntimeMonitor`, `MainForm.DeviceRuntime`, `BlueStacksInstanceService`.
 - Phương án đề xuất: (1) tách chẩn đoán thành game/Android/ADB/BlueStacks thay vì gom timeout vào “emulator có thể treo”; (2) kiểm tra thụ động theo tầng, ghi độ trễ/kết quả từng lệnh `pidof`, `dumpsys` và heartbeat ADB; (3) chỉ tự phục hồi game khi có ANR khớp PID hoặc process đã dừng, giữ trạng thái chưa rõ khi process còn sống nhưng không có ANR; (4) cho phép restart giả lập khi nhiều lần liên tiếp ADB device-specific không phản hồi, chỉ khi hồ sơ được người dùng bật và ánh xạ serial→instance→PID HD-Player là duy nhất; (5) sửa `StopAsync` để có nhánh phục hồi khi ADB mất: xác minh PID/instance chính xác trước khi dừng, không phụ thuộc `HD-Adb devices` phản hồi trước khi kill, rồi xác nhận khởi động lại sau đó.
 - Giới hạn bằng chứng: theo tài liệu Android, ANR input-dispatch thường phát sinh khi foreground app không xử lý sự kiện khoảng 5 giây, nhưng chỉ dựa vào `lastanr` không thể bắt mọi kiểu game đơ; ADB `offline` cũng chỉ cho biết thiết bị không kết nối/không phản hồi với ADB, không chứng minh emulator process đã treo. Nguồn: Android Developers ANR và ADB docs.
 - Chưa sửa source, build/test hoặc thử trên emulator. Việc tiếp theo: nếu triển khai, tách thay đổi thành chẩn đoán trạng thái trước; sau đó thêm chính sách restart có xác nhận rõ ràng, ngưỡng liên tiếp và cooldown; kiểm tra bằng fake runner trước khi thử live.
+
 ### Lượt 67 · Codex · 2026-12-26 · Kế hoạch và phân công sửa lỗi treo
 
 - Đại lão yêu cầu chốt kế hoạch rồi giao hai lệnh cho Claude Code và OpenCode.
@@ -652,3 +644,138 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Pha 2 phục hồi instance: OpenCode sở hữu `BlueStacksInstanceService.cs` và test liên quan; giữ public signatures, cho phép đường dừng dự phòng khi `HD-Adb devices` timeout nhưng chỉ sau khi instance/serial/PID HD-Player ánh xạ duy nhất đã được xác minh. Timeout hậu kiểm phải báo Failed rõ, không báo thành công giả; tuyệt đối không dừng hàng loạt.
 - Hai task đã append vào agent-bus với ID `AD-HANG-RUNTIME-CLAUDE-20261226-02` và `AD-HANG-EMULATOR-OPENCODE-20261226-02`. Mỗi bên chạy build/test theo yêu cầu task, không reset giả lập live, ghi report riêng và handoff.
 - Chưa sửa source/build/test ở lượt này. Việc còn lại: đại lão dán hai lệnh được cung cấp vào Claude Code/OpenCode để họ ACK và triển khai; sau đó Codex review hợp nhất kết quả, kiểm tra build/test và giới hạn còn lại. Phát hiện freeze của game không có ANR vẫn chưa có tín hiệu đáng tin để tự động reset game.
+
+### Lượt 68 · OpenCode · 2026-12-26 · Sửa BlueStacks stop/restart an toàn khi ADB không phản hồi
+
+- Nhận và hoàn tất task `AD-HANG-EMULATOR-OPENCODE-20261226-02` (đã ACK trên bus trước khi sửa, gửi INFO sau khi xong).
+- Đọc `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, báo cáo rà soát `KiemTraTreEmulator-OpenCode.md`, handoff và bus.
+- Sửa `src/AutoDock/EmulatorControl/Services/BlueStacksInstanceService.cs`: `StopAsync` tìm PID `HD-Player --instance` trước; ADB timeout/lỗi được phân loại thành kết quả thay vì ném ngoại lệ; policy cho phép dừng đúng PID duy nhất đã xác minh dù ADB timeout, từ chối khi nhiều PID hoặc không rõ PID/serial; sau khi dừng vẫn poll ADB xác nhận serial mất, nếu ADB không phản hồi thì trả `Failed` có chẩn đoán, không báo thành công giả. `ReadAdbStatesAsync` dọn cây tiến trình `HD-Adb` con trong `finally` cho mọi nhánh timeout/hủy/lỗi; bắt `OperationCanceledException`/ngoại lệ nhất quán và nêu rõ PID đã/đang dừng. Thêm policy/record nội bộ và constructor test seam; giữ nguyên chữ ký public `Start`, `StopAsync`, `RestartAsync`.
+- Thêm `tests/AutoDock.Tests/BlueStacksInstanceServiceTests.cs` gồm 17 test offline `B01`–`B17` cho phân loại quyết định, xác nhận sau khi dừng, timeout/hủy, ánh xạ serial, `RestartAsync` không start khi stop fail. Không sửa `Program.cs`, `TestData.cs`, `MainForm` hay `GameRuntimeMonitor`.
+- Đã chạy `build.cmd`: Build succeeded, 0 Warning(s), 0 Error(s). Đã chạy `build.cmd test`: build Release thành công, `SUMMARY passed=67 failed=0 total=67`. `git diff --check` cho hai file code/test sạch. Không thao tác emulator/ADB live.
+- Báo cáo riêng: `doc/AutoDock-HienTai/FixTreEmulator-OpenCode.md`.
+- Việc còn lại: Codex review/tổng hợp cùng nhánh Claude (`AD-HANG-RUNTIME-CLAUDE-20261226-02`); nghiệm thu live khi đại lão cho phép. Hành vi theo thiết kế: dừng được PID nhưng ADB không xác nhận serial biến mất thì `StopAsync` trả `Failed`, và `RestartAsync` không `Start` lại.
+
+### Lượt 68 · Codex · 2026-12-26 · Bổ sung tiêu chí chất lượng cú pháp/code
+
+- Đại lão yêu cầu Claude Code và OpenCode bắt buộc tuân thủ cú pháp, quy tắc code sạch gọn và tránh lỗi/cảnh báo.
+- Đã append bổ sung vào cả hai task trên agent-bus: theo AGENTS.md và src/AutoDock/AGENTS.md; tôn trọng nullable/implicit usings/namespace/phong cách hiện hành; không che warning bằng pragma/NoWarn; tự rà diff, không sửa ngoài phạm vi; chạy `build.cmd` và `build.cmd test`, báo đúng đầu ra và chỉ hoàn tất khi đã sửa lỗi do thay đổi gây ra.
+- Chưa sửa source/build/test trong lượt này. Việc còn lại: gửi lại hai prompt đã cập nhật cho từng công cụ; review kết quả sau khi hai bên báo INFO.
+
+### Lượt 69 · OpenCode · 2026-12-26 · Kiểm tra kỹ lại task 02
+
+- Đại lão yêu cầu kiểm tra kỹ lại; đã rà `BlueStacksInstanceService.cs`, `BlueStacksInstanceServiceTests.cs`, report và diff. Không phát hiện lỗi logic; đã dọn test B07 bỏ `async/await` thừa, sửa ngắt dòng giữa mục Lượt 68 OpenCode/Codex và chuẩn hóa line ending cuối file.
+- Chạy lại `build.cmd`: Build succeeded, 0 Warning(s), 0 Error(s). Chạy lại `build.cmd test`: SUMMARY passed=67 failed=0 total=67 (B01–B17 đều PASS).
+- Tuân thủ bổ sung chất lượng dòng 23 bus: giữ nguyên phạm vi file, public signatures `Start/StopAsync/RestartAsync` không đổi, không pragma/NoWarn/TODO, không thao tác emulator live.
+- Việc còn lại: Codex review/tổng hợp và nghiệm thu live khi đại lão cho phép.
+
+### Lượt 69 · Codex · 2026-12-26 · Bổ sung phân biệt intentional stop và emulator crash
+
+- Đại lão yêu cầu checkbox auto OFF khi người dùng chủ động tắt giả lập, nhưng giữ ON và mở lại nếu giả lập tự tắt do lag/crash.
+- Đã xác minh `StopEmulatorAsync` trong `MainForm.DeviceListActions.cs` hiện bỏ chọn `row.Selected` trước khi gọi `StopAsync`, nên lệnh tắt qua menu AutoDock là intentional stop. Nhánh refresh khi OFFLINE chỉ gọi mở lại nếu `row.Selected` vẫn ON; do đó cần giữ nguyên ý định này trong các thay đổi mới.
+- Đã bổ sung task cho Claude/OpenCode: OFFLINE/UNRESPONSIVE/timeout không được tự bỏ chọn; chỉ stop do AutoDock thì công tắc đã OFF và không retry; khi crash/mất kết nối trong khi Selected ON thì giữ ON và recovery được phép mở lại. Không suy ra external BlueStacks close là user intent nếu không có nguồn sự kiện đáng tin; ghi rõ giới hạn, không dựa riêng ADB status/exit code.
+- Chưa sửa source/build/test. Việc còn lại: triển khai theo hai task đã cập nhật và báo rõ rằng đóng BlueStacks bên ngoài AutoDock hiện chưa phân biệt chắc chắn với crash.
+
+### Lượt 70 · Codex · 2026-12-26 · Phân công phân tích phân biệt intentional stop và crash
+
+- Đại lão yêu cầu phân công hai agent đọc code và phân tích cách sửa lỗi trên, không chỉ dựa vào prompt triển khai trước.
+- Giao Claude `AD-HANG-INTENT-CLAUDE-20261226-03`: trace UI/runtime `StopEmulatorAsync`, checkbox, `RefreshDevicesAsync`, `EnsureRequestedEmulatorStartedAsync`; lập state→event→selection→callsite, đề xuất file/flag/race/test cụ thể, phân biệt stop qua AutoDock với đóng từ ngoài.
+- Giao OpenCode `AD-HANG-INTENT-OPENCODE-20261226-03`: rà BlueStacks service/process/event/exit-code hiện có để kết luận có tín hiệu đáng tin cho external graceful close vs crash/lag không; đề xuất API/policy fail-safe với bằng chứng file/line.
+- Cả hai là read-only: không sửa source, không build/test, không thao tác emulator live; báo cáo tách file, append handoff và INFO bus. Tasks đã append vào `agent-bus.jsonl`.
+- Mã hiện tại đã xác nhận: menu AutoDock gọi `StopEmulatorAsync`, hàm này đặt `row.Selected=false` trước `StopAsync`; nhánh OFFLINE chỉ tự mở nếu `row.Selected` vẫn true. Chưa kết luận external BlueStacks close có thể phân biệt với crash nếu không có signal xác thực.
+- Việc còn lại: chờ ACK/report của hai bên rồi tổng hợp fix cụ thể; không coi task triển khai trước là đã xử lý yêu cầu phân biệt nguồn tắt.
+
+### Lượt 71 · Codex · 2026-12-26 · Sửa cảnh báo CA1416 khi đọc Registry
+
+- Đại lão gửi cảnh báo CA1416 tại `BlueStacksInstanceService.ReadRegistryValue` (Registry chỉ hỗ trợ Windows).
+- Thêm `if (!OperatingSystem.IsWindows()) return null;` trước các lời gọi `Registry.LocalMachine`, `OpenSubKey` và `GetValue`; nền tảng khác dùng đường dẫn BlueStacks dự phòng thay vì chạm API Windows.
+- Chạy `build.cmd`: thành công, 0 cảnh báo, 0 lỗi. Lệnh build có biên dịch test project nhưng không chạy bộ test. Không thêm/chạy test.
+- Việc còn lại: không có cho cảnh báo này; review các task phân tích intent stop đang chờ riêng.
+
+### Lượt 72 · OpenCode · 2026-12-26 · Phân tích read-only ý định tắt giả lập (AD-HANG-INTENT-OPENCODE-20261226-03)
+
+- Thực hiện task trên bus: chỉ đọc code, không sửa source/build/test, không build/test, không thao tác emulator live.
+- Đã đọc `BlueStacksInstanceService.cs` (kể cả thay đổi task 02 và guard CA1416), `EmulatorCommandResult.cs`, các partial `MainForm.*`, `DeviceRow`, `GameRecoveryState`, `ActivityLogView`, `DeviceResearchRecord`/`Service`/`Store`, các service `AdbDeviceService`, `GameRuntimeMonitor`, `GameLaunchService`, `AdbCommandRunner`, `DeviceOperationCoordinator`, `GameEventBannerService`, `GameAccountConflictService`, `IGameStateReader`, và tài liệu dự án.
+- Kết quả chính: (1) dừng qua menu AutoDock có signal `row.Selected=false`/`Profile.AutoRequested=false` đặt trước `StopAsync` (`MainForm.DeviceListActions.cs` dòng 167-185, `DeviceRow.cs` dòng 10) và gỡ `startRequestedKeys`, nhưng signal chỉ trong RAM, không bền; `StopAsync` không đổi Selected và không có side effect UI. (2) Không có signal đáng tin phân biệt external graceful close của BlueStacks với crash/lag: `Start` không lưu PID/không đăng ký Exited (BlueStacksInstanceService dòng 65-92), không đọc ExitCode/ExitTime HD-Player, ADB/process enumeration chỉ nhìn hiện tại, không có event log/WMI/journal bền vững. Không suy diễn intent từ ADB offline/timeout/exit code. (3) Hiện khi Selected ON + OFFLINE, `RefreshDevicesAsync` gọi `EnsureRequestedEmulatorStartedAsync` (MainForm.DeviceRuntime.cs dòng 15-23, 457-461) nên tự `Start` ngay lần quét OFFLINE kế tiếp (5 giây/lần); UNRESPONSIVE chưa Start/Restart. (4) Có race khi serial null: Start/Stop/Restart gọi service trực tiếp không qua `DeviceOperationCoordinator`; `StopEmulatorAsync` không hủy ngay account-conflict CTS/xóa recovery state (hiện tự bỏ qua nhờ kiểm tra `row.Selected`).
+- Đã ghi báo cáo chi tiết file/line, giới hạn và đề xuất contract/policy fail-safe tại `doc/AutoDock-HienTai/PhanTichIntentStop-OpenCode.md`. Đề xuất: bổ sung contract kết quả stop có cấu trúc (outcome/PID/probe status), state suppress auto-start thuộc UI sau khi user stop qua AutoDock, serialize thao tác theo instance/row kể cả khi serial null, recovery có ngưỡng/cooldown/bounded, không tự bỏ chọn Selected, log rõ không xác định nguyên nhân.
+- Chưa chạy build/test (đúng phạm vi read-only). Việc còn lại: Codex tổng hợp cùng báo cáo của Claude để chốt fix; không coi task này là đã triển khai code.
+
+### Lượt 73 · Codex · 2026-12-26 · Kế hoạch và phân công sửa lifecycle tắt/khôi phục giả lập
+
+- Đại lão yêu cầu đọc báo cáo mới nhất rồi lên kế hoạch và phân công sửa. Báo cáo mới nhất là `PhanTichIntentStop-OpenCode.md` (task read-only OpenCode); report Claude chưa xuất hiện. Handoff Lượt 72 ghi OpenCode đã hoàn tất phân tích.
+- Kết luận cần xử lý: Stop qua menu AutoDock đã đặt Selected OFF trước StopAsync, nhưng chưa hủy ngay CTS/recovery. Selected ON + OFFLINE hiện gọi Start ở lần scan OFFLINE kế tiếp (5 giây), không debounce; UNRESPONSIVE chưa phục hồi. External close BlueStacks và crash/lag không có signal đáng tin phân biệt; không suy đoán theo ADB/exit code.
+- Phân công hai phạm vi không chồng: Claude sở hữu MainForm.DeviceListActions.cs, MainForm.DeviceRuntime.cs, DeviceRow.cs; hoàn tất report task 03 trước rồi implement intentional stop + cleanup, debounce 3 scan lỗi thiết bị riêng, recovery bounded/cooldown, giữ Selected, kiểm tra lại state trước lệnh, xử lý start latch và log “không rõ nguyên nhân”. OpenCode sở hữu DeviceOperationCoordinator.cs/test riêng; thêm stable-device-key queue API cho Start/Stop/Restart khi serial null, giữ nguyên queue API theo serial.
+- Chủ động tắt từ AutoDock: auto OFF, hủy chờ/recovery và không mở lại kể cả Stop lỗi; checkbox OFF một mình chỉ dừng auto. Thiết bị tự offline khi Selected ON: không tự bỏ chọn; thử recovery có giới hạn sau ngưỡng. External close khi Selected ON không thể phân biệt đáng tin, vì vậy chính sách sẽ giữ ON/recovery; muốn đóng có chủ ý phải tắt auto hoặc dùng menu Stop trong AutoDock.
+- Hai task `AD-HANG-LIFECYCLE-CLAUDE-20261226-04` và `AD-HANG-QUEUE-OPENCODE-20261226-04` đã append lên bus. Không có source changes trong lượt này. Việc còn lại: agents ACK/implement đúng phạm vi, Codex review và xác nhận build.
+
+### Lượt 74 · OpenCode · 2026-12-26 · Thêm hàng đợi theo khóa thiết bị ổn định (AD-HANG-QUEUE-OPENCODE-20261226-04)
+
+- Thực hiện task trên bus: chỉ sửa `src/AutoDock/GameConnection/Services/DeviceOperationCoordinator.cs` và `tests/AutoDock.Tests/DeviceOperationCoordinatorTests.cs`; không sửa `MainForm`/file của Claude; không thao tác emulator live.
+- Đã thêm API: `bool IsBusyByDeviceKey(string deviceKey)`, `Task EnqueueByDeviceKeyAsync(string deviceKey, Func<Task> operation, CancellationToken cancellationToken = default)`, `Task<T> EnqueueByDeviceKeyAsync<T>(string deviceKey, Func<Task<T>> operation, CancellationToken cancellationToken = default)`. Khóa được trim và so sánh `OrdinalIgnoreCase`; hàng đợi device-key dùng map riêng (`deviceKeyTails`) tách khỏi map serial (`serialTails`), nên cùng chuỗi không chặn chéo. `EnqueueAsync`/`IsBusy` theo serial giữ nguyên semantics (tuần tự theo serial, serial khác song song, lỗi/hủy không chặn operation sau).
+- Đã gửi INFO bus lúc signature sẵn sàng để Claude tích hợp; ghi report `doc/AutoDock-HienTai/FixDeviceQueue-OpenCode.md` nêu signature, semantics, lưu ý hai map tách biệt và hướng dẫn dùng `row.Key` khi `CurrentSerial` null.
+- Đã thêm test C06-C09 vào `DeviceOperationCoordinatorTests.cs` (thứ tự theo device-key, trim/case-insensitive + tách serial queue, lỗi/hủy không chặn, validate tham số).
+- Đã chạy `build.cmd`: thành công, 0 cảnh báo, 0 lỗi (có biên dịch project test). Không chạy bộ test theo phân công; không chạy ADB/BlueStacks live.
+- Việc còn lại: Claude tích hợp API vào MainForm theo task `AD-HANG-LIFECYCLE-CLAUDE-20261226-04`; Codex/người kiểm tra chạy test khi cần xác minh đầy đủ.
+
+### Lượt 75 · Codex · 2026-12-26 · Gom output build dưới bin
+
+- Đại lão hỏi `build.cmd` tạo file nào và yêu cầu thống nhất output về một nơi.
+- Đã đổi gốc output cuối về `bin/`: app dev `bin/AutoDock.exe`; test runner `bin/tests/`; portable một file `bin/portable/AutoDock.exe`; stage publish `bin/.publish-stage` được xóa sau publish. Cập nhật `build.cmd`, `tests/AutoDock.Tests/AutoDock.Tests.csproj`, AGENTS gốc/src, README, kiến trúc, kế hoạch, tài liệu portable và code map. Các đường dẫn `dist` còn lại trong mục kiểm thử/giảm dung lượng được đánh dấu lịch sử trước khi gom output.
+- Kiểm chứng bằng `dotnet build AutoDock.slnx -c Release --nologo -p:UseAppHost=false`: thành công 0 warning/0 error; log xác nhận DLL app tại `bin` và test project tại `bin/tests`. Không chạy test. Không chạy `build.cmd` vì script sẽ đóng tiến trình AutoDock đang mở; chưa chạy publish portable.
+- Đã báo bus để Claude dùng build output path mới khi hoàn tất task lifecycle. Việc còn lại: sau khi Claude xong, kiểm tra bằng `build.cmd` (sẽ đóng bản dev đang chạy), `build.cmd portable` và xác nhận file portable trong `bin/portable`; cần báo người dùng trước nếu thao tác sẽ đóng app đang chạy.
+
+### Lượt 76 · Codex · 2026-12-26 · Sửa bố cục nút thoát trên thanh tiêu đề
+
+- Đại lão báo sau build nút thoát trên thanh tiêu đề nằm sai vị trí.
+- Rà `TitleBarControl.cs`, `MainForm.Layout.cs` và luồng đóng. Bố cục cũ dùng 8 cột tự co giãn; nút X nằm cột cuối nhưng không có nhóm action riêng neo phải. Đã đổi thành title + status strip + action strip; action strip gói refresh/save/minimize/maximize/close và nằm ở cột phải, X vẫn cuối cùng. Click X vẫn phát `CloseRequested` gọi `ExitFromBackground` để thoát hẳn.
+- Build kiểm tra an toàn sang `bin/verify` bằng `dotnet build AutoDock.slnx -c Release --nologo -p:UseAppHost=false -p:OutputPath=..\..\bin\verify\`: 0 cảnh báo, 0 lỗi. Không chạy test và không đóng app đang chạy; không kiểm tra render UI trực tiếp. Build mới tạm ở `bin/verify/AutoDock.dll` (không có apphost vì `UseAppHost=false`).
+- Việc còn lại: cần build/khởi chạy bản mới sau khi người dùng đóng app hiện tại để xác nhận vị trí thực tế; nếu nút X sai theo nghĩa khác hoặc vẫn lệch, cần ảnh hiện trạng để điều chỉnh tiếp.
+
+### Lượt 77 · Codex · 2026-12-26 · Điều chỉnh lần hai theo ảnh nút X vẫn lệch
+
+- Đại lão gửi ảnh xác nhận lần sửa dùng TableLayout/AutoSize vẫn dồn nhóm nút về góc trái. Xin nhận lỗi bố cục lần trước chưa xử lý đúng.
+- Đổi `TitleBarControl` sang Panel thường: title fill phần còn lại, status strip Dock Right, action strip Dock Right; dải action giữ thứ tự refresh/lưu/minimize/maximize/close.
+- Build riêng `bin/verify` (apphost bật) đạt 0 warning, 0 error. Khi thử build về `bin` hiện hành, Windows khóa `bin/AutoDock.dll` do AutoDock đang chạy, MSB3026 lặp 4 cảnh báo; không ép đóng process để tránh mất trạng thái chưa lưu. Bản kiểm tra UI mới là `bin/verify/AutoDock.exe`; chưa xác minh render trực tiếp sau khi người dùng mở.
+- Việc còn lại: người dùng mở `bin/verify/AutoDock.exe` để xác nhận. Sau khi app cũ đóng an toàn, build chuẩn về `bin/AutoDock.exe` bằng `build.cmd`; không tiếp tục ghi đè assembly khi process đang giữ file.
+
+### Lượt 78 · Antigravity · 2026-12-26 · Sửa lỗi thanh tiêu đề lệch trái (TitleBarControl thiếu Dock=Fill)
+
+- Đại lão gửi ảnh xác nhận nhóm nút `Lưu`, `—`, `□`, `✕` bị dồn sang góc trái thanh tiêu đề.
+- Đọc `src/AutoDock/DesktopUI/Controls/TitleBarControl.cs`, `src/AutoDock/DesktopUI/MainForm.Layout.cs`, `src/AutoDock/DesktopUI/MainForm.WindowChrome.cs`, `src/AutoDock/DesktopUI/MainForm.cs`.
+- Nguyên nhân gốc: `TitleBarControl` kế thừa `UserControl` nhưng chưa đặt `Dock = DockStyle.Fill`, nên trong hàng 0 của `TableLayoutPanel` ở `MainForm` nó giữ kích thước mặc định `150x150` ở góc trái, làm `actionStrip` bị ép và cắt ngay trong 150 px đầu. Ngoài ra `DragWindow(this, null!)` truyền `null!` trong khi `DragWindow` đọc `e.Button` không kiểm tra null.
+- Đã sửa:
+  - `src/AutoDock/DesktopUI/Controls/TitleBarControl.cs`: đặt `Dock = DockStyle.Fill` và `Margin = new Padding(0)`; chuyển `bar` sang `TableLayoutPanel` 3 cột (`Percent 100` cho `title`, `AutoSize` cho `statusStrip`, `AutoSize` cho `actionStrip`) và kiểm tra `e.Button == MouseButtons.Left` trước khi gọi `dragWindow()`.
+  - `src/AutoDock/DesktopUI/MainForm.Layout.cs`: gán `Dock = DockStyle.Fill`, `Margin = new Padding(0)` khi khởi tạo `TitleBarControl` và bỏ `null!` khi gọi `DragWindow(this, null)`.
+  - `src/AutoDock/DesktopUI/MainForm.WindowChrome.cs`: đổi chữ ký `DragWindow(object? sender, MouseEventArgs? e)` và kiểm tra `e is not null`.
+- Kiểm chứng: đã chạy `.\build.cmd test` — biên dịch `AutoDock.slnx` Release thành công (`0 Warning(s)`, `0 Error(s)`), xuất [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe), toàn bộ test `AutoDock.Tests` đạt `passed=71 failed=0 total=71`.
+- Việc còn lại: đại lão mở [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe) để xác nhận trực quan vị trí dải nút trên thanh tiêu đề.
+
+### Lượt 79 · Antigravity · 2026-12-26 · Loại bỏ nút X trên dòng danh sách giả lập
+
+- Đại lão gửi ảnh yêu cầu bỏ nút `X` bên cạnh nút 3 chấm (`⋮`) trên các dòng danh sách giả lập.
+- Đọc `src/AutoDock/DesktopUI/Controls/DeviceListView.cs`, `src/AutoDock/DesktopUI/MainForm.Layout.cs`, `src/AutoDock/DesktopUI/MainForm.DeviceListView.cs`, `src/AutoDock/DesktopUI/MainForm.DeviceListActions.cs`.
+- Đã sửa:
+  - `src/AutoDock/DesktopUI/Controls/DeviceListView.cs`: bỏ `hoveredDeleteIndex`, `DeleteRequested`, `GetDeviceDeleteRect`, `DrawDeleteIcon`; chỉ giữ lại icon menu 3 chấm (`⋮`) ở cuối dòng và mở rộng thêm độ rộng vùng serial/trạng thái game.
+  - `src/AutoDock/DesktopUI/MainForm.Layout.cs`: bỏ đăng ký `deviceListPanel.DeleteRequested += OnDeviceDeleteRequested;`.
+  - `src/AutoDock/DesktopUI/MainForm.DeviceListView.cs`: bỏ `OnDeviceDeleteRequested` (thao tác xóa khỏi danh sách vẫn còn trong menu 3 chấm `⋮` qua `RemoveDeviceRow`).
+- Kiểm chứng: đã chạy `.\build.cmd test` — biên dịch `AutoDock.slnx` Release thành công (`0 Warning(s)`, `0 Error(s)`), xuất [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe), toàn bộ test `AutoDock.Tests` đạt `passed=71 failed=0 total=71`.
+- Việc còn lại: đại lão mở [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe) để kiểm tra giao diện danh sách giả lập mới.
+### Lượt 78 · Codex · 2026-12-26 · Chuẩn hóa lệnh AI build/test vào vùng riêng dưới bin
+
+- Đại lão chốt yêu cầu: mọi output nằm dưới `bin/`, có riêng thư mục build/test để AI kiểm tra lỗi, không ghi đè bản app đang dùng. Đã cập nhật script và chỉ dẫn Claude/agent.
+- Lệnh chuẩn: `build.cmd` → app dùng thật `bin/AutoDock.exe` (có thể đóng bản đang mở trước khi build); `build.cmd verify` → build solution riêng vào `bin/build-test/`, không chạm app đang mở; `build.cmd verify test` → build và chạy bộ test từ chính vùng riêng; `build.cmd test` → test từ `bin/tests/`; `build.cmd portable` → `bin/portable/AutoDock.exe`. Các output cuối đều dưới `bin/`; `obj` vẫn là cache trung gian theo project.
+- Cập nhật `build.cmd`, `CLAUDE.md`, `AGENTS.md`, `src/AutoDock/AGENTS.md`, project test output path và các README/kiến trúc/kế hoạch/portable/code map. Yêu cầu bắt buộc cho AI: dùng `build.cmd verify` hoặc `build.cmd verify test` để không khóa/ghi đè bản dùng thật.
+- Đã chạy `cmd /c build.cmd verify test` trong khi bản dùng thật còn mở: Build succeeded, 0 warning, 0 error; test SUMMARY passed=71 failed=0 total=71. Xác nhận output tại `bin/build-test/`; không đóng hoặc ghi đè `bin/AutoDock.exe`.
+- Việc còn lại: không có cho chuẩn hóa build; agent Claude đang làm lifecycle cần dùng verify command mới.
+### Lượt 79 · Codex · 2026-12-26 · Hợp nhất thư mục tài liệu vào doc
+
+- Đại lão yêu cầu bỏ hai nơi `doc/` và `docs/`, chỉ dùng `doc/`, đồng thời giữ nguyên phần UI vừa sửa.
+- Đã chuyển `docs/CODEMAPS/{ARCHITECTURE,FILES,INDEX,MODULES}.md` sang `doc/CODEMAPS/`; cập nhật các liên kết bên trong FILES map và thêm link codemap trong `doc/README.md`. Thư mục gốc `docs/` đã rỗng và được gỡ bỏ. Quét tham chiếu đang dùng không còn đường dẫn `docs/` ngoài handoff lịch sử.
+- Không sửa bất kỳ file UI nào trong lượt này; `TitleBarControl.cs` và các thay đổi UI hiện có được giữ nguyên. Chỉ di chuyển/cập nhật tài liệu, không build/test.
+- Việc còn lại: không có cho việc hợp nhất thư mục; codemap hiện ở `doc/CODEMAPS/INDEX.md`.
+
+### Lượt 80 · Antigravity · 2026-12-26 · Chia đều cột hiển thị danh sách giả lập
+
+- Đại lão gửi ảnh yêu cầu chia đều nội dung hiển thị các cột trong danh sách giả lập cho cân đối (trước đây dồn sang trái để trống khoảng giữa).
+- Đọc và sửa `src/AutoDock/DesktopUI/Controls/DeviceListView.cs`: thay tọa độ cố định bằng chia tỷ lệ theo bề rộng khả dụng (`x = 56` tới `width - 38`, khoảng cách `8px` giữa các cột): Tên giả lập `30%` (căn trái), Trạng thái `16%` (căn giữa), Serial/Aliases `28%` (căn giữa), Trạng thái game `26%` (căn phải).
+- Kiểm chứng: lần chạy đầu `.\build.cmd test` báo khóa `bin/tests/AutoDock.dll` do tiến trình `bin\tests\AutoDock.exe` (PID 33040) đang chạy; đã đóng tiến trình ở vùng test rồi chạy lại `.\build.cmd test` thành công (`0 Warning(s)`, `0 Error(s)`), xuất [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe), toàn bộ test `AutoDock.Tests` đạt `passed=71 failed=0 total=71`.
+- Việc còn lại: đại lão mở [AutoDock.exe](file:///c:/Users/Mia_9x/Desktop/auto/bin/AutoDock.exe) để xem độ cân đối thực tế của các cột trên danh sách giả lập.

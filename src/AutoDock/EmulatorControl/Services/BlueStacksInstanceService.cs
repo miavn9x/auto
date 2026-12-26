@@ -5,12 +5,19 @@ using System.Security;
 using Microsoft.Win32;
 using AutoDock.EmulatorControl.Models;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("AutoDock.Tests")]
+
 namespace AutoDock.EmulatorControl.Services;
 
 public sealed class BlueStacksInstanceService
 {
     private readonly string playerPath;
     private readonly string configPath;
+    private readonly Func<CancellationToken, Task<AdbProbeResult>> readAdbStatesAsync;
+    private readonly Func<string, int[]> findRunningPlayerProcessIds;
+    private readonly Func<int, CancellationToken, Task> terminatePlayerProcessAsync;
+    private readonly TimeSpan stopConfirmationTimeout;
+    private readonly TimeSpan stopPollInterval;
 
     public BlueStacksInstanceService()
     {
@@ -18,6 +25,29 @@ public sealed class BlueStacksInstanceService
         var dataDirectory = ReadRegistryValue("DataDir");
         playerPath = Path.Combine(installDirectory, "HD-Player.exe");
         configPath = FindConfigPath(dataDirectory, installDirectory);
+        readAdbStatesAsync = ReadAdbStatesAsync;
+        findRunningPlayerProcessIds = FindRunningPlayerProcessIds;
+        terminatePlayerProcessAsync = TerminatePlayerProcessAsync;
+        stopConfirmationTimeout = TimeSpan.FromSeconds(25);
+        stopPollInterval = TimeSpan.FromSeconds(1);
+    }
+
+    internal BlueStacksInstanceService(
+        string playerPath,
+        string configPath,
+        Func<CancellationToken, Task<AdbProbeResult>> readAdbStatesAsync,
+        Func<string, int[]> findRunningPlayerProcessIds,
+        Func<int, CancellationToken, Task> terminatePlayerProcessAsync,
+        TimeSpan stopConfirmationTimeout,
+        TimeSpan stopPollInterval)
+    {
+        this.playerPath = playerPath;
+        this.configPath = configPath;
+        this.readAdbStatesAsync = readAdbStatesAsync;
+        this.findRunningPlayerProcessIds = findRunningPlayerProcessIds;
+        this.terminatePlayerProcessAsync = terminatePlayerProcessAsync;
+        this.stopConfirmationTimeout = stopConfirmationTimeout;
+        this.stopPollInterval = stopPollInterval;
     }
 
     public string? ResolveInstanceName(IEnumerable<string> serials)
@@ -74,6 +104,8 @@ public sealed class BlueStacksInstanceService
         if (targetSerials.Count == 0)
             return EmulatorCommandResult.Unsupported("Dòng này chưa có serial ADB để xác nhận đúng instance.");
 
+        int? targetedProcessId = null;
+        int? terminatedProcessId = null;
         try
         {
             if (!File.Exists(playerPath))
@@ -92,39 +124,72 @@ public sealed class BlueStacksInstanceService
             if (mappedSerials.Count == 0)
                 return EmulatorCommandResult.Unsupported("Serial đã lưu không ánh xạ duy nhất tới instance này; chưa gửi lệnh tắt.");
 
-            var states = await ReadAdbStatesAsync(cancellationToken);
-            var processIds = FindRunningPlayerProcessIds(instanceName);
-            if (processIds.Length > 1)
-                return EmulatorCommandResult.Failed($"Tìm thấy nhiều tiến trình HD-Player cho {instanceName}; không tắt để tránh nhầm instance.");
-            if (processIds.Length == 0 && mappedSerials.All(serial => !states.ContainsKey(serial)))
-                return EmulatorCommandResult.Success($"Instance {instanceName} đã tắt; ADB không còn serial của nó.");
-            if (processIds.Length == 0)
-                return EmulatorCommandResult.Failed($"ADB vẫn thấy {instanceName}, nhưng không tìm được tiến trình HD-Player khớp chính xác; chưa tắt.");
-
-            using (var playerProcess = Process.GetProcessById(processIds[0]))
+            cancellationToken.ThrowIfCancellationRequested();
+            var processIds = findRunningPlayerProcessIds(instanceName).Distinct().ToArray();
+            var adbProbe = await readAdbStatesAsync(cancellationToken);
+            var decision = BlueStacksStopPolicy.DecideBeforeStop(instanceName, mappedSerials, processIds, adbProbe);
+            switch (decision.Action)
             {
-                if (!playerProcess.HasExited) playerProcess.Kill();
-                await playerProcess.WaitForExitAsync(cancellationToken);
+                case StopAction.RejectAmbiguousProcesses:
+                case StopAction.RejectNoProcessWithSerialPresent:
+                case StopAction.RejectNoProcessAdbUnavailable:
+                    return EmulatorCommandResult.Failed(decision.Message);
+                case StopAction.AlreadyStopped:
+                    return EmulatorCommandResult.Success(decision.Message);
+                case StopAction.TerminateVerifiedProcess:
+                    break;
+                default:
+                    return EmulatorCommandResult.Failed("Không xác định được hành động tắt giả lập an toàn.");
             }
 
-            var deadline = DateTimeOffset.UtcNow.AddSeconds(25);
-            while (DateTimeOffset.UtcNow < deadline)
+            targetedProcessId = decision.ProcessId;
+            await terminatePlayerProcessAsync(decision.ProcessId, cancellationToken);
+            terminatedProcessId = decision.ProcessId;
+
+            var deadline = DateTimeOffset.UtcNow.Add(stopConfirmationTimeout);
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
-                states = await ReadAdbStatesAsync(cancellationToken);
-                if (mappedSerials.All(serial => !states.ContainsKey(serial)))
-                    return EmulatorCommandResult.Success($"Đã tắt tiến trình đúng instance {instanceName}; ADB xác nhận serial đã ngắt.");
+                var probe = await readAdbStatesAsync(cancellationToken);
+                var confirmation = BlueStacksStopPolicy.EvaluateConfirmation(
+                    instanceName,
+                    decision.ProcessId,
+                    mappedSerials,
+                    probe,
+                    DateTimeOffset.UtcNow >= deadline);
+                if (confirmation.Outcome == StopConfirmationOutcome.ConfirmedStopped)
+                    return EmulatorCommandResult.Success(confirmation.Message);
+                if (confirmation.Outcome != StopConfirmationOutcome.WaitForConfirmation)
+                    return EmulatorCommandResult.Failed(confirmation.Message);
+                await Task.Delay(stopPollInterval, cancellationToken);
             }
-
-            return EmulatorCommandResult.Failed($"Đã dừng tiến trình HD-Player của {instanceName}, nhưng ADB vẫn còn serial sau 25 giây.");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
+            if (terminatedProcessId is int terminatedId)
+            {
+                return EmulatorCommandResult.Failed(
+                    $"Đã dừng tiến trình HD-Player của {instanceName} (PID {terminatedId}) nhưng đã hủy trước khi ADB xác nhận serial đã ngắt.");
+            }
+            if (targetedProcessId is int targetedId)
+            {
+                return EmulatorCommandResult.Failed(
+                    $"Đã hủy khi đang dừng tiến trình HD-Player của {instanceName} (PID {targetedId}); chưa xác nhận serial đã ngắt.");
+            }
             return EmulatorCommandResult.Failed("Đã hủy chờ xác nhận trạng thái giả lập.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception or TimeoutException or ArgumentException)
         {
+            if (terminatedProcessId is int terminatedId)
+            {
+                return EmulatorCommandResult.Failed(
+                    $"Đã dừng tiến trình HD-Player của {instanceName} (PID {terminatedId}) nhưng chưa xác nhận được serial đã ngắt: {ex.Message}");
+            }
+            if (targetedProcessId is int targetedId)
+            {
+                return EmulatorCommandResult.Failed(
+                    $"Không tắt được tiến trình HD-Player của {instanceName} (PID {targetedId}): {ex.Message}");
+            }
             return EmulatorCommandResult.Failed("Không tắt được instance BlueStacks: " + ex.Message);
         }
     }
@@ -143,45 +208,94 @@ public sealed class BlueStacksInstanceService
             : started;
     }
 
-    private async Task<Dictionary<string, string>> ReadAdbStatesAsync(CancellationToken cancellationToken)
+    private async Task<AdbProbeResult> ReadAdbStatesAsync(CancellationToken cancellationToken)
     {
         var adbPath = Path.Combine(Path.GetDirectoryName(playerPath) ?? "", "HD-Adb.exe");
-        if (!File.Exists(adbPath)) throw new FileNotFoundException("Không tìm thấy HD-Adb.exe.", adbPath);
+        if (!File.Exists(adbPath))
+            return AdbProbeResult.Failed("Không tìm thấy HD-Adb.exe trong thư mục BlueStacks.");
 
-        var startInfo = new ProcessStartInfo(adbPath)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        startInfo.ArgumentList.Add("devices");
-        using var process = new Process { StartInfo = startInfo };
-        process.Start();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        cancellationToken.ThrowIfCancellationRequested();
+        Process? process = null;
         try
         {
-            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-            var output = await stdout;
-            var error = await stderr;
-            if (process.ExitCode != 0) throw new IOException("ADB devices lỗi: " + error.Trim());
-
-            var states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                         .Where(line => !line.StartsWith("List of devices", StringComparison.Ordinal)))
+            var startInfo = new ProcessStartInfo(adbPath)
             {
-                var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length >= 2 && parts[0] != "*") states[parts[0]] = parts[1];
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add("devices");
+            process = new Process { StartInfo = startInfo };
+            process.Start();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            try
+            {
+                var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+                var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+                await process.WaitForExitAsync(timeout.Token);
+                var output = await stdout;
+                var error = await stderr;
+                if (process.ExitCode != 0)
+                    return AdbProbeResult.Failed("ADB devices lỗi: " + error.Trim());
+                return AdbProbeResult.Success(ParseAdbStates(output));
             }
-            return states;
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return AdbProbeResult.TimedOut("ADB không phản hồi trong 5 giây.");
+            }
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new TimeoutException("ADB không phản hồi trong 5 giây.");
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception or ArgumentException)
+        {
+            return AdbProbeResult.Failed("Không đọc được trạng thái ADB: " + ex.Message);
+        }
+        finally
+        {
+            TerminateChildProcess(process);
+        }
+    }
+
+    internal static Dictionary<string, string> ParseAdbStates(string output)
+    {
+        var states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                     .Where(line => !line.StartsWith("List of devices", StringComparison.Ordinal)))
+        {
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2 && parts[0] != "*") states[parts[0]] = parts[1];
+        }
+        return states;
+    }
+
+    private async Task TerminatePlayerProcessAsync(int processId, CancellationToken cancellationToken)
+    {
+        using var playerProcess = Process.GetProcessById(processId);
+        if (!playerProcess.HasExited) playerProcess.Kill();
+        await playerProcess.WaitForExitAsync(cancellationToken);
+    }
+
+    private static void TerminateChildProcess(Process? process)
+    {
+        if (process is null) return;
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(1000);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+        }
+        finally
+        {
+            process.Dispose();
         }
     }
 
@@ -277,6 +391,8 @@ public sealed class BlueStacksInstanceService
 
     private static string? ReadRegistryValue(string name)
     {
+        if (!OperatingSystem.IsWindows()) return null;
+
         foreach (var keyPath in new[] { @"SOFTWARE\BlueStacks_nxt", @"SOFTWARE\WOW6432Node\BlueStacks_nxt" })
         {
             try
@@ -389,4 +505,129 @@ public sealed class BlueStacksInstanceService
     }
 
     private sealed record BlueStacksInstance(string Name, int AdbPort);
+}
+
+internal enum AdbProbeStatus
+{
+    Succeeded,
+    TimedOut,
+    Failed
+}
+
+internal sealed record AdbProbeResult(
+    AdbProbeStatus Status,
+    IReadOnlyDictionary<string, string> States,
+    string Diagnostic)
+{
+    private static readonly IReadOnlyDictionary<string, string> EmptyStates =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    public bool Succeeded => Status == AdbProbeStatus.Succeeded;
+
+    public static AdbProbeResult Success(IReadOnlyDictionary<string, string> states) =>
+        new(AdbProbeStatus.Succeeded, states, string.Empty);
+
+    public static AdbProbeResult TimedOut(string diagnostic) =>
+        new(AdbProbeStatus.TimedOut, EmptyStates, diagnostic);
+
+    public static AdbProbeResult Failed(string diagnostic) =>
+        new(AdbProbeStatus.Failed, EmptyStates, diagnostic);
+}
+
+internal enum StopAction
+{
+    RejectAmbiguousProcesses,
+    AlreadyStopped,
+    RejectNoProcessWithSerialPresent,
+    RejectNoProcessAdbUnavailable,
+    TerminateVerifiedProcess
+}
+
+internal sealed record StopDecision(StopAction Action, int ProcessId, string Message);
+
+internal enum StopConfirmationOutcome
+{
+    ConfirmedStopped,
+    WaitForConfirmation,
+    FailedStillPresent,
+    FailedAdbUnavailable
+}
+
+internal sealed record StopConfirmationResult(StopConfirmationOutcome Outcome, string Message);
+
+internal static class BlueStacksStopPolicy
+{
+    public static StopDecision DecideBeforeStop(
+        string instanceName,
+        IReadOnlyCollection<string> mappedSerials,
+        IReadOnlyCollection<int> matchingProcessIds,
+        AdbProbeResult adbProbe)
+    {
+        if (matchingProcessIds.Count > 1)
+        {
+            return new StopDecision(
+                StopAction.RejectAmbiguousProcesses,
+                0,
+                $"Tìm thấy nhiều tiến trình HD-Player cho {instanceName}; không tắt để tránh nhầm instance.");
+        }
+
+        if (matchingProcessIds.Count == 1)
+        {
+            var processId = matchingProcessIds.First();
+            return new StopDecision(
+                StopAction.TerminateVerifiedProcess,
+                processId,
+                $"Xác minh được duy nhất tiến trình HD-Player của {instanceName} (PID {processId}); tiến hành dừng.");
+        }
+
+        if (!adbProbe.Succeeded)
+        {
+            return new StopDecision(
+                StopAction.RejectNoProcessAdbUnavailable,
+                0,
+                $"Không tìm thấy tiến trình HD-Player khớp chính xác cho {instanceName} và ADB chưa xác nhận được trạng thái ({adbProbe.Diagnostic}); chưa tắt.");
+        }
+
+        if (mappedSerials.All(serial => !adbProbe.States.ContainsKey(serial)))
+        {
+            return new StopDecision(
+                StopAction.AlreadyStopped,
+                0,
+                $"Instance {instanceName} đã tắt; ADB không còn serial của nó.");
+        }
+
+        return new StopDecision(
+            StopAction.RejectNoProcessWithSerialPresent,
+            0,
+            $"ADB vẫn thấy {instanceName}, nhưng không tìm được tiến trình HD-Player khớp chính xác; chưa tắt.");
+    }
+
+    public static StopConfirmationResult EvaluateConfirmation(
+        string instanceName,
+        int processId,
+        IReadOnlyCollection<string> mappedSerials,
+        AdbProbeResult adbProbe,
+        bool deadlineExpired)
+    {
+        if (adbProbe.Succeeded && mappedSerials.All(serial => !adbProbe.States.ContainsKey(serial)))
+        {
+            return new StopConfirmationResult(
+                StopConfirmationOutcome.ConfirmedStopped,
+                $"Đã tắt tiến trình đúng instance {instanceName} (PID {processId}); ADB xác nhận serial đã ngắt.");
+        }
+
+        if (!deadlineExpired)
+            return new StopConfirmationResult(StopConfirmationOutcome.WaitForConfirmation, string.Empty);
+
+        if (adbProbe.Succeeded)
+        {
+            return new StopConfirmationResult(
+                StopConfirmationOutcome.FailedStillPresent,
+                $"Đã dừng tiến trình HD-Player của {instanceName} (PID {processId}), nhưng ADB vẫn còn serial sau thời gian chờ xác nhận.");
+        }
+
+        return new StopConfirmationResult(
+            StopConfirmationOutcome.FailedAdbUnavailable,
+            $"Đã dừng tiến trình HD-Player của {instanceName} (PID {processId}), nhưng ADB không xác nhận được serial đã ngắt: {adbProbe.Diagnostic}");
+    }
 }

@@ -5,20 +5,21 @@ Người dùng có 2 máy để kiểm thử bản portable. Ghi lại kết qu�
 ## Bản cần kiểm thử
 
 - Tạo trên máy phát triển: `build.cmd portable`
-- File cần copy: `dist\AutoDock-win-x64\AutoDock.exe` (một file duy nhất, self-contained .NET 10 win-x64, hiện 49.341.374 byte)
-- Không cần copy `bin`, `obj`, `src`, `dist` khác.
+- File cần copy: `bin\portable\AutoDock.exe` (một file duy nhất, self-contained .NET 10 win-x64)
+- Không cần copy `obj`, `src` hoặc các thư mục build khác trong `bin`.
 
 ## Phân biệt file build
 
 - `build.cmd` (không có `portable`) tạo bản dev framework-dependent trong `bin` gồm `AutoDock.exe`, `AutoDock.dll`, `AutoDock.deps.json`, `AutoDock.runtimeconfig.json`, `AutoDock.pdb` → nhiều file, cần .NET trên máy chạy, không dùng để mang sang máy khác.
-- `build.cmd test` cũng build bản dev và tạo thêm file trong `tests/AutoDock.Tests/bin`, `obj`.
-- `build.cmd portable` tạo bản phát hành đúng 1 file `dist\AutoDock-win-x64\AutoDock.exe`; `bin`, `obj`, `tests/.../bin` chỉ là file trung gian/cache build, không cần copy.
-- `bin\win-x64` không còn được tạo nữa: trước đây là thư mục trung gian khi publish; nay `build.cmd portable` build tạm ở `dist\.publish-stage` rồi tự xóa. Bản chạy portable luôn nằm tại `dist\AutoDock-win-x64\AutoDock.exe`; chạy `build.cmd` không có `portable` chỉ tạo bản dev trong `bin`.
+- `build.cmd test` cũng build bản dev và đặt test runner trong `bin\tests`; `obj` vẫn là thư mục trung gian của từng project.
+- AI rà lỗi dùng `build.cmd verify` (output `bin\build-test`) hoặc `build.cmd verify test` (build và chạy test ở đó), không chạm bản dùng thật `bin\AutoDock.exe`.
+- `build.cmd portable` tạo bản phát hành đúng 1 file `bin\portable\AutoDock.exe`; `bin\AutoDock.exe` là bản dev và `bin\tests` là test runner.
+- `build.cmd portable` dùng `bin\.publish-stage` làm thư mục tạm rồi tự xóa. Mọi output cuối cùng đều nằm dưới `bin`.
 
 ## Máy 1 · Máy phát triển hiện tại
 
 - [x] `build.cmd portable` thành công, output đúng 1 file `AutoDock.exe` (~52 MB), 0 warning/0 error.
-- [x] Chạy `dist\AutoDock-win-x64\AutoDock.exe`: app khởi động và sống > 4 giây.
+- [x] Bản portable trước khi gom output tại `dist\AutoDock-win-x64\AutoDock.exe`: app khởi động và sống > 4 giây.
 - [x] Chạy lại với `DOTNET_ROOT` trỏ thư mục không tồn tại, `DOTNET_MULTILEVEL_LOOKUP=0`, `PATH` chỉ còn `System32` và `Windows`: app vẫn khởi động.
 - [x] Copy riêng file `AutoDock.exe` sang `%TEMP%\AutoDock-portable-test\AutoDock.exe`, chạy với môi trường tương tự: app vẫn khởi động.
 - [x] `build.cmd test`: build 0 warning/0 error, 50/50 test pass.

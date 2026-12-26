@@ -5,5 +5,6 @@ Tài liệu chuẩn duy nhất nằm trong [AutoDock-HienTai](AutoDock-HienTai/R
 - [Yêu cầu sản phẩm](AutoDock-HienTai/01-YeuCau.md)
 - [Kiến trúc](AutoDock-HienTai/02-KienTruc.md)
 - [Kế hoạch triển khai](AutoDock-HienTai/03-KeHoach.md)
+- [Bản đồ mã nguồn](CODEMAPS/INDEX.md)
 
-Mã hiện hành: `src/AutoDock/AutoDock.csproj`; build: `dotnet build AutoDock.slnx -c Release`; executable: `bin/AutoDock.exe`.
+Mã hiện hành: `src/AutoDock/AutoDock.csproj`; output tập trung dưới `bin/`: bản dùng thật `bin/AutoDock.exe`, AI verify `bin/build-test/`, test thường `bin/tests/`, portable `bin/portable/AutoDock.exe`. Agent dùng `build.cmd verify` hoặc `build.cmd verify test` để không đụng app đang mở.

@@ -38,7 +38,7 @@ File này là điểm vào chung cho **mọi agent/model AI** (Claude Code, Code
 - ADB chỉ là transport/discovery. Chưa có game connector/executor đã xác minh → trả `Unsupported`, không gọi "đang chạy" khi mới bật checkbox, không tạo worker giả báo completed.
 - Mọi thao tác ADB/game trên cùng serial đi qua `DeviceOperationCoordinator` (tuần tự); serial khác chạy song song.
 - Hoãn Obfuscation tới khi code hoàn chỉnh; chưa thêm công cụ/bước obfuscation vào build. Không bật `PublishTrimmed`/NativeAOT cho WinForms.
-- Build dev/test: `build.cmd`, `build.cmd test`. Bản portable 1 file: `build.cmd portable` → `dist/AutoDock-win-x64/AutoDock.exe`.
+- Toàn bộ output build nằm dưới `bin/`. Bản dùng thật: `build.cmd` → `bin/AutoDock.exe` (đóng bản đang mở trước khi ghi). **AI bắt buộc kiểm tra trong vùng riêng:** `build.cmd verify` → `bin/build-test/`, không chạm/đóng bản đang dùng; `build.cmd verify test` build rồi chạy test từ vùng đó. `build.cmd test` chạy test từ `bin/tests/`. Portable: `build.cmd portable` → `bin/portable/AutoDock.exe`. Không phát hành file trong `bin/.publish-stage` (thư mục tạm được xóa sau publish).
 - Nếu code và tài liệu khác nhau, ghi rõ điểm lệch; không tự tuyên bố capability chưa có là đã hoạt động. Khi rà bug "bật không chạy", trace hết call path và xác nhận có callsite thực tế.
 
 ## Phân biệt file hướng dẫn

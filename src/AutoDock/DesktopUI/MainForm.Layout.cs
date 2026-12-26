@@ -13,7 +13,11 @@ internal sealed partial class MainForm
 {
     private Control BuildTitleBar()
     {
-        var bar = new TitleBarControl(toolTip, () => DragWindow(this, null!), ToggleMaximize);
+        var bar = new TitleBarControl(toolTip, () => DragWindow(this, null), ToggleMaximize)
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0)
+        };
         bar.RefreshRequested += async () => await RefreshDevicesAsync();
         bar.SaveRequested += SaveDeviceList;
         bar.MinimizeRequested += HideToBackground;
@@ -41,7 +45,6 @@ internal sealed partial class MainForm
             "Checkbox cạnh giả lập là công tắc tổng: tắt sẽ dừng mọi auto; checkbox hoạt động bên dưới chỉ chạy khi công tắc tổng bật.");
         deviceListPanel.RowClicked += OnDeviceRowClicked;
         deviceListPanel.MenuRequested += OnDeviceMenuRequested;
-        deviceListPanel.DeleteRequested += OnDeviceDeleteRequested;
 
         container.Controls.Add(deviceListPanel);
         return container;

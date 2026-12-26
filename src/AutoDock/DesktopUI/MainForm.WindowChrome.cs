@@ -37,9 +37,9 @@ internal sealed partial class MainForm
         g.FillRectangle(green, x, y, 13, 4);
     }
 
-    private void DragWindow(object? sender, MouseEventArgs e)
+    private void DragWindow(object? sender, MouseEventArgs? e)
     {
-        if (e.Button != MouseButtons.Left) return;
+        if (e is not null && e.Button != MouseButtons.Left) return;
         ReleaseCapture();
         SendMessage(Handle, WmNclButtonDown, HtCaption, 0);
     }
