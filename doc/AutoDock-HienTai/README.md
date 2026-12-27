@@ -1,10 +1,10 @@
 # AutoDock · Tài liệu chuẩn hiện hành
 
-**Cập nhật 25/12/2026.** Đây là bộ tài liệu chuẩn duy nhất cho AutoDock hiện tại.
+**Cập nhật 27/12/2026.** Đây là bộ tài liệu chuẩn duy nhất cho AutoDock hiện tại.
 
 ## Mục tiêu sản phẩm
 
-AutoDock quản lý nhiệm vụ ngày của game *Thế giới nước sinh tồn* chạy trong BlueStacks. Người dùng chọn nhân vật một lần. Khi bảng nhiệm vụ đóng, ứng dụng phải lấy đủ danh sách nhiệm vụ và tiến độ, theo dõi thay đổi, rồi chỉ thực hiện hành động mà game/nhà phát hành cung cấp kênh tích hợp được hỗ trợ và đã xác minh.
+AutoDock quản lý hồ sơ giả lập BlueStacks hoặc LDPlayer để hướng tới nhiệm vụ ngày của game *Thế giới nước sinh tồn*. Người dùng chọn nhân vật một lần. Khi bảng nhiệm vụ đóng, ứng dụng phải lấy đủ danh sách nhiệm vụ và tiến độ, theo dõi thay đổi, rồi chỉ thực hiện hành động mà game/nhà phát hành cung cấp kênh tích hợp được hỗ trợ và đã xác minh.
 
 Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét màn hình, OCR hay mẫu ảnh. ADB được dùng để kết nối và chọn đúng giả lập. Mục tiêu làm nhiệm vụ qua ADB chỉ khả thi khi có giao diện nghiệp vụ được game hỗ trợ (SDK/API/intent/IPC đã xác minh); lệnh ADB chung không tự cung cấp mã nhiệm vụ, trạng thái nhiệm vụ hay hành động ngữ nghĩa.
 
@@ -12,7 +12,8 @@ Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét m
 
 - App WinForms .NET 10: `src/AutoDock/DesktopUI/`.
 - Một project ứng dụng hiện hành: `src/AutoDock/AutoDock.csproj`; output build tập trung dưới `bin/` (`bin/AutoDock.exe` dùng thật, `bin/build-test/` cho AI kiểm tra, `bin/tests/`, `bin/portable/AutoDock.exe`).
-- Thư mục chức năng: `GameConnection`, `DailyQuest`, `DesktopUI`.
+- Thư mục chức năng: `DeviceResearch`, `EmulatorControl`, `GameConnection`, `DailyQuest`, `DesktopUI`.
+- `EmulatorControl` có adapter BlueStacks và LDPlayer. LDPlayer được tìm qua ADB; lifecycle dùng `ldconsole` theo instance name map duy nhất sang serial rồi xác nhận bằng ADB. Chưa kiểm thử thao tác mở/tắt thật trên instance người dùng.
 - `GameConnection` hiện có model và interface reader. `UnverifiedGameStateReader` trả `Unsupported`; `OfflineGameStateReader` chỉ đọc fixture JSON.
 - `DailyQuest` xác thực snapshot mô phỏng/ngoại tuyến và phân loại nhiệm vụ. Chưa có connector game, executor, SQLite journal hay service điều phối nhiều nhân vật.
 - `archive/AutoDock-1.1/` giữ mã 1.1 ngoài compile của project hiện hành.

@@ -12,6 +12,20 @@ public static class AdbExecutableLocator
         @"SOFTWARE\BlueStacks_nxt",
         @"SOFTWARE\WOW6432Node\BlueStacks_nxt"
     ];
+    private static readonly string[] LdPlayerRegistryKeys =
+    [
+        @"SOFTWARE\XuanZhi\LDPlayer9",
+        @"SOFTWARE\WOW6432Node\XuanZhi\LDPlayer9",
+        @"SOFTWARE\XuanZhi\LDPlayer",
+        @"SOFTWARE\WOW6432Node\XuanZhi\LDPlayer",
+        @"SOFTWARE\XuanZhi\ldmultiplay",
+        @"SOFTWARE\WOW6432Node\XuanZhi\ldmultiplay"
+    ];
+    private static readonly string[] LdPlayerInstallSubdirectories =
+    [
+        Path.Combine("LDPlayer", "LDPlayer9"),
+        Path.Combine("LDPlayer4.0", "LDPlayer")
+    ];
 
     public static string Resolve(string? baseDirectory = null)
     {
@@ -24,6 +38,22 @@ public static class AdbExecutableLocator
         candidates.Add(Path.Combine(appDirectory, "adb.exe"));
         candidates.Add(Path.Combine(appDirectory, "HD-Adb.exe"));
         candidates.Add(Path.Combine(appDirectory, "platform-tools", "adb.exe"));
+
+        foreach (var installDirectory in ReadLdPlayerInstallDirectories())
+            candidates.Add(Path.Combine(installDirectory, "adb.exe"));
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (drive.DriveType != DriveType.Fixed || !drive.IsReady) continue;
+                foreach (var relativePath in LdPlayerInstallSubdirectories)
+                    candidates.Add(Path.Combine(drive.RootDirectory.FullName, relativePath, "adb.exe"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // An unready or inaccessible drive must not stop discovery.
+            }
+        }
 
         var blueStacksInstallDirectory = ReadBlueStacksInstallDirectory();
         if (!string.IsNullOrWhiteSpace(blueStacksInstallDirectory))
@@ -74,6 +104,32 @@ public static class AdbExecutableLocator
         }
 
         return DefaultBlueStacksAdbPath;
+    }
+
+    private static List<string> ReadLdPlayerInstallDirectories()
+    {
+        var directories = new List<string>();
+        foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser })
+        {
+            foreach (var keyName in LdPlayerRegistryKeys)
+            {
+                try
+                {
+                    using var key = root.OpenSubKey(keyName);
+                    if (key?.GetValue("InstallDir") is not string directory || string.IsNullOrWhiteSpace(directory))
+                        continue;
+
+                    var cleaned = CleanPath(directory);
+                    if (cleaned.Length > 0 && !directories.Contains(cleaned, StringComparer.OrdinalIgnoreCase))
+                        directories.Add(cleaned);
+                }
+                catch (Exception ex) when (ex is SecurityException or IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    // A missing or unreadable registry key must not stop portable startup.
+                }
+            }
+        }
+        return directories;
     }
 
     private static string? ReadBlueStacksInstallDirectory()

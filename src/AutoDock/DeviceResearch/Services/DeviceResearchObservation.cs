@@ -5,7 +5,9 @@ public sealed record DeviceResearchObservation(
     string IdentityKind,
     string IdentityValue,
     string DisplayName,
+    string EmulatorProvider,
     string[] Serials,
     string State,
     string Game,
-    string? BlueStacksInstanceName);
+    string? BlueStacksInstanceName,
+    string? LdPlayerInstanceName);

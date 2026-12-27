@@ -19,7 +19,7 @@ ADB là transport/thiết bị, không phải nguồn nghiệp vụ mặc địn
 src/AutoDock/                     namespace gốc AutoDock; namespace = AutoDock.<Module>.<Lớp>
   AutoDock.csproj                 một executable WinForms
   DeviceResearch/{Models,Services,Persistence}   danh sách giả lập đã lưu
-  EmulatorControl/{Models,Services}              điều khiển đúng instance BlueStacks
+  EmulatorControl/{Models,Services}              điều khiển đúng instance BlueStacks/LDPlayer
   GameConnection/{Models,Services,Resources}     ADB adapter + connector contracts + ảnh mẫu nhúng
   DailyQuest/{Models,Services,DesktopUI}         quest models, validator, state machine, policies
   DesktopUI/                      views và presenters (AutoDock.DesktopUI)
@@ -51,7 +51,7 @@ Semantic executor chỉ tồn tại khi được xác minh. Lệnh đầu vào l
 
 ## Trạng thái theo tài liệu và code
 
-Đã có `GameState`, `QuestState`, JSON reader ngoại tuyến, `UnverifiedGameStateReader`, `QuestStateMachine` và UI shell. Chưa có ADB adapter ở v2, supported game connector, semantic executor, coordinator/queue, SQLite journal hay màn hình dữ liệu thật. V1.1 có ADB và các thao tác ảnh/macro nhưng nằm trong `Legacy`, không tái sử dụng các capability bị loại.
+Đã có `GameState`, `QuestState`, ADB discovery/diagnostics, JSON reader ngoại tuyến, `UnverifiedGameStateReader`, `QuestStateMachine`, emulator lifecycle adapters BlueStacks/LDPlayer và UI shell. Chưa có supported game connector, semantic executor, session coordinator, SQLite journal hay màn hình quest dữ liệu thật. V1.1 có ADB và các thao tác ảnh/macro nhưng nằm trong `Legacy`, không tái sử dụng các capability bị loại.
 
 ## Banner sự kiện khi vào game
 

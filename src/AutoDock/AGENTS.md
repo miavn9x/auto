@@ -56,7 +56,7 @@ src/AutoDock/                       namespace gốc AutoDock; namespace = AutoDo
     Persistence/                    DeviceResearchStore
   EmulatorControl/                  AutoDock.EmulatorControl.*
     Models/                         EmulatorCommandResult
-    Services/                       BlueStacksInstanceService
+    Services/                       BlueStacksInstanceService, LdPlayerInstanceService
   GameConnection/                   AutoDock.GameConnection.*
     Models/                         GameState
     Services/                       AdbCommandRunner, AdbDeviceService, AdbExecutableLocator,
@@ -81,9 +81,9 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - `AdbDevice.Key` hiện được chọn theo Android ID, rồi boot serial, rồi serial ADB. Khi thiết bị không ở trạng thái `device`, code hiện chỉ có serial. Vì vậy không được coi chuỗi `Key` trần là cùng một loại định danh trong mọi trường hợp.
 - `IGameStateReader` có reader mặc định `Unsupported` và reader dữ liệu ngoại tuyến. Chưa có connector game đã xác minh.
 - `DailyQuest/QuestStateMachine.cs` phân loại snapshot; nó không đọc trực tiếp game và không thực hiện hành động.
-- `DeviceResearch/Persistence/DeviceResearchStore.cs` đã lưu danh sách thiết bị bền vững tại `%LOCALAPPDATA%\AutoDock\device-research.json` (schema 1, migrate `emulators.json`, ghi temp + flush + replace). Chưa có session coordinator, semantic executor hoặc journal SQLite dùng bởi app.
+- `DeviceResearch/Persistence/DeviceResearchStore.cs` đã lưu danh sách thiết bị bền vững tại `%LOCALAPPDATA%\AutoDock\device-research.json` (schema 1, migrate `emulators.json`, ghi temp + flush + replace). Hồ sơ có provider hint cùng mapping BlueStacks/LDPlayer; mapping được làm mới từ discovery thay vì tin tên instance cũ. Chưa có session coordinator, semantic executor hoặc journal SQLite dùng bởi app.
 - `GameConnection/Services/DeviceOperationCoordinator.cs` xếp hàng tuần tự thao tác runtime/banner/recovery/account-conflict theo serial ADB; các serial khác nhau vẫn chạy song song. `GameAccountConflictService` chỉ nhận diện popup quan sát có nội dung "Tài khoản của bạn đã đăng nhập trên thiết bị khác" cùng nút "Khởi Động Lại".
-- `GameConnection/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry BlueStacks `InstallDir` (64-bit và WOW6432Node), thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
+- `GameConnection/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry XuanZhi LDPlayer ở HKLM/HKCU (có WOW6432Node), thư mục LDPlayer chuẩn trên ổ cố định, registry BlueStacks `InstallDir`, thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
 - Ngoại lệ được người dùng yêu cầu riêng: cấu hình `CloseEventBanner` theo từng hồ sơ giả lập được phép dò mẫu banner sự kiện đã quan sát và chạm checkbox, nút đi đến, nút quay lại để đóng banner. Chỉ dùng cho banner khởi động này; không dùng để đọc nhiệm vụ hoặc thao tác gameplay. Nếu mẫu giao diện không khớp, dừng mà không gửi chạm.
 - Ngoại lệ được người dùng yêu cầu riêng: cấu hình `RestartAfterOtherDeviceLogin` theo từng hồ sơ giả lập được dò đúng mẫu popup đã quan sát gồm dòng "Tài khoản của bạn đã đăng nhập trên thiết bị khác" và nút "Khởi Động Lại". Chỉ sau số phút cấu hình, đưa thao tác vào hàng đợi serial, xác nhận cùng PID/serial và popup vẫn khớp rồi mới chạm nút. Không dùng popup chung, OCR hoặc nhận diện khác để kích hoạt; nếu mẫu không khớp thì không chạm.
 
@@ -99,7 +99,7 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - `DesktopUI/MainForm.BackgroundMode.cs`: thu nhỏ bằng nút thu nhỏ sẽ ẩn vào khay và app tiếp tục chạy; bấm đúp biểu tượng khay để khôi phục. Nút X và mục `Thoát hẳn AutoDock` gọi `Close()` để thoát, dừng timer và hủy chờ restart popup.
 - Control dùng chung nằm trong `DesktopUI/Controls/`; bảng màu nằm trong `DesktopUI/Theme/DarkPalette.cs`. Không có file `MainForm.SharedControls.cs` trong cây hiện tại.
 - Cửa sổ tối, không viền hệ thống; title bar tự vẽ có làm mới ADB, lưu danh sách, thu nhỏ xuống khay, phóng to/khôi phục, thoát hẳn và kéo cửa sổ.
-- Vùng trên là danh sách giả lập có cuộn. Mỗi dòng cao 28 px, vẽ checkbox, biểu tượng BlueStacks, tên, trạng thái, serial/aliases và trạng thái package game. Click dòng để chọn dòng hiện hành; click checkbox để bật/tắt `Selected`.
+- Vùng trên là danh sách giả lập có cuộn. Mỗi dòng cao 28 px, vẽ checkbox, biểu tượng giả lập, tên, trạng thái, serial/aliases và trạng thái package game. Click dòng để chọn dòng hiện hành; click checkbox để bật/tắt `Selected`.
 - Vùng dưới chia hai cột: trái có tab `ACTIVITIES` và `CẤU HÌNH`; phải là `ACTIVITY LOG`. Không có tab `MISC` trong giao diện hiện tại.
 - `ACTIVITIES` vẽ danh sách hoạt động có checkbox và nút bánh răng. Bánh răng `Làm nhiệm vụ ngày` mở 18 lựa chọn trong `CẤU HÌNH`, lưu theo hồ sơ qua `EnabledDailyQuestIds`; quest `summon-heroes` có lựa chọn `UseFreeHeroRecruitment` để chọn nguồn lượt miễn phí (bỏ chọn dùng thẻ). `HeroRecruitmentPlanner` lập/skip số lượt còn thiếu để đạt 2/2 theo target và số lượng tài nguyên do caller cung cấp. Các lựa chọn chưa được runtime nối với connector/executor game, nên chưa có thao tác live.
 - `CẤU HÌNH` hiển thị cấu hình theo hồ sơ đang chọn: đóng banner sự kiện, khởi động lại khi popup tài khoản đăng nhập nơi khác (độ trễ 1–120 phút), và cấu hình quest khi mở bằng bánh răng tương ứng.
@@ -128,16 +128,25 @@ Khi thêm DeviceResearch, giữ nguyên cấu trúc vùng danh sách phía trên
 - `Start` gọi `HD-Player.exe --instance <name>` sau khi ánh xạ được instance duy nhất từ cấu hình BlueStacks.
 - `StopAsync` xác minh serial ánh xạ duy nhất, tìm đúng tiến trình `HD-Player.exe` theo đối số `--instance <name>`, chỉ dừng PID duy nhất khớp rồi chờ ADB xác nhận serial biến mất. Đây là dừng tiến trình đã khớp chính xác, không phải API Stop chính thức của BlueStacks.
 - `RestartAsync` dừng instance rồi mới mở lại. Mục menu hiện có; nếu thiếu ánh xạ/executable hoặc kết quả mơ hồ, service trả `Unsupported`/lỗi và không gửi thao tác nhắm nhầm.
+- UI resolve lại tên BlueStacks từ serial hiện hành trước mỗi thao tác lifecycle; không dùng tên lưu cũ làm căn cứ duy nhất. Nếu ADB executable đang dùng thuộc LDPlayer, serial không được đưa sang bộ ánh xạ BlueStacks; UI chuyển sang `LdPlayerInstanceService`.
 - Không dừng hàng loạt mọi `HD-Player.exe`; không dùng `adb shell reboot` để giả làm tắt toàn bộ emulator.
 - Tắt hoặc restart không xóa bản ghi DeviceResearch và không đổi thứ tự đã lưu. Sau restart, quét lại ADB rồi cập nhật trạng thái của cùng thiết bị.
+
+## Điều khiển instance LDPlayer
+
+- `LdPlayerInstanceService` dùng `ldconsole.exe` cạnh ADB LDPlayer; nếu không có thì thử `dnconsole.exe`.
+- Service liệt kê tên bằng `ldconsole list`, rồi chạy `adb --name <name> --command get-serialno` để map đúng serial. Chỉ trả instance khi có đúng một tên khớp serial đã lưu; mơ hồ/không map được thì trả `Unsupported` và không gửi lệnh lifecycle.
+- Mở/tắt dùng CLI chính thức `launch --name <name>`/`quit --name <name>`. Sau mở, chờ ADB xác nhận serial `device` tối đa 120 giây; sau tắt, chờ serial biến mất hoặc chuyển `offline` tối đa 45 giây.
+- `list2`/`isrunning` không được dùng làm nguồn trạng thái runtime: trên máy phát triển chúng báo `stop` trong khi ADB vẫn thấy thiết bị online. ADB là nguồn xác nhận kết quả lifecycle.
+- UI điều phối thao tác qua `DeviceOperationCoordinator` theo serial hiện tại, hoặc stable device key khi chưa có serial online. Chưa chạy kiểm chứng mở/tắt thật trên instance người dùng; build verify đã chạy.
 
 ## Ý nghĩa checkbox giả lập và chạy nền
 
 - Checkbox cạnh mỗi giả lập (`AutoRequested`/`row.Selected`) là công tắc tổng cho toàn bộ auto của instance đó. Chỉ khi công tắc tổng bật thì checkbox hoạt động con mới được phép chạy; tắt công tắc tổng phải dừng/huỷ thao tác auto đang chờ nhưng giữ cấu hình checkbox con. `Tắt giả lập` vẫn là lệnh riêng trong menu.
 - Mỗi lần mở AutoDock, công tắc tổng của mọi giả lập bắt buộc mặc định `OFF`; không phục hồi `AutoRequested=true` từ file đã lưu. Các checkbox chức năng con có thể giữ cấu hình đã lưu nhưng không được chạy cho tới khi người dùng bật công tắc tổng.
-- Nếu instance đang tắt và người dùng bật công tắc tổng, app yêu cầu mở đúng BlueStacks instance và chờ discovery ADB cập nhật; tác vụ game vẫn `Unsupported` vì chưa có connector/executor.
+- Nếu instance đang tắt và người dùng bật công tắc tổng, app yêu cầu adapter tương ứng mở đúng BlueStacks/LDPlayer instance và chờ discovery ADB cập nhật; tác vụ game vẫn `Unsupported` vì chưa có connector/executor.
 - Nút X/đóng AutoDock phải thoát tiến trình và dừng auto; nút thu nhỏ xuống khay mới giữ app và auto tiếp tục chạy nền. Nội dung UI/log phải nói rõ hai hành vi này.
-- Hiện chưa có game connector/executor đã xác minh. Vì vậy checkbox có thể quản lý lựa chọn và khởi chạy emulator nếu đã xác minh được lệnh BlueStacks, nhưng phần auto nhiệm vụ phải hiện `Unsupported/Chưa có connector`, không giả vờ chạy.
+- Hiện chưa có game connector/executor đã xác minh. Checkbox có thể quản lý lựa chọn và khởi chạy emulator nếu adapter BlueStacks/LDPlayer map đúng instance; phần auto nhiệm vụ vẫn phải hiện `Unsupported/Chưa có connector`, không giả vờ chạy.
 - Log phải phân biệt `đã bật cấu hình`, trạng thái runtime đã quan sát và `Unsupported/chưa chạy`. Không ghi “đang chạy” chỉ vì checkbox bật; khi thiếu connector phải báo thẳng là chưa chạy.
 - Các thao tác runtime hiện được điều phối bất đồng bộ qua `DeviceOperationCoordinator` theo serial; chưa có session coordinator/executor nhiệm vụ riêng. Không chạy ADB/BlueStacks nặng trên UI thread.
 
@@ -148,7 +157,7 @@ Project hiện chưa có dependency database. Với danh sách nhỏ ở chức 
 ## Build portable và chạy trên máy khác
 
 - `build.cmd portable` publish `src/AutoDock/AutoDock.csproj` thành một file `bin/portable/AutoDock.exe` tự chứa .NET 10 Desktop Runtime (win-x64, single-file, nén, `SatelliteResourceLanguages=en`, build tạm ở `bin/.publish-stage` rồi xóa). Máy đích không cần cài .NET SDK/runtime; cần Windows 10/11 x64. Không bật `PublishTrimmed`/NativeAOT vì WinForms không hỗ trợ (đã thử trim báo `NETSDK1175`). Mọi agent dùng `build.cmd verify` hoặc `build.cmd verify test`, không build vào bản dùng thật khi AutoDock đang mở.
-- `GameConnection/Services/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry BlueStacks `InstallDir` (64-bit và WOW6432Node), thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
+- `GameConnection/Services/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry XuanZhi LDPlayer ở HKLM/HKCU (có WOW6432Node), thư mục LDPlayer chuẩn trên ổ cố định, registry BlueStacks `InstallDir`, thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
 - Không bundle BlueStacks/HD-Player/ADB/driver vào bản portable. Muốn điều khiển giả lập, máy đích vẫn phải cài BlueStacks (và driver/ảo hóa của nó) hoặc có `adb.exe` tương thích; nếu không có ADB, app vẫn mở và báo lỗi quét ADB rõ ràng.
 
 ## Hướng phụ thuộc

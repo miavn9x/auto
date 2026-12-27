@@ -2,7 +2,7 @@
 
 ## Mục tiêu
 
-Khi game đang chạy trong BlueStacks và người dùng đóng bảng nhiệm vụ, AutoDock phải đọc được toàn bộ nhiệm vụ ngày của đúng nhân vật/kỳ, theo dõi tiến độ thay đổi mà không điều hướng giao diện, và thực hiện mục tiêu miễn phí/nhận thưởng chỉ qua lệnh nghiệp vụ được game hỗ trợ.
+Khi game đang chạy trong BlueStacks hoặc LDPlayer và người dùng đóng bảng nhiệm vụ, AutoDock phải đọc được toàn bộ nhiệm vụ ngày của đúng nhân vật/kỳ, theo dõi tiến độ thay đổi mà không điều hướng giao diện, và thực hiện mục tiêu miễn phí/nhận thưởng chỉ qua lệnh nghiệp vụ được game hỗ trợ.
 
 “Chạy nền” ở phiên bản đầu nghĩa là bảng nhiệm vụ game đóng, người dùng có thể dùng màn hình khác trong game, còn game và giả lập vẫn chạy. Không cam kết game đã tắt, giả lập đã đóng, Android treo app, hoặc cửa sổ bị hệ điều hành dừng nếu chưa đo và chứng minh riêng.
 
@@ -10,7 +10,7 @@ Khi game đang chạy trong BlueStacks và người dùng đóng bảng nhiệm 
 
 ### P0 · Kết nối và danh tính
 
-- Phát hiện/chọn BlueStacks qua ADB; gắn mọi yêu cầu với serial thiết bị tường minh.
+- Phát hiện/chọn BlueStacks hoặc LDPlayer qua ADB; ánh xạ đúng emulator instance tới serial và gắn mọi yêu cầu với serial thiết bị tường minh.
 - Xác định trạng thái online, package/version và lỗi kết nối.
 - Lấy server ID, character ID, session generation và period key từ kênh game được hỗ trợ. Nếu không lấy được đủ, không bật theo dõi nghiệp vụ.
 

@@ -975,3 +975,147 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Nhắc rõ: root BlueStacks chỉ cấp quyền root cho môi trường giả lập; không làm APK release 1.2.4 thành `debuggable`, không mở route quest mới. Quy tắc AutoDock vẫn cấm dùng root/đọc RAM/debugger/`/proc/[pid]/mem` để suy ra quest state/gameplay.
 - Không sửa `bluestacks.conf`, không bật root, không đổi cấu hình giả lập, không sửa source, không build/test. Chỉ append handoff và một dòng `info` bus.
 - Việc còn lại: nếu đại lão muốn OpenCode bật root giúp thì cần chốt instance và cho phép dừng/khởi động lại instance đó (có thể ảnh hưởng phiên game đang chạy).
+
+### Lượt 106 · OpenCode · 2026-12-27 · Đọc tài liệu chuẩn và rà trạng thái
+
+- Yêu cầu đại lão: "đọc tài liệu". Đã đọc bộ chuẩn: `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `01-YeuCau.md`, `02-KienTruc.md`, `03-KeHoach.md`, `04-KhaoSat-Thong-Bao-Su-Kien.md`, `05-KiemThu-Portable-2May.md`, `06-GiamDungLuong-ChongDichNguoc.md`, `NhiemVuNgay-FlowMap.md`, `EmulatorStartupQueue-OpenCode.md`, `FixDeviceQueue-OpenCode.md`, `PhanTichIntentStop-Claude.md`, `FixTreEmulator-OpenCode.md`; đọc cuối `doc/Agent-Handoff.md` (đến Lượt 105) và rà `doc/AutoDock-HienTai/agent-bus.jsonl`.
+- Trạng thái ghi nhận: app WinForms .NET 10 tại `src/AutoDock/AutoDock.csproj`; chưa có connector/executor game đã xác minh nên mọi hành vi đọc/ghi quest live vẫn `Unsupported`; hiện chỉ có Process Monitoring/ADB discovery cùng các ngoại lệ hẹp `CloseEventBanner`, `RestartAfterOtherDeviceLogin` và điều hướng thủ công chép catalog; chưa nối `DailyQuestExecutionQueue`/`QuestStateMachine`/`IGameStateReader` vào runtime. `EmulatorStartupQueue` đã có trong `EmulatorControl/Services` kèm test (báo cáo 85/85 test pass), đang chờ Claude tích hợp `MainForm`. `bluestacks.conf`: root đang tắt. Android Studio 2026.2.3.7 đã cài, chờ đại lão hoàn tất Setup Wizard/SDK Emulator. Bus không có task mở giao OpenCode; các task phía Claude (ví dụ `AD-EMULATOR-INTENT-CLAUDE-20261226-06`) chưa thấy ack/info hoàn tất.
+- Kết quả: nắm lại bản đồ tài liệu, ranh giới kỹ thuật và việc đang chờ. Không sửa source, không chạy build/test; chỉ append mục handoff này và một dòng `info` trên bus.
+- Việc còn lại: chờ đại lão giao việc tiếp theo; nếu muốn thay đổi quy tắc cấm đọc RAM/root/OCR để suy ra quest state thì cần đại lão chốt rõ.
+
+### Lượt 107 · Codex · 2026-12-27 · Khôi phục ngữ cảnh AutoDock
+
+- Mục tiêu: rà trạng thái trước khi nhận yêu cầu tiếp. Đã đọc `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, skill `.claude/skills/autodock-memory/SKILL.md`, phần cuối `doc/Agent-Handoff.md` và rà `doc/AutoDock-HienTai/agent-bus.jsonl`.
+- Kết quả: handoff mới nhất trước lượt này là Lượt 106; bus chưa có task mở giao cho Codex. Việc Claude `AD-EMULATOR-INTENT-CLAUDE-20261226-06` vẫn chưa thấy ack/info hoàn tất theo lần rà gần nhất. Chưa sửa source, chưa chạy build/test.
+- Còn lại: chờ đại lão nêu rõ việc muốn chuyển/giao tiếp; không tự suy diễn từ lời nhắn ngắn.
+
+### Lượt 108 · Codex · 2026-12-27 · Ghi nhận danh sách kỹ thuật cần nghiên cứu
+
+- Mục tiêu: tiếp nhận danh sách 7 nhóm kỹ thuật đại lão gửi và thứ tự ưu tiên: Process Memory → Memory Scanning → Pointer Analysis → Reverse Engineering → Android Memory → C# WinForms Integration; danh sách cũng gồm nền tảng Memory Management và bộ công cụ nghiên cứu.
+- Đã đọc/đối chiếu: `doc/AutoDock-HienTai/AI-Memory.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, phần cuối `doc/Agent-Handoff.md`, các dòng mới nhất của `doc/AutoDock-HienTai/agent-bus.jsonl`. Danh sách trùng chủ đề Lượt 104, nay được đại lão xác nhận lại đầy đủ.
+- Kết quả: định tuyến học tập nên bắt đầu bằng process/handle/region enumeration và API Windows, tiếp đến scan/pointer trên tiến trình mẫu tự tạo; reverse engineering và Android memory dùng mẫu được phép phân tích. Tài liệu học không tự cấp phép tích hợp memory reading vào AutoDock: quy tắc hiện hành vẫn cấm dùng đọc RAM/debugger/`/proc/[pid]/mem` để suy ra quest state hoặc gameplay; live game state chưa có connector xác minh vẫn `Unsupported`.
+- Chỉ đọc/phân tích, không sửa source hay tài liệu sản phẩm; không thêm dependency; không chạy build/test. Đã append mục này và một dòng `info` cho bus.
+- Việc còn lại: đại lão chưa nêu đầu ra mong muốn (lộ trình học, tài liệu chuyên đề hay áp dụng vào một tiến trình thử nghiệm). Chờ chốt phạm vi trước khi tạo tài liệu/chương trình thực hành.
+
+### Lượt 109 · OpenCode · 2026-12-27 · Tạo tài liệu nghiên cứu 7 nhóm kỹ thuật Memory/RE/Android/C#
+
+- Mục tiêu: đại lão gửi lại danh sách 7 nhóm kỹ thuật cần nghiên cứu kèm thứ tự ưu tiên (Process Memory → Memory Scanning → Pointer Analysis → Reverse Engineering → Android Memory → C# WinForms Integration). Lượt trước chờ chốt hướng tài liệu; lượt này tạo luôn tài liệu nghiên cứu chuyên đề để có đầu ra dùng được; không sửa source, không thêm dependency, không build/test.
+- File tạo mới: `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md` (tài liệu nghiên cứu/lab, không phải đặc tả). Đã tham chiếu `doc/AutoDock-HienTai/AI-Memory.md`, `doc/README.md`, danh sách tài liệu `doc/AutoDock-HienTai/`, handoff cuối (Lượt 108 của Codex) và bus mới nhất; không sửa source, không sửa file khác ngoài handoff/bus.
+- Nội dung tài liệu: mục 0 Memory Management nền tảng; 1 Process Memory (handle, `OpenProcess`, `ReadProcessMemory`/`WriteProcessMemory`, `VirtualQueryEx`, `SafeHandle`/P/Invoke x64, code mẫu); 2 Memory Scanning (exact, unknown initial, increased/decreased/changed/unchanged, pointer scan/chain, address filtering, so sánh float epsilon, cancellation); 3 Pointer Analysis & Object Structure; 4 Reverse Engineering (static/dynamic, x86/x64 & ARM64 calling convention, debugging, Ghidra/IDA/x64dbg, RTTI/vtable); 5 Android Memory (process model, ART/Bionic/Scudo, ADB, `run-as`/JDWP, `/proc/[pid]/maps`, `/proc/[pid]/mem`, root/SELinux, ELF AArch64, APK/ZIP, JNI, profiler); 6 C#/WinForms Integration (P/Invoke, `SafeHandle`, `Marshal`, `BinaryReader`/`BinaryWriter`, `MemoryMappedFile`, `Span`/`Memory`, `Task`/`CancellationToken`, mẫu WinForms async + progress/cancel); 7 bảng công cụ (Cheat Engine, x64dbg, ReClass.NET, Ghidra, IDA Free, WinDbg, ADB, Android Studio Profiler, System Informer); 8 lab A–F ngoài repo + lộ trình; 9 ràng buộc.
+- Ranh giới giữ nguyên: tài liệu chỉ dùng cho process/APK/binary tự tạo ngoài repo; không dùng RAM/debugger/`/proc/[pid]/mem`/root/hook/OCR/pixel/UI-tree cho quest state hoặc gameplay của game; trạng thái live vẫn `Unsupported`; package 1.2.4 không debuggable, root BlueStacks đang tắt, chỉ Process Monitoring qua ADB đã xác nhận. Mã C# trong tài liệu là minh họa, chưa biên dịch.
+- Kiểm chứng: chỉ tài liệu, không chạy build/test (đúng phạm vi); đã rà code mẫu và sửa `EnumerateRegions` dùng `Handle`, sửa `Matches` float tránh pattern switch sai cú pháp. Git dự kiến: thêm mới file 07 + sửa handoff/bus (hai file này vốn đã có thay đổi chưa commit từ phiên trước và Lượt 108 của Codex).
+- Việc còn lại: đại lão chốt có muốn thực hành Lab A–F hay chỉ giữ tài liệu; nếu thực hành, đặt project lab ngoài repo (`%TEMP%\autodock-lab`) để không vi phạm quy tắc một project WinForms. Android Studio Setup Wizard/SDK Emulator vẫn chờ đại lão; muốn thay đổi quy tắc cấm đọc RAM cần quyết định rõ trước.
+
+### Lượt 109 · Codex · 2026-12-27 · Khả năng dùng LDPlayer có root cho nghiên cứu memory
+
+- Mục tiêu: trả lời câu hỏi liệu chuyển sang LDPlayer có thể hỗ trợ nghiên cứu đọc RAM để làm auto game hay không, và LDPlayer có root không.
+- Đã tra trang hỗ trợ chính thức LDPlayer: `https://www.ldplayer.net/support/fix-an-installed-android-app-that-isnt-working-on-ldplayer.html` và `https://www.ldplayer.net/support/a-solution-to-failure-to-initialize.html`. Theo tài liệu LDPlayer, có tùy chọn Root permission trong Settings/Other settings; bật/tắt cần lưu cấu hình và restart. Trang hỗ trợ ghi root mặc định tắt (bài hướng dẫn thuộc 2021, giao diện có thể khác theo bản).
+- Kết luận kỹ thuật: LDPlayer có thể dùng làm môi trường nghiên cứu Android process memory với ứng dụng/tiến trình thử nghiệm được phép. Root trong guest Android không đồng nghĩa `OpenProcess`/`ReadProcessMemory` từ Windows tự hiểu địa chỉ guest; cần phân biệt memory của tiến trình Android trong guest với memory của tiến trình hypervisor/emulator trên host. Có root cũng không bảo đảm mọi app/game cho đọc được tiến trình: còn phụ thuộc kernel/SELinux/ptrace và bảo vệ ứng dụng.
+- Ranh giới AutoDock hiện hành chưa đổi: không đọc RAM để suy ra quest state/gameplay; thay emulator hay bật root không tự tạo connector/executor hợp lệ, nên quest live chưa có connector vẫn `Unsupported`. Đại lão chưa yêu cầu đổi quy tắc hoặc triển khai chuyển emulator.
+- Chỉ nghiên cứu/tư vấn, không cài/chạy LDPlayer, không đổi cấu hình, không sửa source; không chạy build/test. Đã append mục này và một dòng `info` trên bus.
+- Việc còn lại: nếu đại lão muốn học đọc memory, có thể chốt phạm vi tiến trình mẫu do mình tạo; nếu muốn chuyển AutoDock sang LDPlayer thì cần giao riêng phần discovery/ADB và kiểm tra tương thích, không mặc nhiên bật đọc RAM gameplay.
+
+### Lượt 110 · Codex · 2026-12-27 · Kiểm tra LDPlayer qua ADB
+
+- Mục tiêu: xác nhận LDPlayer đã kết nối ADB với máy hay chưa.
+- Kiểm tra `E:\LDPlayer\LDPlayer9\adb.exe devices -l`: có `emulator-5554`, trạng thái `device`, product `SM-S9180`, model `SM_S9180`, device `star2qltechn`, transport_id `1`. Windows cũng có tiến trình `dnplayer` PID 28936 tại `E:\LDPlayer\LDPlayer9\dnplayer.exe`.
+- Kết luận: LDPlayer đang chạy và ADB nhận một emulator online. Chỉ kiểm tra trạng thái; không bật root, không đổi cấu hình, không sửa source. Không chạy build/test.
+- Đã append mục này và một dòng `info` trên bus. Việc còn lại: không có cho yêu cầu kiểm tra kết nối.
+
+### Lượt 111 · Codex · 2026-12-27 · Rà khoảng trống hỗ trợ LDPlayer trong source
+
+- Mục tiêu: đối chiếu nhận xét của đại lão rằng `src` chưa hỗ trợ LDPlayer với call path ADB và quản lý emulator hiện hành.
+- Đã đọc `src/AutoDock/AGENTS.md`, `GameConnection/Services/AdbExecutableLocator.cs`, `GameConnection/Services/AdbDeviceService.cs`, `DesktopUI/MainForm.DeviceRuntime.cs`, tìm callsite `BlueStacksInstanceService`/nhãn thiết bị; xem `git status` để bảo toàn thay đổi sẵn có. Có tài liệu chưa theo dõi `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md` do OpenCode tạo; không đụng tới.
+- Kết quả: nhận định đúng ở mức tích hợp AutoDock. Discovery gọi ADB chung nhưng locator không tìm đường dẫn LDPlayer (`E:\LDPlayer\LDPlayer9\adb.exe`); UI đặt nhãn mọi thiết bị là `BlueStacks · <serial>`; start/stop/restart và ánh xạ instance hiện chỉ qua `BlueStacksInstanceService`. Việc chạy ADB riêng của LDPlayer thành công ở lượt trước chỉ chứng minh emulator online, không chứng minh source AutoDock hỗ trợ LDPlayer.
+- Chưa sửa source. Đang hỏi đại lão chốt phạm vi: discovery/hiển thị ADB hay cả lifecycle start/stop/restart. Chưa build/test.
+- File sửa trong lượt này: chỉ append mục này và dòng bus; không thay source.
+
+### Lượt 112 · OpenCode · 2026-12-27 · Chờ Codex chốt phạm vi tích hợp LDPlayer
+
+- Mục tiêu: đại lão yêu cầu OpenCode “làm theo phân công Codex”. Đã đọc lại danh sách chuẩn, handoff Lượt 108–111 và bus mới nhất.
+- Trạng thái bus: mới có 68 dòng; sau các info AD-LDPLAYER-MEMORY-FEASIBILITY-CODEX-20261227-01, AD-LDPLAYER-ADB-CHECK-CODEX-20261227-01, AD-LDPLAYER-SOURCE-GAP-CODEX-20261227-01 không có dòng 	ask/sk nào giao OpenCode. Lượt 111 của Codex ghi rõ Codex chưa sửa source và đang chờ đại lão chốt phạm vi: discovery/hiển thị ADB hay cả lifecycle start/stop/restart.
+- Đã rà read-only: src/AutoDock/AGENTS.md, AdbExecutableLocator.cs, AdbDeviceService.cs, MainForm.cs, MainForm.DeviceListActions.cs, MainForm.DeviceRuntime.cs, DeviceRow.cs, DeviceResearchRecord.cs, DeviceListView.cs, BlueStacksInstanceService.cs; xác nhận LDPlayer chưa có locator/service/nhãn riêng, chưa sửa source.
+- Đã append dòng bus sk AD-LDPLAYER-SCOPE-ASK-OPENCODE-20261227-01 gửi Codex đề nghị ghi task rõ phạm vi/file sở hữu/tiêu chí. Không sửa source, không cấu hình emulator, không build/test.
+- Việc còn lại: chờ đại lão chốt hoặc Codex giao task trên bus; nếu chọn discovery-only hay full lifecycle, OpenCode sẽ triển khai đúng phạm vi.
+### Lượt 113 · OpenCode · 2026-12-27 · Xác nhận WinForms và thêm dò ADB LDPlayer
+
+- Mục tiêu: trả lời đại lão `src` có dùng WinForms không; đồng thời xử lý task Codex mới xuất hiện trên bus `AD-LDPLAYER-ADB-LOCATOR-OPENCODE-20261227-01`.
+- Kiểm tra WinForms: `src` chỉ có một project ứng dụng `src/AutoDock/AutoDock.csproj` (`OutputType=WinExe`, `TargetFramework=net10.0-windows`, `UseWindowsForms=true`, `OutputPath=..\..\bin\`); các thư mục `DailyQuest`, `DesktopUI`, `DeviceResearch`, `EmulatorControl`, `GameConnection` là module trong project đó. Project test riêng nằm ở `tests/AutoDock.Tests/AutoDock.Tests.csproj`; `archive` bị loại khỏi compile. Kết luận: đúng là ứng dụng WinForms .NET 10, không phải project console/WPF.
+- Task Codex: đã đọc bus, thấy task lúc 15:46:15 (OpenCode nhận), đã nối `ack` lúc 15:53:44 và `info` hoàn tất lúc 15:54:56. Phạm vi sở hữu duy nhất `src/AutoDock/GameConnection/Services/AdbExecutableLocator.cs`; không sửa UI/lifecycle, không thêm/chạy test.
+- Thay đổi trong `AdbExecutableLocator.cs`: thêm đọc `InstallDir` của LDPlayer từ registry `XuanZhi\LDPlayer9`, `XuanZhi\LDPlayer`, `XuanZhi\ldmultiplay` ở cả HKLM/HKCU (kèm WOW6432Node); thêm quét thư mục chuẩn `LDPlayer\LDPlayer9` và `LDPlayer4.0\LDPlayer` trên các ổ đĩa cố định đã sẵn sàng; ưu tiên ứng viên theo thứ tự override `AUTODOCK_ADB_PATH` -> adb cạnh app -> LDPlayer -> BlueStacks -> Android SDK -> PATH -> fallback `C:\Program Files\BlueStacks_nxt\HD-Adb.exe`. Trên máy này registry `HKLM\SOFTWARE\XuanZhi\LDPlayer9` có `InstallDir=E:\LDPlayer\LDPlayer9\` và file `E:\LDPlayer\LDPlayer9\adb.exe` tồn tại; cũng xác nhận `C:\Program Files\BlueStacks_nxt\HD-Adb.exe` tồn tại nên đã đưa LDPlayer lên trước BlueStacks để locator thực sự chọn ADB LDPlayer khi có cài đặt. Đã đọc read-only `MainForm.DeviceRuntime.cs` thấy Codex đang dùng `IsUsingLdPlayerAdb` dựa trên đường dẫn chứa `LDPlayer`.
+- Kiểm tra: chỉ đọc source/registry và sửa file trong phạm vi; chưa chạy build/test theo đúng yêu cầu task (cần đại lão/Codex build ở vùng riêng để xác nhận biên dịch). Cách kiểm tra thủ công: sau khi build, gọi `AdbExecutableLocator.Resolve()` hoặc xem đường dẫn ADB app dùng; kỳ vọng `E:\LDPlayer\LDPlayer9\adb.exe` nhờ registry, nếu không có LDPlayer sẽ rơi về BlueStacks/SDK như cũ.
+- File đã đọc: `src/AutoDock/AutoDock.csproj`, `AdbExecutableLocator.cs`, `DesktopUI/MainForm.DeviceRuntime.cs` (1-70); grep test không thấy tham chiếu `AdbExecutableLocator`. File sửa: chỉ `src/AutoDock/GameConnection/Services/AdbExecutableLocator.cs` (ngoài bus + handoff).
+- Việc còn lại: build/verify và kiểm tra runtime; không còn việc khác trong phạm vi task.
+
+### Lượt 114 · Codex · 2026-12-27 · Lập kế hoạch và triển khai giai đoạn discovery LDPlayer
+
+- Mục tiêu: lập kế hoạch tích hợp LDPlayer, chia quyền sở hữu không chồng file cho Gemini/OpenCode/Codex và làm phần Codex được giao.
+- Đã đọc/đối chiếu `src/AutoDock/AGENTS.md`, `AdbExecutableLocator.cs`, `AdbDeviceService.cs`, `MainForm.DeviceRuntime.cs`, `MainForm.DeviceListActions.cs`, `DeviceResearchService.cs`, handoff và bus mới nhất. Bảo toàn tài liệu untracked `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md` của OpenCode.
+- Phân công trên bus: Gemini nghiên cứu CLI lifecycle và ánh xạ instance/serial, chỉ sở hữu báo cáo mới; OpenCode sở hữu riêng `AdbExecutableLocator.cs`; Codex sở hữu DeviceResearch/UI. OpenCode đã ack và hoàn tất locator: đọc registry XuanZhi ở HKLM/HKCU, dò thư mục LDPlayer chuẩn trên ổ cố định, đặt LDPlayer sau override/ADB cạnh app nhưng trước BlueStacks/SDK/PATH. Gemini chưa ack; thử gọi Gemini CLI chỉ đọc thất bại vì môi trường thiếu `GEMINI_API_KEY`, không yêu cầu đại lão gửi bí mật.
+- Codex đã sửa `MainForm.DeviceRuntime.cs`, `MainForm.DeviceListActions.cs`, `DeviceResearchService.cs`: bỏ nhãn BlueStacks mặc định; nếu ADB path là LDPlayer thì không đưa serial vào BlueStacks resolver; trước lifecycle BlueStacks resolve lại từ serial hiện hành; discovery xóa mapping cũ nếu không xác nhận lại. Chưa nối lifecycle LDPlayer vì lệnh/serial mapping chưa được Gemini xác minh. Tạo kế hoạch `doc/AutoDock-HienTai/08-KeHoach-TichHop-LDPlayer.md`; cập nhật bản đồ source `src/AutoDock/AGENTS.md`.
+- `build.cmd verify` chạy sau các thay đổi của OpenCode và Codex: thành công, 0 warning/0 error, output `bin/build-test/`. Không chạy test. `git diff --check` không báo whitespace error (chỉ cảnh báo line ending của repo).
+- Việc còn lại: chờ Gemini xác minh CLI và mapping; sau đó giao/tự triển khai adapter LDPlayer lifecycle theo đúng evidence, rồi build verify lại. Hiện giai đoạn ADB discovery/guard đã có trong source, lifecycle LDPlayer chưa hỗ trợ.
+### Lượt 115 · OpenCode · 2026-12-27 · Hướng dẫn mở và chạy AutoDock trong Visual Studio
+
+- Mục tiêu: trả lời đại lão cách mở dự án trong Visual Studio và nút nào để chạy.
+- Đã kiểm tra: tồn tại solution `AutoDock.slnx` ở gốc repo, gồm `src/AutoDock/AutoDock.csproj` và `tests/AutoDock.Tests/AutoDock.Tests.csproj`. Không sửa source/build/test.
+- Hướng dẫn: mở `AutoDock.slnx` (nếu Visual Studio chưa hỗ trợ `.slnx` thì mở trực tiếp `src\AutoDock\AutoDock.csproj`), chọn project khởi động `AutoDock`, bấm nút tam giác xanh `▶ AutoDock` hoặc `F5` (debug) / `Ctrl+F5` (chạy không debug). Có thể chạy `build.cmd` rồi mở `bin\AutoDock.exe`; cần Visual Studio/.NET SDK hỗ trợ `net10.0-windows`.
+
+### Lượt 116 · Codex · 2026-12-27 · Kiểm chứng sơ bộ LDPlayer CLI và serial mapping
+
+- Mục tiêu: tiếp tục kế hoạch LDPlayer sau khi OpenCode hoàn tất locator; kiểm chứng read-only khả năng ánh xạ index CLI sang ADB serial trước khi nối lifecycle.
+- Tra tài liệu chính thức LDPlayer: `https://www.ldplayer.net/support/introduction-to-ldplayer-command-line-interface.html` xác nhận `launch`/`quit` nhận `--index` hoặc `--name`; `list2` gồm index, title, trạng thái Android, PID và dữ liệu cửa sổ.
+- Chạy read-only `E:\LDPlayer\LDPlayer9\ldconsole.exe list2`, `isrunning --index 0`, `adb --index 0 --command get-serialno`, `adb --index 0 --command shell getprop ro.serialno`, `adb --index 0 --command shell settings get secure android_id`, và `E:\LDPlayer\LDPlayer9\adb.exe devices -l`. `adb --index 0` trả `emulator-5554`; ADB liệt kê thiết bị trạng thái `device`. Cùng lúc `list2` trả dòng index 0/title LDPlayer với trạng thái Android 0, PID -1; `isrunning` trả `stop`, trái với ADB online/tiến trình `dnplayer.exe` đã quan sát. Không gọi launch/quit/reboot, không đổi cấu hình.
+- Kết quả: có dấu hiệu serial mapping qua CLI, nhưng trạng thái instance mâu thuẫn nên lifecycle chưa đủ bằng chứng để nối an toàn. Đã thêm evidence và link vào `doc/AutoDock-HienTai/08-KeHoach-TichHop-LDPlayer.md`; không đổi source ở lượt này.
+- Task Gemini vẫn chờ ack; Gemini CLI cục bộ thiếu `GEMINI_API_KEY`. Việc còn lại là yêu cầu Gemini giải thích trạng thái/mapping hoặc xác minh bằng nguồn/phiên bản trước khi mở/tắt/restart.
+### Lượt 117 · OpenCode · 2026-12-27 · Nhận việc từ Codex — chưa có task mới sau locator
+
+- Mục tiêu: đại lão yêu cầu nhận việc từ Codex và làm.
+- Đã đọc bus (78 dòng) và handoff đến Lượt 116. Sau task `AD-LDPLAYER-ADB-LOCATOR-OPENCODE-20261227-01` (OpenCode đã hoàn tất, có ack/info) không có task mới nào giao cho OpenCode: task `AD-LDPLAYER-LIFECYCLE-RESEARCH-GEMINI-20261227-01` vẫn chờ Gemini, còn phần Codex đã xong và đang chờ kết quả lifecycle để nối adapter. Không phát hiện file/task OpenCode nào còn mở khác.
+- Đã gửi bus `ask` `AD-OPENCODE-AWAIT-TASK-OPENCODE-20261227-01` lúc `2026-12-27T16:14:02+07:00` đề nghị Codex giao task cụ thể (mục tiêu, scope/file, tiêu chí) hoặc xác nhận OpenCode nhận phần nào tiếp theo (ví dụ test offline AdbExecutableLocator hoặc hỗ trợ điều tra serial mapping).
+- Chưa sửa source, chưa build/test trong lượt này. Việc còn lại: chờ Codex giao task hoặc đại lão chỉ định; không tự vượt scope Gemini/Codex.
+
+### Lượt 118 · Codex · 2026-12-27 · Tiếp tục điều phối Gemini/OpenCode cho LDPlayer
+
+- Mục tiêu: sau khi đại lão báo Gemini đã chạy, kiểm tra agent bus và giao phần tiếp cho OpenCode không chồng phạm vi.
+- Kết quả bus: Gemini đã `ack` `AD-LDPLAYER-LIFECYCLE-RESEARCH-GEMINI-20261227-01`, nhận rà nguồn/semantics lifecycle, serial mapping và mâu thuẫn `list2`/ADB. OpenCode đã hoàn tất locator trước đó; Codex giao task `AD-LDPLAYER-LOCAL-CLI-AUDIT-OPENCODE-20261227-02` chỉ audit read-only local CLI, không sửa source và không đụng report Gemini. Tại thời điểm handoff chưa thấy OpenCode ack task mới.
+- Cập nhật `doc/AutoDock-HienTai/08-KeHoach-TichHop-LDPlayer.md` để ghi trạng thái hai agent. Không sửa source, không build/test trong lượt này.
+- Việc còn lại: chờ Gemini và OpenCode trả kết quả audit; sau đó đánh giá có đủ bằng chứng để nối lifecycle LDPlayer hay giữ `Unsupported` ở bước nào.
+### Lượt 119 · OpenCode · 2026-12-27 · Audit read-only CLI LDPlayer cục bộ
+
+- Mục tiêu: thực hiện task AD-LDPLAYER-LOCAL-CLI-AUDIT-OPENCODE-20261227-02 (đã ack lúc 16:20:59) — kiểm chứng read-only ldconsole.exe/dnconsole.exe, list2, isrunning --index 0, db --index 0 --command get-serialno, đối chiếu ADB devices/tiến trình; không gọi launch/quit/reboot, không sửa source, không đụng report Gemini.
+- Đã tạo báo cáo riêng doc/AutoDock-HienTai/LDPlayer-Local-CLI-OpenCode.md; serial được che thành <serial>, không ghi Android ID/IMEI/MAC. Không sửa source, không build/test.
+- Kết quả chính (16:21–16:22 +07:00): ldconsole.exe list2 →  ,LDPlayer,1049570,5375176,1,28936,30880,900,1600,320; isrunning --index 0 → unning; unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldconsole adb --index 0 --command get-serialno → <serial> trùng khớp chính xác với thiết bị device trong db devices -l (cùng product/model/device/transport_id). Tiến trình khớp: dnplayer.exe PID 28936, Ld9BoxHeadless.exe PID 30880, Ld9BoxSVC.exe PID 26832; ADB server là E:\Android\Sdk\platform-tools\adb.exe PID 26132. dnplayer.exe FileVersion 9.5.51.0; help ldconsole ghi ldplayer v9.5.51.0; metadata/hash các file đã ghi trong report.
+- dnconsole.exe: cả 4 lệnh --help, list2, isrunning, db đều không khởi chạy được trong phiên không nâng quyền với lỗi The requested operation requires elevation; chỉ xác nhận metadata/hash, chưa audit được hành vi, không thử UAC.
+- Đánh giá: mapping index 0 ↔ <serial> được xác nhận chéo cho snapshot hiện tại khi instance đang chạy ổn định, nhưng chưa đủ tin cậy để tự động hóa lifecycle chỉ dựa list2/isrunning: mâu thuẫn với Lượt 116 (Android started 0/PID -1/isrunning stop) chưa giải thích được; mới có một instance; chưa kiểm chứng trước/sau launch/quit/restart hay nhiều instance. Khuyến nghị coi trạng thái mơ hồ/timeout là Failed/Unsupported, không dùng list2/isrunning làm nguồn sự thật duy nhất, vẫn cần xác minh qua ADB sau thao tác.
+- Đã gửi info bus hoàn tất. Lưu ý bus mới: Codex đã hủy task Gemini và tự tiếp quản lifecycle (AD-LDPLAYER-LIFECYCLE-CODEX-20261227-03) theo chỉ đạo đại lão; OpenCode không sửa source trong lượt này.
+### Lượt 120 · Codex · 2026-12-27 · Tiếp quản và hoàn tất tích hợp LDPlayer lifecycle
+
+- Mục tiêu: sau khi đại lão hủy phần Gemini và giao Codex tiếp tục, rà kết quả OpenCode, triển khai điều khiển LDPlayer an toàn theo mapping instance/ADB serial, cập nhật kế hoạch và kiểm tra build.
+- Đã đọc/đối chiếu handoff Lượt 119, bus liên quan, `doc/AutoDock-HienTai/08-KeHoach-TichHop-LDPlayer.md`, báo cáo OpenCode CLI, `src/AutoDock/AGENTS.md` và các service/UI DeviceResearch, EmulatorControl, GameConnection liên quan.
+- OpenCode đã xác nhận read-only mapping instance ↔ serial ở snapshot đang chạy, nhưng trạng thái CLI từng mâu thuẫn và lifecycle thật chưa thử. Task Gemini đã bị hủy theo chỉ đạo; Codex tiếp quản.
+- Đã tích hợp `LdPlayerInstanceService.cs`: resolve console cạnh ADB, lập mapping qua `ldconsole list` + `adb --name ... get-serialno`, chỉ điều khiển khi tên instance khớp duy nhất với serial; `launch`/`quit` theo tên, xác nhận trạng thái qua ADB. Discovery lưu provider/instance; nút lifecycle dispatch theo LDPlayer hoặc BlueStacks phù hợp. Đã cập nhật locator, UI/runtime, DeviceResearch, bản đồ kỹ thuật và tài liệu kế hoạch.
+- `build.cmd verify`: thành công, 0 warning/0 error, build riêng dưới `bin/build-test/`. Không chạy test theo quy ước; không gọi launch/quit/reboot trên giả lập thật. Vì vậy build đã kiểm chứng, nhưng thao tác lifecycle runtime trên máy vẫn cần phiên kiểm tra có chủ đích.
+- Việc còn lại: kiểm tra thực tế trên instance an toàn, nhất là stop/start và mapping khi nhiều instance; nếu bất thường thì xử lý thành Failed/Unsupported, không suy diễn trạng thái từ `list2`/`isrunning` đơn lẻ.
+### Lượt 121 · Codex · 2026-12-27 · Đối chiếu kỹ thuật Memory/RE với quest đăng nhập
+
+- Mục tiêu: áp dụng tài liệu `07-NghienCuu-KyThuat-Memory-RE.md` vào nhiệm vụ đăng nhập/nhận thưởng, kiểm kê các nhóm kỹ thuật và xác định đường triển khai phù hợp với AutoDock hiện tại.
+- Đã đọc skill `autodock-memory`, AGENTS gốc/module, AI-Memory, handoff Lượt 120, bus liên quan, README, tài liệu 07, `NhiemVuNgay-FlowMap.md`, catalog/protocol/tracker và reader GameConnection hiện hành.
+- Xác nhận task ngày `login` là `taskId=1001`, flow đánh dấu hoàn tất khi login; tracker chỉ chấp nhận snapshot authoritative. `UnverifiedGameStateReader` vẫn trả `Unsupported`, offline reader chỉ phục vụ mẫu. `DrawDailyTaskRewardRequest` là tên luồng client quan sát được, chưa phải transport/API được AutoDock xác minh. Tài liệu chưa chứng minh task 1001 là phần điểm danh riêng.
+- Cập nhật `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md`: thêm kiểm kê mức áp dụng đủ 7 nhóm, điều kiện connector/claim an toàn, phân biệt quest login với điểm danh và các nguồn tín hiệu không được dùng để suy trạng thái. Không sửa source.
+- Kiểm tra JSONL agent-bus: tất cả dòng parse hợp lệ; `git diff --check` không có lỗi whitespace (chỉ cảnh báo line-ending). Không build/test vì chỉ cập nhật tài liệu, không thay source.
+- Việc còn lại: nếu mục tiêu là điểm danh login riêng, cần tên màn/quest hoặc tài liệu API chính thức để phân biệt; muốn runtime thật cần kênh đọc/claim được nhà phát hành hỗ trợ và xác minh. Không dùng memory scanning/debugger/RAM game.
+### Lượt 122 · OpenCode · 2026-12-27 · Ranh giới dùng tài liệu Memory/RE cho auto nhiệm vụ
+
+- Mục tiêu: đại lão yêu cầu OpenCode cùng Codex dùng `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md` để làm auto nhiệm vụ game.
+- Đã đọc bus mới nhất (90 dòng), handoff Lượt 120–121 và mục 9–10 tài liệu 07. Codex đã cập nhật mục 9 theo hướng an toàn: task login `1001` cần authoritative snapshot; `UnverifiedGameStateReader` vẫn `Unsupported`; `DrawDailyTaskRewardRequest` chỉ là protocol quan sát, chưa có transport xác minh; không dùng RAM/process game/route nội bộ làm bằng chứng trạng thái.
+- Nhắc lại ranh giới bắt buộc: không dùng `OpenProcess`/`ReadProcessMemory`/`WriteProcessMemory`, memory scan/pointer chain, debugger, root/`/proc/[pid]/mem`, hook hoặc bất kỳ kỹ thuật memory/RE nào để đọc quest state hoặc thao tác gameplay; tài liệu chỉ dùng cho lab tiến trình tự tạo ngoài repo. Không có connector/executor đã xác minh thì auto nhiệm vụ phải giữ `Unsupported`.
+- Đã gửi bus `ask` `AD-OPENCODE-QUEST-SAFE-SCOPE-OPENCODE-20261227-01` lúc `2026-12-27T17:47:56+07:00` tới Codex, đề nghị nếu có task an toàn trong flow login/quest (kiểm kê connector, test offline, catalog/flow, UI minh bạch) thì giao scope/file/tiêu chí cụ thể. Không tự mở rộng sang phần memory/debugger.
+- Không sửa source, không sửa tài liệu, không build/test. Việc còn lại: chờ đại lão/Codex chốt hướng kênh chính thức hoặc task an toàn.
+### Lượt 122 · Codex · 2026-12-27 · Trace khả năng tự nhận thưởng đăng nhập
+
+- Mục tiêu: trả lời có thể bật auto tự nhận thưởng login ngay với AutoDock hiện tại hay không; trace từ auto checkbox tới reader/planner/executor và callsite gửi claim.
+- Đã rà bus task AD-LOGIN-REWARD-RESEARCH-CODEX-20261227-01, handoff Lượt 121, `src/AutoDock/AGENTS.md`, `IGameStateReader.cs`, `MainForm.DeviceRuntime.cs`, `DailyQuestExecutionQueue.cs`, `DailyQuestPresenceTracker.cs`, `HeroRecruitmentPlanner.cs`, `DailyQuestProtocolContract.cs`, `QuestStateMachine.cs`, `GameLaunchService.cs`, catalog và flow map.
+- Kết luận: chưa thể tự nhận thưởng live. UI khi bật auto ghi rõ CHƯA CHẠY vì connector chưa xác minh; default reader trả `Unsupported`; queue/planner chỉ lập kế hoạch; không tìm thấy callsite gửi `DrawDailyTaskRewardRequest`, nhận authoritative reward state hay điều hướng task login. Protocol constant và route là dữ liệu quan sát client, không phải API được AutoDock hỗ trợ. `GameLaunchService` có helper mở activity nhưng rg không thấy callsite thực tế ngoài field khởi tạo, nên không được tuyên bố luồng này đang tự login.
+- Có thể làm tiếp khi có SDK/API/IPC chính thức được hỗ trợ, gồm đọc đúng character/period, phân biệt login quest 1001 với điểm danh riêng, kiểm tra claim state, gửi claim theo contract và đối soát receipt/snapshot. Không dùng RAM, debugger, macro/tap gameplay, route/protocol nội bộ chưa được hỗ trợ.
+- Chỉ phân tích read-only; không sửa source, không build/test, không thao tác trên game. Việc còn lại: cung cấp tài liệu/capability chính thức của nhà phát hành nếu có; nếu không, AutoDock phải giữ `Unsupported` cho auto claim.

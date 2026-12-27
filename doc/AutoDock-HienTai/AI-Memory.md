@@ -5,6 +5,7 @@ Mục lục ngắn để khôi phục ngữ cảnh mà không nạp toàn bộ l
 ## Trạng thái đã biết
 
 - Ứng dụng hiện hành là WinForms .NET 10 tại `src/AutoDock/AutoDock.csproj`; cấu trúc chuẩn nằm dưới `src/AutoDock/<Module>/`.
+- EmulatorControl có adapter BlueStacks và LDPlayer. LDPlayer ADB được dò qua registry/XuanZhi và thư mục cài đặt; `LdPlayerInstanceService` map duy nhất `ldconsole list` + `adb --name ... get-serialno`, rồi xác nhận lifecycle qua ADB. Build verify đã đạt; chưa chạy mở/tắt thật trên instance người dùng.
 - Ưu tiên sản phẩm là lưu danh sách giả lập ADB bền vững, giữ bố cục UI hiện có.
 - Chưa có connector/executor game đã xác minh. Reader chưa xác minh phải trả `Unsupported`; fixture ngoại tuyến không phải trạng thái thật.
 - ADB chỉ dùng kết nối/khám phá. Không dùng macro, tọa độ, OCR, ảnh/pixel, UI-tree hay đọc RAM cho trạng thái quest/gameplay. Chỉ giữ ngoại lệ hẹp đã ghi trong `AGENTS.md`.

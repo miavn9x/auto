@@ -53,10 +53,15 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
                 record.IdentityValue = observation.IdentityValue;
             }
             record.DisplayName = observation.DisplayName;
+            record.EmulatorProvider = observation.EmulatorProvider;
             record.Serials = observation.Serials;
             record.LastKnownState = observation.State;
             if (observation.State == "ONLINE") record.Game = observation.Game;
-            record.BlueStacksInstanceName = observation.BlueStacksInstanceName ?? record.BlueStacksInstanceName;
+            // Discovery is authoritative: if this serial no longer maps to a unique
+            // BlueStacks instance, discard the stale mapping so lifecycle actions
+            // cannot target an old instance after switching emulator providers.
+            record.BlueStacksInstanceName = observation.BlueStacksInstanceName;
+            record.LdPlayerInstanceName = observation.LdPlayerInstanceName;
             record.LastSeenUtc = DateTimeOffset.UtcNow;
             record.IsPresent = true;
         }

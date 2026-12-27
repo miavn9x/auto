@@ -28,6 +28,7 @@ internal sealed partial class MainForm : Form
     private readonly Label activeDeviceBadge = new();
     private readonly ToolTip toolTip = new();
     private readonly BlueStacksInstanceService blueStacksInstances = new();
+    private readonly LdPlayerInstanceService ldPlayerInstances = new(AdbPath);
     private readonly GameRuntimeMonitor gameRuntimeMonitor = new(AdbPath);
     private readonly GameLaunchService gameLauncher = new(AdbPath);
     private readonly GameEventBannerService gameEventBannerService = new(AdbPath);

@@ -147,18 +147,7 @@ internal sealed partial class MainForm
 
     private async Task StartEmulatorAsync(DeviceRow row)
     {
-        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
-        var serial = row.CurrentSerial;
-        EmulatorCommandResult result;
-        if (serial is null)
-        {
-            result = blueStacksInstances.Start(row.Profile.BlueStacksInstanceName);
-        }
-        else
-        {
-            result = await deviceOperations.EnqueueAsync(serial, () =>
-                Task.FromResult(blueStacksInstances.Start(row.Profile.BlueStacksInstanceName)));
-        }
+        var result = await StartEmulatorInstanceAsync(row);
         AddLog(result.Message, row);
         if (result.Succeeded && row.Selected) startRequestedKeys.Add(row.Key);
         if (result.Succeeded) await RefreshDevicesAsync();
@@ -175,26 +164,16 @@ internal sealed partial class MainForm
             startRequestedKeys.Remove(row.Key);
             CancelAccountConflictRestart(row);
         }
-        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         deviceListPanel.Invalidate();
-        var serial = row.CurrentSerial;
-        var result = serial is null
-            ? await blueStacksInstances.StopAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials)
-            : await deviceOperations.EnqueueAsync(serial,
-                () => blueStacksInstances.StopAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials));
+        var result = await StopEmulatorInstanceAsync(row);
         AddLog(result.Message, row);
         if (result.Succeeded) await RefreshDevicesAsync();
     }
 
     private async Task RestartEmulatorAsync(DeviceRow row)
     {
-        row.Profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         if (row.Selected) startRequestedKeys.Add(row.Key);
-        var serial = row.CurrentSerial;
-        var result = serial is null
-            ? await blueStacksInstances.RestartAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials)
-            : await deviceOperations.EnqueueAsync(serial,
-                () => blueStacksInstances.RestartAsync(row.Profile.BlueStacksInstanceName, row.Profile.Serials));
+        var result = await RestartEmulatorInstanceAsync(row);
         AddLog(result.Message, row);
         if (!result.Succeeded) startRequestedKeys.Remove(row.Key);
         if (result.Succeeded) await RefreshDevicesAsync();
