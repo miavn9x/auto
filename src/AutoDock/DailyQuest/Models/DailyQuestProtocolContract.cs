@@ -6,6 +6,7 @@ public static class DailyQuestProtocolContract
     public const string InitialStateRequest = "DailyTaskInfoRequest";
     public const string InitialStateResponse = "DailyTaskInfoResponse";
     public const string RewardRequest = "DrawDailyTaskRewardRequest";
+    public const string RewardResponse = "DrawDailyTaskRewardResponse";
     public const string TaskUpdatedEvent = "SCDailyTaskUpdate";
     public const string DailyResetEvent = "SCDailyTaskReset";
     public const string WeeklyResetEvent = "SCDailyWeeklyReset";

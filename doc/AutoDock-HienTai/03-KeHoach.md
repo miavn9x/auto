@@ -1,40 +1,40 @@
-# 03 · Kế hoạch triển khai và cổng kiểm chứng
+﻿# 03 · Kế hoạch triển khai và cổng kiểm chứng
 
-## Gate 0 · Chốt kênh được hỗ trợ
+## Trạng thái mở đầu
 
-Trước code connector nghiệp vụ, xin KAN xác nhận có API/SDK/intent/debug build/test environment để đọc quest state và gửi semantic action hay không, điều khoản sử dụng, định danh nhân vật/kỳ, giới hạn tần suất và cách đối soát. Chưa có yêu cầu nào được gửi ra ngoài.
+Thiết bị/giả lập, cấu hình activity và service lập kế hoạch quest đã có. Chưa có game live reader/executor; `UnverifiedGameStateReader` trả `Unsupported`. Bundle Cocos 1.2.4 xác định flow static task 1001 nhưng chưa chứng minh live state, invocation an toàn hoặc server readback.
 
-ADB-only smoke check được giới hạn ở `devices`, package/version, foreground/process và độ ổn định kết nối. Không thử vượt sandbox/HTProtect, không đọc RAM, không hook/patch, không capture/OCR.
+## Gate 0 · Scope và bằng chứng
 
-**Gate đạt:** có tài liệu/hỗ trợ hoặc môi trường thử được cho phép, quyền đọc đúng snapshot khi bảng đóng và một action semantic kiểm thử không gây hại. Nếu không đạt, giữ app ở trạng thái monitoring unsupported; không dựng bộ đọc giả bằng macro/ảnh.
+- Task runtime duy nhất được chỉ định: `1001`, package `com.thegioinuoc.vn`, LDPlayer.
+- Dùng static client facts làm giả thuyết định vị; không gọi chúng là public API hoặc live capability.
+- Không lấy credential/session token, bypass anti-cheat/anti-tamper, hoặc dùng screenshot/OCR/tọa độ/UI-tree/macro.
+- Nếu attach/invoke gây crash hoặc cần né bảo vệ, dừng và giữ `Unsupported`.
 
-## Gate 1 · Device/session
+**Đạt:** có đường đọc/invoke trong scope không vượt ranh giới và có server readback. Chưa đạt thì không nối executor.
 
-Viết ADB adapter chỉ cho khám phá và diagnostics. Thử 1 giả lập trước, rồi nhiều giả lập; serial luôn explicit. Connector phải trả đúng server/character/session/period. Thử disconnect, đổi nhân vật, restart game và version mismatch.
+## Gate 1 · Snapshot task 1001
 
-## Gate 2 · Read-only quest tracking
+Xác minh authoritative presence, progress/target, claim state và reset period. Gắn đúng phiên/nhân vật bằng metadata không nhạy cảm; thử stale/reconnect/version mismatch. Client cache hoặc lần thấy task trong UI không đủ.
 
-Gắn adapter được hỗ trợ vào `IGameStateReader`. Nạp snapshot atomic, validate schema/freshness/sequence. Kiểm chứng cold start với bảng đóng, cùng một read không đổi, rồi một tiến độ đổi thật do người dùng làm; so sánh sau cùng với game UI chỉ để đối chứng. Không ghi vào game.
+**Đạt:** snapshot ổn định, cùng kỳ và đối chiếu được thay đổi theo server. Không quét UI để thay nguồn state.
 
-## Gate 3 · UI theo dữ liệu thật
+## Gate 2 · Claim thử có đối soát
 
-Nối dashboard với session coordinator. Mỗi character có status, kỳ, last update, số nhiệm vụ, completed, claim state, lỗi và lý do dừng. Fixture phải có nhãn “ngoại tuyến”. Không tạo nút chạy/claim có hiệu lực trước khi capability được cấp.
+Chỉ khi Gate 1 đạt và server xác nhận task đủ điều kiện/chưa claim: gửi tối đa một request task 1001. Phân biệt transport ACK với kết quả; response chỉ có activity hoặc mơ hồ thì đọc lại task state. Mất response thành `UnknownOutcome`; không retry trước khi đối soát.
 
-## Gate 4 · Journal và một action miễn phí
+**Đạt:** lưu pre-state, request correlation, server result và readback; không suy thành công từ client flag.
 
-Chỉ sau khi Gate 2 đạt: thêm SQLite intent journal, unique business key, unknown outcome, recovery và semantic executor. Kiểm thử mất phản hồi trước/sau server apply, crash, duplicate, đổi kỳ, mất session, phí unknown. Thử đúng một action miễn phí trong môi trường được phép; không dùng account chính để thử hành động mất phí.
+## Gate 3 · Tích hợp sản phẩm
 
-## Gate 5 · Mở rộng
+Sau khi hai gate đạt mới thiết kế adapter `GameConnection`, session coordinator, journal và UI status. UI phải hiển thị source/time/reason, giữ `Unsupported` khi adapter không khả dụng, không coi checkbox là lệnh chạy.
 
-Đo một session trước, sau đó 2, rồi tối đa cấu hình cần thiết. Báo p50/p95, freshness, lỗi, CPU/RAM, hàng đợi. Không gọi “nhanh hơn 360Auto” nếu không có benchmark cùng game, cùng nhiệm vụ và điều kiện. Mục tiêu p95 trong tài liệu cũ là ngưỡng thử đề xuất, không phải số đã đạt.
+## Gate 4 · Mở rộng
 
-## Checklist phát hành
+Task 1002–1017 và mục không có task ID chưa được mở runtime theo suy luận từ static map. Cần chỉ dẫn scope riêng hoặc hợp đồng được hỗ trợ, cùng policy phí/đối soát từng task.
 
-- `dotnet build AutoDock.slnx -c Release --nologo` sạch; chạy tests suite.
-- `bin/AutoDock.exe` được build từ `src/AutoDock/AutoDock.csproj`.
-- Test runner nằm trong `bin/tests/`; bản portable một file nằm tại `bin/portable/AutoDock.exe`. Toàn bộ output build cuối cùng tập trung dưới `bin/`.
-- Không có reference compile tới `Legacy`; không có macro/OCR/capture/input coordinate trong v2.
-- UI nêu rõ capability thật hay unsupported, data source và timestamp.
-- Tài liệu cũ được đánh dấu lịch sử hoặc link tới bộ này; không còn hướng dẫn người dùng build từ path cũ.
-- Không phát hành tuyên bố “đọc đủ nhiệm vụ khi bảng đóng” cho đến khi Gate 2 có biên bản đạt.
+## Kiểm tra dự án
 
+- Khi cần xác minh code, `build.cmd verify` build vào `bin/build-test/`; chỉ chạy test khi được yêu cầu hoặc cần thiết cho thay đổi.
+- Bản dùng thật `bin/AutoDock.exe`; không ghi đè khi app đang mở.
+- Build/test pass, fixture, bundle static và cờ client không chứng minh live capability.

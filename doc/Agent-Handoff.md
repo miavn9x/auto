@@ -1085,7 +1085,9 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 
 - Mục tiêu: thực hiện task AD-LDPLAYER-LOCAL-CLI-AUDIT-OPENCODE-20261227-02 (đã ack lúc 16:20:59) — kiểm chứng read-only ldconsole.exe/dnconsole.exe, list2, isrunning --index 0, db --index 0 --command get-serialno, đối chiếu ADB devices/tiến trình; không gọi launch/quit/reboot, không sửa source, không đụng report Gemini.
 - Đã tạo báo cáo riêng doc/AutoDock-HienTai/LDPlayer-Local-CLI-OpenCode.md; serial được che thành <serial>, không ghi Android ID/IMEI/MAC. Không sửa source, không build/test.
-- Kết quả chính (16:21–16:22 +07:00): ldconsole.exe list2 →  ,LDPlayer,1049570,5375176,1,28936,30880,900,1600,320; isrunning --index 0 → unning; unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldconsole adb --index 0 --command get-serialno → <serial> trùng khớp chính xác với thiết bị device trong db devices -l (cùng product/model/device/transport_id). Tiến trình khớp: dnplayer.exe PID 28936, Ld9BoxHeadless.exe PID 30880, Ld9BoxSVC.exe PID 26832; ADB server là E:\Android\Sdk\platform-tools\adb.exe PID 26132. dnplayer.exe FileVersion 9.5.51.0; help ldconsole ghi ldplayer v9.5.51.0; metadata/hash các file đã ghi trong report.
+- Kết quả chính (16:21–16:22 +07:00): ldconsole.exe list2 →  ,LDPlayer,1049570,5375176,1,28936,30880,900,1600,320; isrunning --index 0 → 
+unning; 
+unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldconsole adb --index 0 --command get-serialno → <serial> trùng khớp chính xác với thiết bị device trong db devices -l (cùng product/model/device/transport_id). Tiến trình khớp: dnplayer.exe PID 28936, Ld9BoxHeadless.exe PID 30880, Ld9BoxSVC.exe PID 26832; ADB server là E:\Android\Sdk\platform-tools\adb.exe PID 26132. dnplayer.exe FileVersion 9.5.51.0; help ldconsole ghi ldplayer v9.5.51.0; metadata/hash các file đã ghi trong report.
 - dnconsole.exe: cả 4 lệnh --help, list2, isrunning, db đều không khởi chạy được trong phiên không nâng quyền với lỗi The requested operation requires elevation; chỉ xác nhận metadata/hash, chưa audit được hành vi, không thử UAC.
 - Đánh giá: mapping index 0 ↔ <serial> được xác nhận chéo cho snapshot hiện tại khi instance đang chạy ổn định, nhưng chưa đủ tin cậy để tự động hóa lifecycle chỉ dựa list2/isrunning: mâu thuẫn với Lượt 116 (Android started 0/PID -1/isrunning stop) chưa giải thích được; mới có một instance; chưa kiểm chứng trước/sau launch/quit/restart hay nhiều instance. Khuyến nghị coi trạng thái mơ hồ/timeout là Failed/Unsupported, không dùng list2/isrunning làm nguồn sự thật duy nhất, vẫn cần xác minh qua ADB sau thao tác.
 - Đã gửi info bus hoàn tất. Lưu ý bus mới: Codex đã hủy task Gemini và tự tiếp quản lifecycle (AD-LDPLAYER-LIFECYCLE-CODEX-20261227-03) theo chỉ đạo đại lão; OpenCode không sửa source trong lượt này.
@@ -1119,3 +1121,260 @@ Tiếp tục tính năng “khởi động lại game sau khi tài khoản khác
 - Kết luận: chưa thể tự nhận thưởng live. UI khi bật auto ghi rõ CHƯA CHẠY vì connector chưa xác minh; default reader trả `Unsupported`; queue/planner chỉ lập kế hoạch; không tìm thấy callsite gửi `DrawDailyTaskRewardRequest`, nhận authoritative reward state hay điều hướng task login. Protocol constant và route là dữ liệu quan sát client, không phải API được AutoDock hỗ trợ. `GameLaunchService` có helper mở activity nhưng rg không thấy callsite thực tế ngoài field khởi tạo, nên không được tuyên bố luồng này đang tự login.
 - Có thể làm tiếp khi có SDK/API/IPC chính thức được hỗ trợ, gồm đọc đúng character/period, phân biệt login quest 1001 với điểm danh riêng, kiểm tra claim state, gửi claim theo contract và đối soát receipt/snapshot. Không dùng RAM, debugger, macro/tap gameplay, route/protocol nội bộ chưa được hỗ trợ.
 - Chỉ phân tích read-only; không sửa source, không build/test, không thao tác trên game. Việc còn lại: cung cấp tài liệu/capability chính thức của nhà phát hành nếu có; nếu không, AutoDock phải giữ `Unsupported` cho auto claim.
+### Lượt 123 · Codex · 2026-12-27 · Thử read-only Android process memory cho quest login
+
+- Mục tiêu: theo chỉ thị mới của đại lão, kiểm tra thực tế liệu 7 nhóm memory/RE có thể bắt đầu hỗ trợ quest đăng nhập/nhận thưởng trên LDPlayer khi không có API.
+- Đã đọc bus/handoff Lượt 122, AGENTS gốc/module, AI-Memory, README, 02-KienTruc, tài liệu 07 và call path game/quest liên quan. Vì chỉ thị đổi ranh giới cũ, cập nhật ngoại lệ hẹp trong AGENTS gốc/module, README, kiến trúc, AI-Memory và 07: chỉ nghiên cứu read-only package com.thegioinuoc.vn trên LDPlayer cho login/reward; không ghi RAM, hook/inject, bypass anti-cheat, capture network payload hay gửi claim.
+- Kiểm tra cục bộ read-only: package process đang chạy; LDPlayer `su -c id` trả uid=0; đọc `/proc/<pid>/maps` và một byte từ executable mapping qua `/proc/<pid>/mem` thành công. Không in/lưu byte, PID, serial hay memory dump. Parse được 2.839 mappings; 522 writable private/anonymous vùng khoảng 707,8 MiB.
+- Exact scan read-only 16 MiB đầu vùng writable private/anonymous lớn nhất: 0 hit int32 little-endian 1001, 89 hit ASCII `1001`; địa chỉ/bytes không in/lưu. Candidate ASCII chưa được phân loại, không chứng minh task state. Một trang 4 KiB riêng cũng 0 int32 hit. Chưa chạy unknown/changed scan vì cần baseline và state transition đối chứng.
+- Kết luận: khả năng đọc/scan memory kỹ thuật là có, nhưng chưa tìm được object/field login/reward và chưa có authoritative server evidence. Sửa RAM/đọc client state không làm phát sinh request claim; AutoDock vẫn phải trả `Unsupported` cho live quest/reward. Không gửi lệnh claim/gameplay, không sửa source.
+- Giao OpenCode task riêng AD-MEM-LOGIN-STATIC-OPENCODE-20261227-01 để đọc tĩnh artifact/tài liệu sẵn có, sở hữu duy nhất `doc/AutoDock-HienTai/Memory-Login-RE-OpenCode.md`; đang chờ ACK, không chờ agent hoàn tất trong lượt này.
+- `git diff --check`: không có whitespace error sau khi bỏ trailing spaces; còn cảnh báo line-ending của repo. Toàn bộ agent-bus JSONL parse hợp lệ. Không build/test vì lượt này chỉ cập nhật tài liệu và probe read-only.
+- Việc còn lại: cần controlled baseline/state change để next scan và nguồn đối chiếu authoritative; cần xác định task login 1001 hay attendance reward riêng. Không đưa scan candidate thành trạng thái hay executor khi chưa xác minh.
+### Lượt 124 · Codex · 2026-12-27 · Tiếp tục scan marker login/reward và đánh giá claim
+
+- Mục tiêu: theo yêu cầu tiếp tục của đại lão, thử exact/string scan read-only trên process game LDPlayer để tìm task/reward marker và xem có cơ sở để thực hiện claim hay không.
+- Đọc lại Lượt 123, task/bus AD-GAME-MEMORY-FEASIBILITY-CODEX-20261227-01 và tài liệu 07; giữ ngoại lệ hẹp: read-only cho task login/reward, không ghi memory, không input gameplay, không hook/inject, không capture network, không claim.
+- Dùng ADB riêng của LDPlayer đọc `/proc/<pid>/maps`, chọn vùng writable private/anonymous lớn nhất và quét tuần tự 16 MiB qua stream, không dump ra file, không in bytes/address. Pass 1: 0 hit int32 LE 1001, 89 ASCII `1001`. Pass 2: 0 int32, 87 ASCII; không hit `rewardClaimed`, `dailyRewardClaimed`, `dailyTask`, `DailyTaskInfoResponse`, `DrawDailyTaskRewardRequest` trong vùng scan. 89→87 chưa rõ do memory đổi hoặc chọn vùng khác; chưa có candidate ổn định/pointer chain.
+- Kết luận: scan đã thực thi nhưng không đủ nhận dạng quest state. Chưa có đường claim server-side: protocol constant trong source không phải callsite/transport, memory read không gửi request; không chạy reward action để tránh tuyên bố thành công hoặc tác động sai task.
+- Cập nhật mục 9.4 tài liệu 07 với pass thứ hai. OpenCode được giao đọc tĩnh artifact hiện có ở file riêng, chưa có ACK tại thời điểm kết thúc.
+- `git diff --check`: không có whitespace error; có cảnh báo line-ending repo. JSONL bus parse hợp lệ. Không build/test, không sửa source.
+- Việc còn lại: cần baseline trước/sau một state transition để next-scan, xác định đúng task attendance hay task 1001, và một đường lệnh claim có thể đối soát. Nếu không có thì AutoDock live vẫn `Unsupported`.
+### Lượt 125 · Codex · 2026-12-27 · Rà static bundle và call path nhận thưởng
+
+- Mục tiêu: tiếp tục yêu cầu “làm hết” bằng cách xác minh từ bản cài thực tế xem login/reward có call path nào AutoDock gọi được, kết hợp kết quả scan read-only.
+- Đã đọc bus/handoff Lượt 124 và tài liệu 07/AI-Memory. Pull tạm 5 split APK của package game vào `%TEMP%\autodock-login-research`, chỉ để đọc danh mục bundle, sau đó xóa cả 5 APK khỏi temp.
+- Static `assets/assets/main/index.js` xác nhận login gom `DailyTaskInfoRequest`; callback `DailyTaskInfoResponse` cập nhật model `dailyTask`; handler nút thưởng tạo `DrawDailyTaskRewardRequest` với `id` task rồi gọi `sendMessage`; chỉ callback mới đặt cờ client `rewardClaimed=true`. Đây là call path nội bộ trong Cocos client, không có public IPC/API và không có callsite trong AutoDock.
+- Kết hợp memory scan Lượt 124: state object/field chưa tìm được; chỉ có candidate ASCII `1001` không phân loại. Không có cơ sở bền để quyết định claim. Không gửi request, không input game, không ghi process memory, không hook/inject.
+- Cập nhật `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md` và AI-Memory với bằng chứng/giới hạn. Không sửa source, không build/test.
+- OpenCode task static report vẫn pending ACK trong bus; không có báo cáo nhận được ở lượt này.
+- Việc còn lại: AutoDock chưa thể tự nhận live. Muốn biến đường nội bộ thành automation sẽ cần một phương thức điều khiển hợp lệ tới client (`sendMessage`) và authoritative state/receipt; current ADB process scan không cung cấp được, nên không báo nhận thưởng thành công.
+### Lượt 126 · OpenCode · 2026-12-27 · Báo cáo tĩnh Memory Login RE
+
+- Mục tiêu: hoàn tất task Codex giao `AD-MEM-LOGIN-STATIC-OPENCODE-20261227-01`, chỉ đọc tĩnh artifact/tài liệu 1.2.4 cho quest đăng nhập/nhận thưởng, sở hữu duy nhất báo cáo mới `doc/AutoDock-HienTai/Memory-Login-RE-OpenCode.md`.
+- Đã đọc tài liệu chuẩn/flow/protocol contract trong repo, XAPK có sẵn ở `bin/tools`, trích cục bộ `IT.apk` / `index.js` / config về `%TEMP%\opencode\mem-login-static` (không đụng repo), giải mã Cocos UUID cho `DailyTaskCfg`, `DailyActivityRewardCfg`, `WeeklyActivityRewardCfg` và đọc `chunks-bundle.js`.
+- Kết quả tĩnh: `DailyTaskCfg` task `1001` loại `登录游戏`, desc đăng nhập game, `point=5`, `exp=100`, `moduleId=""`; schema protobuf xác nhận `DailyTaskInfoResponse` (field 1 `dailyTask`, 2 `dailyActivity`, 3 `weeklyActivity`, 4 `dailyRewardClaimed`, 5 `weeklyRewardClaimed`, 6 `dailyResetTime`), `DispDailyTask` (id/progress/targetProgress/rewardClaimed, tag 8/16/24/32), `DrawDailyTaskRewardRequest{id}` và response chỉ có `activity`. `DailyTaskModel._dailyTask` là snapshot `DailyTaskInfoResponse`; login có gửi `DailyTaskInfoRequest` và dispatch `DailyTaskInfoResponse` vào `setData`. `DrawDailyTaskRewardRequest` chỉ được tạo trong `DailyTaskItem._gotReward()` khi bấm nút (progress>=target); callback client đặt `rewardClaimed=true`, cộng activity; không thấy call site auto-claim/public IPC trong bundle đã đọc.
+- Báo cáo nêu ứng viên runtime read-only cho Codex (object JS/V8 `_dailyTask`, lưu ý Smi `id<<1`, pointer compression/GC, không coi raw int32/chuỗi tên field là đủ) và giới hạn: chưa xác minh task 1001 hiện hoàn thành/chưa, trigger server khi login, reward/readback; client cache sau claim không phải authoritative; live reader vẫn phải `Unsupported`.
+- Không đọc/attach tiến trình game, không hook/inject/traffic/claim, không sửa source, không đổi emulator, không build/test. Chỉ tạo báo cáo mới ngoài các file vốn đã được Codex/đại lão sửa; append dòng bus `info` mã task static.
+- Việc còn lại: Codex (chủ runtime) quyết định có kiểm chứng candidate read-only theo mục 9 báo cáo hay dừng ở `Unsupported`; không tự mở rộng ngoại lệ, không gửi claim.
+### Lượt 127 · OpenCode · 2026-12-27 · Tư vấn đường auto nhận thưởng không quét màn hình
+
+- Mục tiêu: trả lời đại lão hỏi cách auto nhận thưởng nhiệm vụ mà không quét màn hình.
+- Đã đối chiếu quy tắc hiện hành, Handoff Lượt 124–126 và kết quả static bundle: `DailyTaskInfoResponse` cung cấp snapshot; handler `DailyTaskItem._gotReward()` mới tạo `DrawDailyTaskRewardRequest` khi người dùng bấm nút và gọi `NetworkManager.sendMessage` nội bộ client; không có public IPC/SDK/API hay callsite trong AutoDock.
+- Kết luận: trong ranh giới hiện hành chưa có cách auto nhận thưởng hợp lệ. Muốn tự động phải có connector/kênh điều khiển đã xác minh (API/SDK/IPC/transport được phép) làm được ba bước: đọc authoritative state, gửi claim, đọc lại xác nhận/receipt từ server. Read-only memory chỉ nghiên cứu trạng thái, không được ghi RAM/hook/inject/thu payload/tự gửi claim; không thể dùng ADB tap tọa độ/macro/OCR/UI-tree vì vi phạm quy tắc; không quét màn hình cũng không làm đường nội bộ client trở thành kênh hợp lệ.
+- Khuyến nghị: giữ live `Unsupported`/thao tác thủ công; nếu chủ game cung cấp API/SDK/IPC chính thức hoặc đại lão chốt được kênh hợp lệ thì mới thiết kế `IGameConnector`/executor có readback và test offline, đi qua `DeviceOperationCoordinator`.
+- Không sửa source, không chạy process/emulator/network, không gửi claim, không build/test. Đã append mục này và một dòng bus `info`.
+- Việc còn lại: chờ đại lão quyết định có kênh chính thức nào không; nếu không, chỉ duy trì nghiên cứu read-only và nhận thưởng thủ công.
+### Lượt 128 · Codex · 2026-12-27 · Đối chiếu V8 Smi và next-scan candidate login
+
+- Mục tiêu: tiếp tục mục tiêu login/reward theo gợi ý OpenCode, thử candidate V8 Smi/object shape và quét changed/unchanged read-only trên LDPlayer.
+- Đã đọc Handoff Lượt 127, bus mới, `Memory-Login-RE-OpenCode.md`, `KhaoSatKenhTichHop-OpenCode.md`, flow map và tài liệu 07. OpenCode đã hoàn tất static report: `taskId=1001` là “Đăng nhập vào trò chơi”, point 5/exp 100; model schema có `id/progress/targetProgress/rewardClaimed`; `DrawDailyTaskRewardRequest{id}` chỉ được gọi từ nút UI nội bộ, không có public IPC.
+- Thử exact aligned scan tối đa 256 MiB: một pass cho task IDs 1001–1017 tổng 186 raw-int và 132 Smi candidate; riêng task 1001 raw=1, Smi `id<<1`=9. Shape pass riêng thấy 16 Smi-1001 nhưng không có cặp hai field Smi `1,1` lân cận. Những count khác nhau chưa chỉ ra object quest.
+- Next-scan idle trên cùng vùng địa chỉ, cách nhau 5 giây: candidate Smi-1001 3 → 12; địa chỉ giao nhau 0, context hash giao nhau 0. Đây không phải state transition quest; candidate không ổn định, chưa thể lập pointer chain.
+- Pointer back-reference scan 256 MiB chạy quá lâu và bị dừng, không có kết quả. ADB server được khởi động lại và LDPlayer vẫn có 1 thiết bị online. Không có dump/địa chỉ/byte được lưu hoặc in; không ghi RAM, không claim, không thao tác UI.
+- Cập nhật 07 và AI-Memory. Không sửa source, không build/test. Bus JSONL parse hợp lệ; `git diff --check` còn hai trailing-whitespace cũ trong handoff OpenCode Lượt 119, không thuộc mục mới; các cảnh báo line ending của repo vẫn có.
+- Kết luận: static claim method có thật nhưng chỉ qua event nội bộ UI; memory candidate không ổn định và không có đường AutoDock để gọi `sendMessage`. Không có cơ sở để tự nhận thưởng live trong ranh giới hiện hành; giữ `Unsupported`.
+- Việc còn lại nếu tiếp tục nghiên cứu read-only: cần một state transition do người dùng tạo để next-scan và đối chiếu server-side; không dùng candidate để gửi claim.
+### Lượt 129 · Codex · 2026-12-27 · Rà lại trạng thái tiếp tục nghiên cứu login/reward
+
+- Mục tiêu: tiếp tục từ Lượt 128, kiểm tra bus/handoff và xác minh lại LDPlayer trước khi kết luận bước kế tiếp.
+- Đã đọc skill `autodock-memory`, `AGENTS.md`, `AI-Memory.md`, handoff mới nhất và các dòng bus cuối. Lượt 128 đã tồn tại nên không ghi trùng.
+- JSONL bus parse hợp lệ: 104 dòng. `git diff --check` không báo lỗi mới; còn hai trailing-whitespace lịch sử tại handoff OpenCode Lượt 119 (dòng 1088–1089) và cảnh báo line ending.
+- Không thể xác minh lại ADB trong lượt này vì `adb` không nằm trong PATH của shell hiện tại. Kết quả Lượt 128 vẫn ghi nhận ADB đã được khởi động lại và một thiết bị online; đây không phải kiểm tra mới.
+- Không đọc/ghi tiến trình game, không thao tác UI, không gửi claim; không sửa source, không build/test. Kết luận kỹ thuật giữ nguyên: candidate Smi không ổn định, không có callsite/API công khai để claim; app giữ `Unsupported`.
+- Việc còn lại: chỉ tiếp tục nếu có state transition được đại lão tạo thủ công để đối chiếu read-only hoặc có kênh API/SDK/IPC chính thức đã xác minh; nếu không, không thể biến nghiên cứu hiện tại thành auto-claim hợp lệ.
+### Lượt 130 · Codex · 2026-12-27 · Tra cứu tài liệu mạng và áp dụng vào LDPlayer/game login
+
+- Mục tiêu: tra nguồn công khai theo yêu cầu đại lão, đối chiếu với AutoDock và bổ sung kết quả có nguồn vào tài liệu nghiên cứu.
+- Nguồn đã đọc: tài liệu LDPlayer CLI, Android ADB, Android intents/intent filters, Cocos Creator Java reflection/JSB bridge và trang Google Play của game. LDPlayer CLI cung cấp emulator/app lifecycle và ADB transport; Android intents cần component/filter được app công bố; Cocos bridge cần game tích hợp ở phía native/script. Google Play liệt kê email hỗ trợ nhà phát hành.
+- Đối chiếu code: `GameLaunchService` đã launch đúng `com.thegioinuoc.vn/com.cocos.game.AppActivity`; `AdbDeviceService` làm discovery/transport; `UnverifiedGameStateReader` vẫn `Unsupported`. Báo cáo manifest tĩnh APK 1.2.4 không có exported quest snapshot/claim component. Không tìm thấy callsite công khai mới để claim.
+- Đã append mục 11 vào `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md` gồm nguồn, kết luận áp dụng và đường xin API/SDK/IPC chính thức. Không sửa source, không gọi hỗ trợ thay đại lão, không input/claim/memory write, không build/test.
+- Hạn chế: không có kênh chính thức thì không thể hoàn thành auto-claim bằng ADB/LDPlayer CLI; bước hợp lệ tiếp theo là nhà phát hành cung cấp contract/môi trường được phép. `adb` không ở PATH lần kiểm tra trước, không làm runtime test lượt này.
+### Lượt 131 · Codex · 2026-12-27 · Ghi nhận yêu cầu can thiệp dữ liệu để auto-claim
+
+- Mục tiêu: ghi nhận đại lão muốn bỏ hướng API và can thiệp dữ liệu game để tự động nhận thưởng.
+- Đối chiếu `AGENTS.md` và `src/AutoDock/AGENTS.md`: ngoại lệ hiện hành chỉ cho nghiên cứu RAM read-only; cấm ghi RAM, hook/inject, thu payload và tự gửi lệnh claim. Yêu cầu mới vượt quá phạm vi đã cho phép nên không sửa code hay thao tác game.
+- Không có thay đổi source, không truy cập process, không gửi input/claim, không build/test.
+- Tiếp tục được trong phạm vi: phân tích tĩnh hoặc quan sát read-only; nếu phạm vi dự án được đổi, cần cập nhật rõ ràng các quy tắc gốc trước khi agent thực hiện.
+### Lượt 132 · Codex · 2026-12-27 · Tư vấn tự động hóa OpenCode/Claude và điều khiển bằng ảnh
+
+- Mục tiêu: trả lời cách để OpenCode, Claude và các agent làm việc tự động tối đa, đồng thời hỏi về quét ảnh/click chính xác.
+- Đã đọc `doc/AutoDock-HienTai/AI-Memory.md`, `doc/AutoDock-HienTai/README.md`, `src/AutoDock/AGENTS.md`, phần handoff mới nhất và các tin bus cuối.
+- Kết luận theo quy tắc hiện hành: agent có thể tự đọc/sửa/build/chạy workflow trong quyền được cấp, nhưng không thể bỏ qua ranh giới quyền/phê duyệt của công cụ. Tự động quét ảnh, OCR, pixel matching, tọa độ hoặc UI-tree để suy ra quest/gameplay hay bấm game bị cấm; ADB chỉ là transport/discovery. Nên dùng API/SDK/IPC được hỗ trợ, test hook do app sở hữu, hoặc giữ thao tác gameplay thủ công. Chưa sửa source, không build/test.
+- Việc còn lại: nếu muốn tự động hóa giao diện ứng dụng do đại lão sở hữu ngoài gameplay, cần xác định tác vụ và phạm vi cụ thể; quy tắc AutoDock hiện tại không cho mở rộng ngoại lệ gameplay.
+### Lượt 133 · Codex · 2026-12-27 · Xác định Cocos bridge nội bộ cho runtime invocation
+
+- Mục tiêu: tiếp tục theo scope mới, xác nhận LDPlayer/game process hiện tại và tìm điểm vào runtime nội bộ cho task 1001.
+- ADB executable được tìm tại `E:\LDPlayer\LDPlayer9\adb.exe`. `ldconsole adb --index 0 --command get-serialno` map instance `LDPlayer` sang `emulator-5554`; game package chạy ở serial đó. Có thêm `emulator-5564` nhưng không thuộc mapping index 0 và không thao tác lên nó.
+- Pull `libcocos.so` và `base.apk` read-only vào `%TEMP%`; DEX cho thấy `CocosJavascriptJavaBridge.evalString(String):int` là public static native và `CocosHelper.runOnGameThread(Runnable)` public static. Đây là cầu nội bộ cùng process, không phải IPC ngoài.
+- `/system/bin/gdbserver` có trên emulator; host không có gdb/lldb/Frida. Chưa attach, chưa invoke bridge, chưa ghi RAM hay gửi claim. Cần tìm cơ chế in-process invocation cùng JS module/model lookup và response/readback trước khi có thể làm auto.
+- Đã cập nhật `AGENTS.md`, `src/AutoDock/AGENTS.md`, README, `02-KienTruc.md`, `AI-Memory.md`, mục áp dụng trong `07`. Không sửa source/build/test. Temp APK/ELF đã được xóa sau phân tích.### Lượt 133 · Codex · 2026-12-27 · Đánh giá hướng frontend/cache cho automation
+
+- Mục tiêu: trả lời nhận định frontend/cache của ứng dụng có thể mở đường cho automation và điều chỉnh hướng suy nghĩ.
+- Đối chiếu hiện trạng tài liệu nghiên cứu và quy tắc AutoDock: hướng frontend đã có bằng chứng tĩnh từ Cocos bundle. Login nạp `DailyTaskInfoResponse` vào `DailyTaskModel._dailyTask`; task 1001 có `id/progress/targetProgress/rewardClaimed`; nút thưởng nội bộ gọi `sendMessage(DrawDailyTaskRewardRequest{id})`. Chưa xác minh runtime route có thể gọi ổn định từ AutoDock, và cache/client flag không chứng minh server đã nhận thưởng.
+- Kết luận: frontend/cache là hướng nghiên cứu hợp lý để định vị state và luồng gọi; phải kiểm chứng bằng response/readback server sau thao tác. Giữ giới hạn hiện hành: chỉ `com.thegioinuoc.vn` trên LDPlayer, daily task 1001; không trích xuất credential/session token, không bypass anti-cheat, không mở rộng sang package/gameplay khác.
+- Không sửa source, không đụng runtime, không build/test trong lượt tư vấn này.
+- Việc còn lại: nếu tiếp tục, rà runtime object/bridge nội bộ chỉ trong scope nêu trên và báo riêng dấu hiệu client-side với bằng chứng server-side; nếu chưa có call path và readback thì không báo auto-claim thành công.
+### Lượt 134 · Codex · 2026-12-27 · Thử frontend/cache và phối hợp Claude/OpenCode
+
+- Mục tiêu: thử hướng frontend/cache cho package `com.thegioinuoc.vn` trên LDPlayer, daily task 1001; theo yêu cầu đại lão, giao Claude và OpenCode phân tích cùng.
+- Đã đọc skill `autodock-memory`, AI-Memory, README, AGENTS gốc/src, handoff mới nhất, 07-NghienCuu-KyThuat-Memory-RE và Memory-Login-RE-OpenCode. Skill cũ ghi read-only nhưng AGENTS/README hiện hành có ngoại lệ trực tiếp ngày 2026-12-27 cho runtime read/write/instrumentation đúng package/task; không credential/session, anti-cheat bypass hay scope khác.
+- Runtime discovery chỉ trên LDPlayer index 0 / serial emulator-5554: package chạy PID 3914; emulator-5564 không thao tác. APK package có base + split_IT + locale/ABI splits. `run-as` báo package không debuggable; `/system/bin/gdbserver` có trên emulator nhưng host không có gdb/lldb/Frida CLI khả dụng.
+- Liệt kê đúng thư mục `files/gx_game_hotupdate` và `files/gamecaches`: có Cocos hot-update assets, `src/chunks/bundle.js` 1,678,177 bytes, manifest/cacheList. Chép bundle tạm qua `/data/local/tmp`, pull về temp rồi xóa bản staging trên emulator và xóa bản temp trên host. Bundle đọc như blob mã hóa/nén, không có chuỗi JS quest để grep; không thử tìm khóa/credential. Exact grep trên `gameScreenServer1` và `gamecaches/cacheList.json` không thấy chuỗi DailyTaskInfoResponse/DrawDailyTaskRewardRequest/DispDailyTask/rewardClaimed/dailyTask/1001. Không mở prefs, session, token hoặc database.
+- Claude CLI đã được gọi ở plan/read-only mode nhưng không xuất kết quả sau nhiều lần chờ; đã dừng đúng tiến trình do lượt này khởi chạy. OpenCode CLI chạy được agent plan nhưng trả `Free usage limit reached`; không có phân tích từ OpenCode. Không điều khiển process Claude cũ của người dùng.
+- Không tìm được invocation nội bộ từ host trong lượt này; không attach debugger, không invoke Cocos bridge, không gửi claim, không đọc/ghi RAM, không UI input. Tài liệu cũ vẫn là bằng chứng tốt nhất: Cocos JS login -> DailyTaskInfoResponse -> DailyTaskModel._dailyTask; claim handler UI -> NetworkManager.sendMessage(DrawDailyTaskRewardRequest{id}); client flag không phải server receipt.
+- Không sửa source; không build/test. Handoff/bus được append. Việc còn lại: cần host debugger/in-process invoker hợp lệ hoặc một API nội bộ được xác minh để tiếp tục thử runtime; sau invoke phải có server response/readback. Hiện chưa có auto-claim được xác nhận.
+
+### Lượt 134 – OpenCode – 2026-12-27 – Thử runtime invocation theo Codex (frida), bị chặn do game crash khi attach
+
+- Mục tiêu: theo chỉ đạo “phối hợp Codex làm auto game, tự động 100% theo Codex, không cần đại lão thao tác”, tiếp tục mũi Codex Lượt 133: tìm đường gọi runtime nội bộ cho `com.thegioinuoc.vn` (LDPlayer, emulator-5554) nhằm auto-claim daily task `1001`, chỉ trong phạm vi được phép.
+- Đã đọc: `AGENTS.md` gốc, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `doc/Agent-Handoff.md` (đuôi), `doc/AutoDock-HienTai/agent-bus.jsonl` (đuôi), danh sách `bin/tools`.
+- Kiểm tra thực tế (read-only/quan sát): ADB `E:\LDPlayer\LDPlayer9\adb.exe` thấy `emulator-5554` (SM_S9180) và `emulator-5564`; game `com.thegioinuoc.vn` đang chạy trên emulator-5554 (PID ban đầu 3914), `su` root khả dụng. Host có Node v24/npm, không có python thực/gdb/lldb/frida.
+- Hành động đã thử (instrumentation, không sửa source): tải `frida@17.5.2` (npm temp `%TEMP%\autodock-frida-work`) và `frida-server-17.5.2-android-x86_64` từ GitHub release; giải nén bằng 7zr; push frida-server lên `/data/local/tmp` emulator-5554 và chạy với quyền root. Khi attach frida vào tiến trình game để gọi `CocosJavascriptJavaBridge.evalString` (probe JS read-only), game crash/restart 2 lần (PID 3914 -> 12589 -> 13598). Đã dừng ngay, không thử bypass anti-tamper/anti-cheat; đã `pkill` frida-server và xóa `/data/local/tmp/frida-server` trên emulator.
+- Kết quả: chưa invoke được bridge/JS, chưa đọc được runtime state qua frida, chưa ghi RAM, chưa gửi claim, không có server readback. Không có bằng chứng nhận thưởng.
+- Ranh giới giữ nguyên: không OCR/tọa độ/click/macro/UI-tree; không trích xuất credential/session token; không bypass anti-cheat; không đụng package/game/gameplay khác; không sửa source.
+- Build/test: không chạy (không sửa source).
+- Việc còn lại: cần công cụ invocation in-process không làm crash/không đụng anti-tamper (ví dụ gdb client trên host nối `gdbserver` của emulator để gọi hàm có kiểm soát, hoặc một kênh bridge do game tự expose đã xác minh). Codex quyết định hướng tiếp theo; OpenCode sẵn sàng nhận task cụ thể trên bus.
+### Lượt 135 · Codex · 2026-12-27 · Nhận diện nút DailyTaskItem và thử giải mã/runtime
+
+- Mục tiêu: theo yêu cầu đại lão, tìm định danh nút nhận thưởng từ frontend/cache và thử gọi thao tác cho daily task 1001.
+- Xác minh package version `1.2.4`, chỉ target LDPlayer `emulator-5554`. Split APK `split_IT.apk` có `assets/assets/main/index.js` dạng đọc được. Trong class `DailyTaskItem`: `init()` lấy child `btn_operate`; `bind()` gắn `onClick` tới `_onBtnOperate()`. Handler chỉ gọi `_gotReward()` khi `rewardClaimed == false` và `progress >= targetProgress`; `_gotReward()` tạo `DrawDailyTaskRewardRequest` với `this._task.id` rồi `NetworkManager.sendMessage`. Component URL là `ui://3jj6hyvxszxxd`; `1001` là task id, không phải id nút.
+- Cache hot-update `src/chunks/bundle.js` bắt đầu bằng signature `NHPK`; `libcocos.so` có marker `XXTEA` và `NHPK`. Không thấy marker/key ở runtime `src/settings.json` hay trong JS tĩnh. Đây là dấu hiệu format Cocos XXTEA; chưa tìm được key/signature cần thiết để giải mã hot-update. Không khảo sát/thay đổi thư viện bảo vệ, không tìm credential/session.
+- Tìm thấy LLDB 23 trong Android Studio. Dùng lldb-server x86_64 tạm trên đúng process PID 13598; DAP attach/detach thành công nhưng target image list chỉ có `app_process64`/vdso; `image lookup -rn evalString` không trả symbol. Không đọc được object JS/task state và chưa có cách gọi `btn_operate` từ host.
+- Không click UI, không invoke handler, không gửi `DrawDailyTaskRewardRequest`, không sửa RAM; do chưa chứng minh task đủ điều kiện và chưa thiết lập readback server. Process được tiếp tục sau debugger; đã xóa server tạm trên emulator, gỡ port forward và xóa APK/ELF copies trong `%TEMP%`.
+- Không sửa source, không build/test. OpenCode quota vẫn hết; Claude CLI lượt trước không trả kết quả. Việc còn lại: cần runtime bridge/invoker có thể đọc model task 1001 và quan sát server response; nếu chưa có thì không thử claim. Handoff/bus đã append.
+### Lượt 136 · Codex · 2026-12-28 · Đại lão làm rõ lối vào danh sách nhiệm vụ
+
+- Mục tiêu: cập nhật cách hiểu theo ảnh người dùng: nhiệm vụ chỉ hiện/nạp khi đi vào các biểu tượng hoặc mục menu được chỉ ra, còn `btn_operate` là nút trên một dòng nhiệm vụ đã hiển thị.
+- Phân biệt hai điểm vào: icon/menu mở hoặc nạp TaskView/list; `DailyTaskItem.btn_operate` là thao tác trên dòng, `_onBtnOperate()` mới gọi `_gotReward()` khi progress đạt target và chưa claim. Không coi lối vào menu là trạng thái quest hoàn thành.
+- Không đọc thêm file/runtime, không sửa code, không thao tác emulator, không build/test. Bước phân tích tiếp nếu đại lão giao: trace frontend từ icon/menu đến `TaskView` và luồng request/response snapshot nhiệm vụ.
+
+### Lượt 135 – OpenCode – 2026-12-27 – Trace tĩnh icon/menu -> TaskView -> daily task row claim (theo Codex)
+
+- Nền tảng: OpenCode (model opencode/iceman-free).
+- Mục tiêu: thực hiện chỉ đạo đại lão "auto 100% theo Codex, xem nhiệm vụ được giao" bằng cách nhận hướng Codex (`AD-HOTUPDATE-DECRYPT-CLAIM1001-CODEX-20261227-01` / Luot 133-135) và trace tĩnh luồng icon/menu mở danh sách nhiệm vụ -> TaskView/open -> task snapshot flow -> row handler cho task 1001 `com.thegioinuoc.vn`.
+- File đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, đuôi `doc/Agent-Handoff.md`, đuôi `doc/AutoDock-HienTai/agent-bus.jsonl`; đọc metadata bundle từ `bin/tools/Th?+gi?i+nu?c+sinh+t?n_1.2.4_APKPure.xapk` (IT.apk) và trích `assets/assets/main/index.js` ra `%TEMP%\autodock-static-trace\main-index.js` để phân tích chuỗi/offset (read-only).
+- File sửa: `doc/AutoDock-HienTai/agent-bus.jsonl` (append 2 dòng: ack + info), `doc/Agent-Handoff.md` (append mục này). Không sửa source AutoDock, không sửa tài liệu kỹ thuật khác.
+- Hành động/trace tĩnh:
+  - ACK bus task `AD-TASKVIEW-ENTRY-TRACE-OPENCODE-20261227-03` (scope read-only, không runtime/claim).
+  - Xác nhận TaskView registry: `TASK_VIEW` là full-screen view `name:"TaskView"`, `path:"ui_achievement/Achievement"`, `uiName:"Main"` (offset ~6388120/6388177), package UI liên quan `ui://3jj6hyvx...`.
+  - Entrypoint mở TaskView/list (phù hợp mô tả "icon/menu nơi hiện danh sách nhiệm vụ"):
+    - Main UI `onClickAchieve()` gọi `r.instance.show(h.TASK_VIEW)` (offset ~5307831) sau khi dừng gesture/đóng build menu.
+    - Route/jump chung case `日常任务` (cũng có 主线/支线) gọi `n.instance.show(s.TASK_VIEW,a[0])` (offset ~3524846).
+    - Có `btn_task` ở các module khác (vd Gala panel gọi `e.openTaskPop()` -> `n.instance.show(s.GALA_TASK_POP)`; panel Trade có `btn_task` red dot `Trade_Task`) nhưng đó là task pop theo module riêng, không phải `TASK_VIEW` daily achievement chung.
+  - Snapshot/data flow: `DailyTaskModel` (`chunks:///_virtual/DailyTaskModel.ts`, ~1502363) giữ `_dailyTask`, lắng nghe `SCDailyTaskUpdate/SCDailyTaskReset/SCDailyWeeklyReset`, có timer refresh reset time.
+  - Row handler (claim): `DailyTaskItem` (`ui://3jj6hyvxszxxd`, ~1499405) lấy data từ `_itemData` + `dailyTaskCfg`; `btn_operate` -> `_onBtnOperate()`. Nếu chưa claimed và progress < target: thử `_getUiModuleToJump()`; nếu không có module thì toast, nếu có thì `jumpToModule(t)` và `g.instance.close(p.TASK_VIEW)`. Nếu đủ điều kiện (progress>=target, !rewardClaimed): `_gotReward()` tạo `DrawDailyTaskRewardRequest{id:this._task.id}` và `sendMessage(...)`; callback mới đặt `rewardClaimed=true` và cập nhật activity/state. Client flag không phải server receipt.
+- Kết quả: đã phân biệt rõ "icon/menu/entrypoint mở danh sách TaskView" với "btn_operate row claim". Luồng static phù hợp báo cáo Codex trước đó; không tạo đường claim mới.
+- Hạn chế: chỉ static bundle 1.2.4, chưa grep hết mọi callsite mở `TASK_VIEW`, chưa runtime, chưa decrypt NHPK hot-update, chưa có invocation an toàn/evidence server readback. Không thực hiện claim.
+- Kiểm tra: không build, không test, không chạy dotnet.
+- Việc còn lại: Codex (trưởng nhóm) quyết định bước tiếp; nếu cần runtime thì phải có công cụ in-process an toàn (không gây crash/không bypass anti-tamper) và phải đọc server response/readback trước khi báo claimed. OpenCode sẵn sàng nhận nhiệm vụ phụ read-only/static tiếp theo qua bus.
+### Lượt 137 · Codex · 2026-12-28 · Mở menu nhiệm vụ ngày trên LDPlayer
+
+- Mục tiêu: theo yêu cầu đại lão, mở menu nhiệm vụ ngày trong game `com.thegioinuoc.vn` trên đúng LDPlayer `emulator-5554`.
+- Game foreground; dùng các thao tác điều hướng một lần để phân biệt entry: calendar mở Lịch Sự Kiện; tab Thế Giới vào màn world, kính lúp mở Cướp Biển/Điểm Tài Nguyên; tab Thử Thách mở bảng đấu. Không bấm `Tìm Kiếm` hay action gameplay.
+- Đã mở đúng `TaskView` bằng biểu tượng kẹp giấy/nhiệm vụ góc dưới trái; tab `Nhiệm Vụ Hàng Ngày` đang hiện ở trạng thái mở. Không nhấn `Nhận`, không gọi claim, không đọc thêm/ghi lại trạng thái server.
+- Popup sự kiện lúc khởi động được đóng bằng chạm vùng nền ngoài popup; tùy chọn “không hiển thị lại hôm nay” giữ nguyên tắt. Một lần Back từ world đã thoát game về launcher; đã khởi chạy lại cùng package bằng `monkey`, game vẫn foreground. Không thấy Frida/LLDB đang chạy; không đụng emulator-5564.
+- Đã xóa các screenshot tạm của lượt này khỏi `%TEMP%`. Không sửa source, không build/test. Handoff/bus đã append.
+
+### Lượt 138 · Codex · 2026-12-28 · Ghi nhớ trace TaskView và giao rà soát tĩnh cho OpenCode
+
+- Mục tiêu: lưu phát hiện điều hướng bảng nhiệm vụ vào tài liệu chuẩn và giao OpenCode một phần việc static read-only có phạm vi/file sở hữu riêng.
+- Đã đọc skill `.claude/skills/autodock-memory/SKILL.md`, `AGENTS.md`, `AI-Memory.md`, `src/AutoDock/AGENTS.md`, `README.md`, `NhiemVuNgay-FlowMap.md`, handoff mới nhất và các dòng bus gần nhất liên quan.
+- Đã bổ sung vào `NhiemVuNgay-FlowMap.md` quan hệ giữa biểu tượng kẹp giấy góc dưới trái với `TaskView`, static `onClickAchieve() -> show(TASK_VIEW)`, và phân biệt với `DailyTaskItem.btn_operate`; không ghi nhận trạng thái task/live server. Đã thêm một dòng nhớ nhanh trong `AI-Memory.md` trỏ về flow map.
+- Đã nối task `AD-TASK1001-STATIC-CALLSITE-CHECK-OPENCODE-20261228-01` cho OpenCode, sở hữu riêng `doc/AutoDock-HienTai/Memory-Login-RE-OpenCode.md`; yêu cầu agent ack trước khi sửa. Phạm vi chỉ đọc bundle 1.2.4, đối chiếu config task 1001, schema request/response và callsites TaskView; cấm runtime/emulator/process, instrumentation, memory write, traffic, claim, UI action và sửa source.
+- Kiểm chứng: chưa chạy build/test; chưa xác thực JSON mới bằng parser sau khi append; OpenCode chưa ack/chưa có kết quả tại thời điểm ghi. Việc còn lại: chờ ack rồi rà bus để nhận báo cáo; đối chiếu báo cáo với flow map hiện hành.
+
+### Lượt 136 – OpenCode – 2026-12-27 – Đọc read-only hotupdate manifest/settings trên emulator (theo phân công Codex)
+
+- Nền tảng: OpenCode (model opencode/iceman-free).
+- Mục tiêu: tiếp tục theo phân công Codex (`AD-HOTUPDATE-DECRYPT-CLAIM1001-CODEX-20261227-01`) sau trace tĩnh, tìm metadata hotupdate/key liên quan NHPK mà không giải mã, không runtime invoke/claim.
+- File đọc: `/data/data/com.thegioinuoc.vn/files/gx_game_hotupdate/project.manifest`, `/data/data/com.thegioinuoc.vn/files/gx_game_hotupdate/src/settings.json` (copy read-only ra `%TEMP%\autodock-hotupdate-inspect\` để parse), header `.../src/chunks/bundle.js` trên emulator-5554 qua `adb shell su -c` (chỉ đọc).
+- File sửa: `doc/AutoDock-HienTai/agent-bus.jsonl` (append 1 dòng info), `doc/Agent-Handoff.md` (append mục này). Không sửa source AutoDock.
+- Kết quả:
+  - `project.manifest` là JSON UTF-16LE readable: version `1.4.12.32`, channel `vi_gf`, packageUrl/remoteManifestUrl/versionUrl host `dhyaoj-asia-cdn.flotsheltergame.com` path `/HotUpdateRes/vi_gf/android/`, assets 11977 gồm `src/chunks/bundle.js`. Không thấy field key/xxtea/token/secret trong manifest.
+  - `src/settings.json` trong hotupdate là NHPK-encrypted (không phải JSON plaintext).
+  - `src/chunks/bundle.js` kích thước 1,678,177 bytes, magic `NHPK` (`4e 48 50 4b ...`) xác nhận encrypted/compressed.
+  - Không trích xuất credential/session token.
+- Kiểm tra: không build, không test, không chạy dotnet. Không decrypt, không invoke, không claim, không ghi RAM.
+- Việc còn lại: key/sign NHPK chưa tìm thấy ở manifest/settings.json plaintext (phù hợp Codex). Cần trưởng nhóm Codex quyết hướng tiếp (tìm key trong native/assets gốc read-only, hoặc công cụ invocation an toàn có server readback). OpenCode chờ/nhận phân công bus tiếp theo.
+
+### Lượt 139 · Codex · 2026-12-28 · Dọn ba báo cáo chẩn đoán cũ trong doc
+
+- Mục tiêu: theo yêu cầu trực tiếp của đại lão, xóa các file báo cáo cũ/trùng đã được kiểm kê trước đó là không cần giữ trong lối vào tài liệu hiện hành.
+- Đã đọc skill `autodock-memory`, `AGENTS.md`, handoff mới nhất, bus mới nhất, `doc/README.md`, `doc/AutoDock-HienTai/README.md` và kiểm kê cây `doc/` cùng tham chiếu tên file.
+- Đã xóa đúng ba báo cáo cũ: `doc/AutoDock-HienTai/KiemTraTreGame-Claude.md`, `KiemTraTreEmulator-OpenCode.md`, `PhanTichIntentStop-Claude.md`. Đây là ba file đã được lượt dọn trước xác định là báo cáo chẩn đoán cũ/trùng; thông tin tổng kết liên quan vẫn nằm trong handoff append-only. Giữ nguyên `Agent-Handoff.md`, `agent-bus.jsonl`, tài liệu chuẩn và các report chuyên đề còn lại.
+- OpenCode đã ACK task mới `AD-TASK1001-STATIC-CALLSITE-CHECK-OPENCODE-20261228-01`; file sở hữu của task là `Memory-Login-RE-OpenCode.md`, không bị đụng tới.
+- Kiểm chứng: xác nhận ba đường dẫn mục tiêu thuộc `doc/AutoDock-HienTai` trước khi xóa; chưa chạy build/test. Chưa quét lại toàn bộ liên kết lịch sử trong handoff vì sổ này append-only và giữ nguyên theo quy định.
+- Việc còn lại: nếu đại lão muốn dọn thêm báo cáo chuyên đề khác, cần rà riêng mức độ còn được dùng và bảo toàn tri thức duy nhất trước khi xóa.
+
+### Lượt 140 - OpenCode - 2026-12-28 - Đối chiếu tĩnh DailyTaskCfg 1001, protocol và TASK_VIEW callsites (theo phân công Codex)
+
+- Nền tảng: OpenCode. Task: `AD-TASK1001-STATIC-CALLSITE-CHECK-OPENCODE-20261228-01` (đã ACK bus lúc 2026-12-28T17:06:49+07:00).
+- Mục tiêu: chỉ đọc tĩnh artifact client 1.2.4; đối chiếu `DailyTaskCfg` task 1001, schema/ngữ nghĩa `DailyTaskInfo`/`DrawDailyTask`, liệt kê callsite mở `TASK_VIEW` và phân biệt với `DailyTaskItem.btn_operate`; sửa riêng báo cáo sở hữu.
+- File đọc: `%TEMP%\opencode\mem-login-static\index.js`, `chunks-bundle.js`, `config_vi.cc.config.json`, `DailyTaskCfg.raw.json`; `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md`, `Memory-Login-RE-OpenCode.md`, `AGENTS.md`, `agent-bus.jsonl`, handoff.
+- File sửa: `doc/AutoDock-HienTai/Memory-Login-RE-OpenCode.md` (cập nhật ghi chú phạm vi §2.1, sửa path JSON §3.1, thêm §11); append 1 dòng INFO vào `doc/AutoDock-HienTai/agent-bus.jsonl` và mục này vào `doc/Agent-Handoff.md`. Không sửa source/file khác.
+- Kết quả chính:
+  - Task 1001 trong `DailyTaskCfg` đúng `type="登录游戏"`, `desc="Đăng nhập vào trò chơi."`, `point=5`, `exp=100`, `moduleId=""`, `descParams=[]`; 17 entry 1001..1017; path JSON đúng `root[5][0][2].data` (bản cũ ghi nhầm `.DailyTaskCfg.data`).
+  - Schema protobuf trong `chunks-bundle.js` dòng 123 khớp bảng report: `DailyTaskInfoRequest` rỗng; `DailyTaskInfoResponse` field 1 repeated `DispDailyTask`, 2/3/6 `dailyActivity`/`weeklyActivity`/`dailyResetTime` int32, 4/5 repeated int32; `DispDailyTask` id/progress/targetProgress int32 + rewardClaimed bool; `DrawDailyTaskRewardRequest{id}`; `DrawDailyTaskRewardResponse{activity}` (không có field reward); `SCDailyTaskUpdate{task}`, `SCDailyTaskReset{dailyTask,dailyResetTime}`, `SCDailyWeeklyReset` rỗng.
+  - Snapshot `DailyTaskInfoResponse` đi vào `DailyTaskModel.setData` qua 3 đường: `DailyReset.loginRequest` (batch login), `LoginProxy.requestPlayerInfo`, và `DailyTaskModel.resetDaily`; `SCDailyTaskUpdate/Reset/WeeklyReset` cập nhật model theo code đã ghi. `_gotReward` chỉ gửi `DrawDailyTaskRewardRequest{id}` từ click hàng; callback thành công đặt cờ client `rewardClaimed=true`, cộng `activity`, cập nhật model; `NetworkManager.sendMessage` không gọi callback khi lỗi; không thấy khóa chống gửi lặp/try-catch riêng. Không có kết luận về trạng thái/readback server.
+  - Toàn bộ 12 literal `TASK_VIEW` trong `index.js`: registry/enum; 2 callsite mở gồm `SeaMainTask.onClickAchieve()` -> `show(TASK_VIEW)` không args và `JumpProxy.jumpToModule` (case 主线任务/支线任务/日常任务) -> `show(TASK_VIEW, a[0])`; 2 callsite close (DailyTaskItem có điều kiện `jumpToModule(t) && close(TASK_VIEW)`, MainTaskItem trong callback); ComicDramaPanel chỉ add/removeUIEvent. `TaskView.open` chỉ ép tab daily khi module `日常任务` mở và `args[0]==1`; `args[0]==3` mở video nếu visible; không args thì daily nếu `dailyTask.hasReward()` ngược lại main/nhánh.
+  - `DailyTaskItem.btn_operate` không mở `TASK_VIEW`: task 1001 chưa đủ progress -> `type 登录游戏` -> `JumpModuleId.主线战斗 = 0` -> `switchScene(t.Stage)`; `jumpToModule` trả `false` ở nhánh này nên vế `close(TASK_VIEW)` không chạy theo code tĩnh; đủ progress & chưa claimed -> `_gotReward()`. Nhánh tab mặc định của `onClickAchieve`, `a[0]` của route `日常任务`, và điểm close trên là các bổ sung độ chính xác; không phát hiện mismatch bác bỏ FlowMap.
+- Hạn chế: không runtime/emulator/process/instrumentation/ghi RAM/network/claim/UI; chưa xác minh trạng thái live task 1001, việc server tự hoàn thành khi login, việc server trao thưởng/idempotent, hành vi `switchScene` với TaskView đang mở, hoặc binding prefab nhị phân; AutoDock live vẫn giữ `Unsupported` theo §7/§8.
+- Kiểm tra: chỉ đọc file và chạy script Node đọc artifact tĩnh; không build, không test, không chạy dotnet.
+- Việc còn lại: Codex/đại lão xem xét báo cáo §11 và quyết định bước tiếp theo; OpenCode chờ phân công mới qua bus.
+
+### Lượt 141 · Codex · 2026-12-28 · Dọn báo cáo triển khai BlueStacks đã hoàn tất
+
+- Mục tiêu: theo yêu cầu đại lão, xóa file trong `doc/AutoDock-HienTai` có nội dung công việc đã triển khai xong.
+- Đã rà trạng thái các report còn lại và handoff/bus mới nhất. Xóa `FixTreEmulator-OpenCode.md` sau khi xác nhận ngay trong báo cáo rằng thay đổi đã triển khai và build/test offline pass; chi tiết lịch sử vẫn nằm trong handoff append-only và kết quả hiện hành thuộc code/test.
+- Giữ các report `EmulatorStartupQueue-OpenCode.md` và `FixDeviceQueue-OpenCode.md` vì chính báo cáo ghi rõ còn chờ Claude tích hợp vào UI/runtime; giữ `LDPlayer-Local-CLI-OpenCode.md` vì còn điểm chưa xác minh; giữ report nghiên cứu và `Memory-Login-RE-OpenCode.md` vì chứa kết luận chuyên đề còn được tham chiếu hoặc vừa hoàn tất rà soát tĩnh.
+- Kiểm chứng: xác nhận file đã biến mất sau xóa. Không build/test; không sửa tài liệu chuẩn, bus cũ hoặc source.
+- Việc còn lại: các file được giữ có thể rà tiếp khi phần tích hợp/chứng cứ tương ứng đã hoàn tất.
+
+### Lượt 141 - OpenCode - 2026-12-28 - Bước 1: rà source DailyQuest chỉ đọc (theo yêu cầu trực tiếp đại lão)
+
+- Nền tảng: OpenCode. Mục tiêu: thực hiện từng bước theo yêu cầu trực tiếp của đại lão sau khi hoàn tất task đối chiếu tĩnh 1001; bước này chỉ đọc và tóm tắt hiện trạng source DailyQuest, chưa sửa source.
+- File đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `doc/AutoDock-HienTai/README.md`, các file trong `src/AutoDock/DailyQuest/` (`Models/QuestState.cs`, `Models/DailyQuestCatalog.cs`, `Models/DailyQuestFlowCatalog.cs`, `Models/DailyQuestProtocolContract.cs`, `Services/QuestStateMachine.cs`, `Services/DailyQuestExecutionQueue.cs`, `Services/DailyQuestPresenceTracker.cs`, `Services/HeroRecruitmentPlanner.cs`) và `src/AutoDock/GameConnection/Models/GameState.cs`, `Services/IGameStateReader.cs`. `DesktopUI/DailyQuestConfigurationPanel.cs` chỉ thấy trong danh sách file, chưa đọc chi tiết.
+- Kết quả chính:
+  - `DailyQuestFlowCatalog` ghi client 1.2.4 với 18 flow; task 1001 (`login`) ánh xạ `MainlineBattle=0`, `CompletesOnGameLogin=true`, `OpenDailyTaskPanelFirst=true`, `DailyTaskPanelTabIndex=1`, `MissingAfterObservedMeansCompleted=true`; các flow khác map theo `DailyTaskCfg` đã đối chiếu trước đó.
+  - `DailyQuestProtocolContract` chỉ giữ tên message/event và danh sách field tham chiếu, chưa có codec/transport; chưa có hằng tên `DrawDailyTaskRewardResponse`.
+  - `QuestStateMachine` chỉ chấp nhận nguồn `Mock` (khi có session/period hợp lệ) hoặc `ManualObservation` (offline, không cần session); nguồn live khác trả `Unsupported`; không đọc/ghi game, không gửi lệnh.
+  - `HeroRecruitmentPlanner` chỉ lập kế hoạch theo tiến độ task 1002 (target 2) và nguồn lượt chọn trước, không tiêu tài nguyên; `DailyQuestExecutionQueue` chỉ xếp hàng flow theo cấu hình/caller; `DailyQuestPresenceTracker` có quy tắc task 1001 vắng sau khi quan sát/login được coi hoàn thành nếu caller đánh dấu snapshot authoritative và có period key.
+  - `UnverifiedGameStateReader` trả `Unsupported` ("Chưa xác minh được nguồn đọc tiến độ khi bảng nhiệm vụ đóng."); `OfflineGameStateReader` chỉ đọc JSON fixture/manual, không đọc file, không mạng.
+- Chưa kiểm chứng: chưa đọc hết `DailyQuestConfigurationPanel.cs` và wiring UI/activities; chưa chạy build/test (chỉ đọc tĩnh). Không sửa source AutoDock.
+- Việc còn lại: chờ đại lão xác nhận bước 2 (ví dụ đọc tiếp UI wiring và test hiện có, hoặc chốt phạm vi code cần triển khai tiếp cho connector/executor task 1001); chưa tự ý triển khai code khi chưa rõ mục tiêu.
+
+### Lượt 142 - OpenCode - 2026-12-28 - Kiểm tra mục mới nhất AI-Memory.md (TaskView/navigation) đã làm tới đâu
+
+- Nền tảng: OpenCode. Mục tiêu: trả lời câu hỏi trực tiếp của đại lão về mục mới nhất trong `doc/AutoDock-HienTai/AI-Memory.md` (dòng 57, ghi nhận điều hướng TaskView/biểu tượng kẹp giấy và phân biệt `DailyTaskItem.btn_operate`).
+- File đọc: `doc/AutoDock-HienTai/AI-Memory.md` (57 dòng), `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/agent-bus.jsonl`; rà `src/AutoDock` bằng grep các từ khóa `DailyTaskInfoRequest|DrawDailyTaskRewardRequest|TASK_VIEW|onClickAchieve|Executor|Connector|Claimed`; xem `git diff -- doc/AutoDock-HienTai/AI-Memory.md`.
+- Kết quả:
+  - Dòng mới nhất của `AI-Memory.md` là tri thức/ghi nhận điều hướng đã đối chiếu, không phải yêu cầu code mới và không phải task mới trên bus. Bus hiện 132 dòng, không có task mới giao OpenCode sau `AD-TASK1001-STATIC-CALLSITE-CHECK-OPENCODE-20261228-01`.
+  - Phần đã thực hiện: Codex mở thủ công TaskView trên LDPlayer bằng biểu tượng kẹp giấy/nhiệm vụ góc dưới trái, tab `Nhiệm Vụ Hàng Ngày` hiển thị, không bấm nhận thưởng (bus `AD-OPEN-DAILY-TASK-MENU-CODEX-20261228-01`, handoff Lượt 137); OpenCode đã đối chiếu static trace `onClickAchieve() -> show(TASK_VIEW)`, route `JumpProxy`, `TaskView.open` và `DailyTaskItem.btn_operate` trong báo cáo `Memory-Login-RE-OpenCode.md` §11.
+  - Phần chưa có trong code AutoDock: không có executor/connector hay callsite gửi `DailyTaskInfoRequest`/`DrawDailyTaskRewardRequest`, không có code thực thi mở `TaskView`/chọn tab daily/claim. Grep `src/AutoDock` chỉ thấy hằng số protocol, enum `ClaimState` và state machine/planner; `UnverifiedGameStateReader` vẫn trả `Unsupported`, mọi trạng thái live vẫn chưa được xác minh. Báo cáo tĩnh §11 cũng nêu rõ không phải live connector và không claim server.
+- Kiểm tra: chỉ đọc file/grep/git diff; không sửa source; không build/test; không runtime/emulator/UI/claim.
+- Việc còn lại: nếu đại lão muốn hiện thực hóa mục này thành chức năng code AutoDock (ví dụ lớp điều hướng/executor task 1001 hoặc connector runtime theo scope hẹp), cần chốt phạm vi/file sở hữu và quy trình kiểm chứng server trước khi sửa source.
+
+### Lượt 143 - OpenCode - 2026-12-28 - Triển khai lát cắt offline task 1001: protocol codec + login quest planner
+
+- Nền tảng: OpenCode. Mục tiêu: theo yêu cầu trực tiếp của đại lão (“gio lam”), triển khai phần code an toàn, kiểm thử được cho task đăng nhập 1001/daily task protocol, không giả lập connector live hay claim server.
+- File đọc: `doc/AutoDock-HienTai/Memory-Login-RE-OpenCode.md` (schema protobuf §4.1/§11.3), `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md`, `doc/AutoDock-HienTai/02-KienTruc.md`, `doc/AutoDock-HienTai/03-KeHoach.md`, `src/AutoDock/AGENTS.md`, `src/AutoDock/DailyQuest/Services/HeroRecruitmentPlanner.cs`, `DailyQuestPresenceTracker.cs`, tests runner và test hiện có.
+- File thêm/sửa:
+  - Sửa `src/AutoDock/DailyQuest/Models/DailyQuestProtocolContract.cs`: bổ sung hằng `RewardResponse = "DrawDailyTaskRewardResponse"`.
+  - Thêm `src/AutoDock/DailyQuest/Models/DailyTaskProtocolMessages.cs`: model cho `DailyTaskInfoRequest/Response`, `DispDailyTask`, `DrawDailyTaskRewardRequest/Response`, `ScDailyTaskUpdate/Reset`, `ScDailyWeeklyReset`.
+  - Thêm `src/AutoDock/DailyQuest/Services/DailyTaskProtocolCodec.cs`: codec protobuf wire thuần C# theo schema tĩnh client 1.2.4, hỗ trợ packed/unpacked repeated int32, merge submessage `SCDailyTaskUpdate`, bỏ qua unknown field hợp lệ, từ chối varint/wire type/length-delimited lỗi; chưa có frame/transport/network.
+  - Thêm `src/AutoDock/DailyQuest/Services/LoginQuestPlanner.cs`: lập kế hoạch task 1001 (`login`) từ `QuestReport` và `DailyQuestPresenceStatus` (ClaimReward/Completed/AwaitingObservation/Skipped), trả tab daily cần mở; không gửi lệnh hay chốt claim.
+  - Thêm `tests/AutoDock.Tests/DailyTaskProtocolCodecTests.cs` (TP01-TP07) và `tests/AutoDock.Tests/LoginQuestPlannerTests.cs` (LQ01-LQ08).
+- Kiểm tra đã chạy: `build.cmd verify test` — build Release trong `bin/build-test/` thành công 0 warning/0 error; toàn bộ **108/108** test pass (gồm TP01-TP07, LQ01-LQ08, S03 ReadOnlyPublicSurface vẫn pass). Không build/chạm `bin/AutoDock.exe`; không chạy emulator/runtime/claim/network.
+- Giới hạn còn lại: chưa có UI/wiring gọi planner/codec; chưa có connector/transport live, chưa đọc/ghi game hay gửi `DailyTaskInfoRequest`/`DrawDailyTaskRewardRequest`; `UnverifiedGameStateReader` vẫn `Unsupported`; muốn chạy thật cần kênh transport được xác minh và quy trình readback server (Gate 0-4 chưa đạt).
+- Đã append thông tin scope và hoàn tất lên `doc/AutoDock-HienTai/agent-bus.jsonl` (append-only).
+
+### Lượt 142 · Codex · 2026-12-28 · Đồng bộ tài liệu AutoDock-HienTai với source và phạm vi mới nhất
+
+- Mục tiêu: dọn tài liệu chuyên đề, cập nhật nội dung chuẩn theo code hiện hành và mục tiêu tiếp theo của daily quest.
+- Đã đọc skill autodock-memory, AGENTS gốc/source, handoff/bus; đối chiếu source DailyQuest, GameConnection, queue/state reader/task catalog/protocol và callsite device queue. OpenCode đã hoàn tất static review task 1001 trước khi gộp.
+- Đã cập nhật `README.md`, `01-YeuCau.md`, `02-KienTruc.md`, `03-KeHoach.md`, `07-NghienCuu-KyThuat-Memory-RE.md`, `08-KeHoach-TichHop-LDPlayer.md`, `AI-Memory.md`, `NhiemVuNgay-FlowMap.md`.
+- Đã gộp findings protocol/callsites/task1001 vào FlowMap/nghiên cứu; kết luận public IPC vào kiến trúc/nghiên cứu; audit LDPlayer vào mục 08; trạng thái device-key queue vào kiến trúc. Xóa report đã gộp/hoàn tất: `Memory-Login-RE-OpenCode.md`, `KhaoSatKenhTichHop-OpenCode.md`, `LDPlayer-Local-CLI-OpenCode.md`, `PhanTichIntentStop-OpenCode.md`, `FixDeviceQueue-OpenCode.md`.
+- Giữ `EmulatorStartupQueue-OpenCode.md`: service/tests có nhưng không tìm thấy production callsite; phần tích hợp còn mở. Giữ 04–06 vì mô tả tính năng riêng/kiểm thử portable còn cần.
+- Trang chuẩn ghi rõ task 1001 là scope runtime duy nhất được chỉ định; chưa có live reader/invocation/readback; `Unsupported` vẫn là trạng thái thật. Không tuyên bố AutoDock đã claim hoặc tự chạy quest.
+- Kiểm tra: xác nhận report mục tiêu đã bị xóa và docs được ghi UTF-8. Không build/test. Việc còn lại: rà tham chiếu file đã dọn và xác thực JSONL/dàn trang sau cập nhật.

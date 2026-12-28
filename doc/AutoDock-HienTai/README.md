@@ -1,48 +1,31 @@
-# AutoDock · Tài liệu chuẩn hiện hành
+﻿# AutoDock · Tài liệu chuẩn hiện hành
 
-**Cập nhật 27/12/2026.** Đây là bộ tài liệu chuẩn duy nhất cho AutoDock hiện tại.
+**Đối chiếu code và tài liệu: 2026-12-28.** Tài liệu này mô tả capability có trong source; nghiên cứu tĩnh về game không đồng nghĩa connector live.
 
-## Mục tiêu sản phẩm
+## Trạng thái sản phẩm
 
-AutoDock quản lý hồ sơ giả lập BlueStacks hoặc LDPlayer để hướng tới nhiệm vụ ngày của game *Thế giới nước sinh tồn*. Người dùng chọn nhân vật một lần. Khi bảng nhiệm vụ đóng, ứng dụng phải lấy đủ danh sách nhiệm vụ và tiến độ, theo dõi thay đổi, rồi chỉ thực hiện hành động mà game/nhà phát hành cung cấp kênh tích hợp được hỗ trợ và đã xác minh.
+- Ứng dụng WinForms .NET 10 có một project tại `src/AutoDock/AutoDock.csproj`. Danh sách giả lập được lưu bền vững; có adapter BlueStacks/LDPlayer và ADB discovery/lifecycle.
+- Công tắc tổng của mỗi giả lập mặc định OFF khi mở AutoDock. Cấu hình `Làm nhiệm vụ ngày` lưu 18 lựa chọn theo hồ sơ; đây mới là cấu hình, chưa thực thi quest.
+- `DailyQuest` có catalog tĩnh, validator/state machine, presence tracker, planner Chiêu Mộ và hàng đợi lập kế hoạch. Chúng chưa nối với snapshot game hoặc executor gameplay.
+- `IGameStateReader` mặc định trả `Unsupported`; reader JSON chỉ phục vụ offline. Chưa có session coordinator, live game connector, semantic executor hoặc claim journal.
+- Bundle Cocos 1.2.4 cho biết flow nội bộ task 1001 và message daily-task. Đây là bằng chứng tĩnh; package chưa có public quest IPC/API được xác minh. Xem [flow map](NhiemVuNgay-FlowMap.md) và [nghiên cứu kỹ thuật](07-NghienCuu-KyThuat-Memory-RE.md).
 
-Yêu cầu của người dùng: không dùng macro, tọa độ, chụp/quét màn hình, OCR hay mẫu ảnh. ADB được dùng để kết nối và chọn đúng giả lập. Mục tiêu làm nhiệm vụ qua ADB chỉ khả thi khi có giao diện nghiệp vụ được game hỗ trợ (SDK/API/intent/IPC đã xác minh); lệnh ADB chung không tự cung cấp mã nhiệm vụ, trạng thái nhiệm vụ hay hành động ngữ nghĩa.
+## Phạm vi mới nhất
 
-## Trạng thái thật hôm nay
+Chỉ dẫn trực tiếp ngày 2026-12-27 cho phép nghiên cứu runtime riêng `com.thegioinuoc.vn` trên LDPlayer, daily task `1001`. Không bypass anti-cheat/anti-tamper, không lấy credential/session token và không mở rộng sang package/gameplay khác. Claim chỉ xác nhận sau server response/readback. Không dùng OCR, pixel, tọa độ, macro hoặc accessibility/UI-tree để đọc tiến độ hay làm quest. Hiện chưa có bằng chứng live state, invocation an toàn hoặc claim; AutoDock vẫn phải hiện `Unsupported`.
 
-- App WinForms .NET 10: `src/AutoDock/DesktopUI/`.
-- Một project ứng dụng hiện hành: `src/AutoDock/AutoDock.csproj`; output build tập trung dưới `bin/` (`bin/AutoDock.exe` dùng thật, `bin/build-test/` cho AI kiểm tra, `bin/tests/`, `bin/portable/AutoDock.exe`).
-- Thư mục chức năng: `DeviceResearch`, `EmulatorControl`, `GameConnection`, `DailyQuest`, `DesktopUI`.
-- `EmulatorControl` có adapter BlueStacks và LDPlayer. LDPlayer được tìm qua ADB; lifecycle dùng `ldconsole` theo instance name map duy nhất sang serial rồi xác nhận bằng ADB. Chưa kiểm thử thao tác mở/tắt thật trên instance người dùng.
-- `GameConnection` hiện có model và interface reader. `UnverifiedGameStateReader` trả `Unsupported`; `OfflineGameStateReader` chỉ đọc fixture JSON.
-- `DailyQuest` xác thực snapshot mô phỏng/ngoại tuyến và phân loại nhiệm vụ. Chưa có connector game, executor, SQLite journal hay service điều phối nhiều nhân vật.
-- `archive/AutoDock-1.1/` giữ mã 1.1 ngoài compile của project hiện hành.
-- Build gần nhất đã đạt 0 cảnh báo/0 lỗi. Điều đó chỉ xác minh biên dịch, không chứng minh app đọc được game.
+## Việc cần làm tiếp
 
-## Tài liệu trong bộ này
+1. Xác minh đường đọc snapshot authoritative task 1001, đúng nhân vật/kỳ, không trích xuất credential.
+2. Xác minh invocation an toàn, không crash và không né bảo vệ.
+3. Chỉ khi hai điều trên đạt mới thử một claim, rồi kiểm tra server readback. `rewardClaimed` phía client hoặc response chỉ chứa activity không đủ.
+4. Nếu không đạt, dừng và giữ `Unsupported`; không suy rộng runtime từ map tĩnh sang task 1002–1017.
 
-1. [Yêu cầu và tiêu chí đạt](01-YeuCau.md)
-2. [Kiến trúc và ranh giới tích hợp](02-KienTruc.md)
-3. [Kế hoạch triển khai và kiểm chứng](03-KeHoach.md)
-4. [Kiểm thử bản portable trên 2 máy](05-KiemThu-Portable-2May.md)
-5. [Giảm dung lượng file portable và chống dịch ngược](06-GiamDungLuong-ChongDichNguoc.md)
+## Tài liệu
 
-## Nguyên tắc bắt buộc
+- [Yêu cầu](01-YeuCau.md) · [Kiến trúc](02-KienTruc.md) · [Kế hoạch](03-KeHoach.md)
+- [Banner sự kiện](04-KhaoSat-Thong-Bao-Su-Kien.md) · [Portable trên hai máy](05-KiemThu-Portable-2May.md) · [Portable và bảo vệ code](06-GiamDungLuong-ChongDichNguoc.md)
+- [Nghiên cứu connector/task 1001](07-NghienCuu-KyThuat-Memory-RE.md) · [LDPlayer](08-KeHoach-TichHop-LDPlayer.md) · [Flow map quest](NhiemVuNgay-FlowMap.md)
+- [Bản nhớ nhanh agent](AI-Memory.md)
 
-1. Không dùng macro, input tọa độ, ảnh, OCR hay pixel matching để đọc trạng thái hoặc thực hiện nhiệm vụ. Ngoại lệ theo yêu cầu người dùng: dò mẫu banner sự kiện lúc vào game và đóng nó bằng checkbox/nút điều hướng đã quan sát.
-2. Không coi cổng ADB là danh tính nhân vật; phiên phải được gắn với server/character/session/period từ nguồn đáng tin.
-3. Không hiển thị dữ liệu fixture như trạng thái thật.
-4. Không gửi hành động nếu không có lệnh ngữ nghĩa được hỗ trợ, hiểu rõ phí và có cách đối soát kết quả.
-5. Khi thiếu nguồn đọc hoặc kết quả mơ hồ, dừng nhánh tương ứng và giải thích lý do.
-
-
-## Tính năng vừa thêm
-
-Tab CẤU HÌNH có lựa chọn đóng banner và lựa chọn restart khi popup báo tài khoản đăng nhập ở thiết bị khác, mỗi lựa chọn gói trên một hàng. Tính năng restart nhận diện riêng popup test đã quan sát, chờ delay cài đặt rồi xếp nút Khởi Động Lại vào hàng đợi theo serial; setting mặc định tắt.
-
-Tab ACTIVITIES có gear theo từng hoạt động. Gear mở cài đặt hoạt động trong CẤU HÌNH. Mục `Làm nhiệm vụ ngày` có checkbox cho 18 tên quest đã chép từ bảng Daily Quests; lựa chọn lưu riêng theo hồ sơ giả lập. Việc lưu lựa chọn này chưa tự đọc tiến độ hoặc chạy thao tác trong game.
-
-Gear của `Làm nhiệm vụ ngày` mở danh sách checkbox 18 quest bên trong tab `CẤU HÌNH`; phần activity được chọn ẩn tạm nội dung cấu hình giả lập. Queue hiện có tuần tự hóa runtime/game ADB; chưa chạy quest được tick vì chưa có executor từng nhiệm vụ.
-
-
-Đã rà bundle Cocos client 1.2.4: DailyTaskCfg có 17 taskId; DailyTaskItem ánh xạ chúng tới JumpModuleId và route nội bộ. Xem [bản đồ luồng nhiệm vụ ngày](NhiemVuNgay-FlowMap.md). Đây chưa phải live data connector; AutoDock hiện chưa có API/IPC để đọc response hoặc gọi route nội bộ.
+`EmulatorStartupQueue-OpenCode.md` được giữ vì service/test đã có nhưng chưa tìm thấy callsite production. Các report cũ đã gộp vào trang chuẩn hoặc handoff đã được dọn.
