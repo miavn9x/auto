@@ -2,7 +2,7 @@
 
 ## Trạng thái mở đầu
 
-Thiết bị/giả lập, cấu hình activity và service lập kế hoạch quest đã có. Chưa có game live reader/executor; `UnverifiedGameStateReader` trả `Unsupported`. Bundle Cocos 1.2.4 xác định flow static task 1001 nhưng chưa chứng minh live state, invocation an toàn hoặc server readback.
+Thiết bị/giả lập, cấu hình activity và service lập kế hoạch quest đã có. OpenCode vừa thêm protobuf codec cùng LoginQuestPlanner thuần offline; task đó báo `build.cmd verify test` đạt 108/108. Chưa có game live reader/executor; `UnverifiedGameStateReader` vẫn trả `Unsupported`. Bundle Cocos 1.2.4 xác định flow static task 1001 nhưng chưa chứng minh live state, invocation an toàn hoặc server readback.
 
 ## Gate 0 · Scope và bằng chứng
 

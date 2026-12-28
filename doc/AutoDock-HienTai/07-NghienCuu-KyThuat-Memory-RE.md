@@ -5,7 +5,7 @@
 ## Kết luận hiện tại
 
 - Client Cocos 1.2.4 có protocol/model nội bộ daily task và route `TaskView`; đây không phải public API/IPC của AutoDock.
-- `IGameStateReader` chưa có implementation live: reader mặc định trả `Unsupported`, JSON reader chỉ offline.
+- AutoDock hiện có `DailyTaskProtocolMessages`/`DailyTaskProtocolCodec` và `LoginQuestPlanner` thuần offline; theo lần rà callsite hiện chưa nối chúng với `GameConnection`/transport. `IGameStateReader` chưa có implementation live: reader mặc định trả `Unsupported`, JSON reader chỉ offline.
 - Theo chỉ dẫn 2026-12-27, chỉ `com.thegioinuoc.vn` trên LDPlayer/task `1001` được thử runtime read/write/instrumentation. Không bypass anti-cheat/anti-tamper, không trích xuất credential/session token, không target package/task/gameplay khác.
 - Chưa có authoritative live snapshot task 1001, invocation an toàn hoặc server readback. Chưa gửi claim; app tiếp tục `Unsupported`.
 

@@ -7,7 +7,7 @@
 - App duy nhất: `src/AutoDock/AutoDock.csproj` (WinForms .NET 10), module tại `src/AutoDock/<Module>/`; output build trong `bin/`.
 - BlueStacks/LDPlayer có adapter discovery/lifecycle; UI gọi `DeviceOperationCoordinator` để tuần tự theo serial/stable device key.
 - Công tắc tổng mặc định OFF khi mở. `Làm nhiệm vụ ngày` lưu 18 lựa chọn nhưng chưa đọc/điều khiển game.
-- DailyQuest có static map 17 task ID từ client 1.2.4, validator/state machine, presence tracker, planner và queue. Chưa nối game live.
+- DailyQuest có static map 17 task ID, validator/state machine, presence tracker, planner/queue, protobuf models + codec thuần offline và LoginQuestPlanner. Chưa nối game live; OpenCode báo build/test offline 108/108.
 - `IGameStateReader`: default `Unsupported`; JSON reader chỉ offline. Chưa có live connector, session coordinator, executor hoặc claim journal.
 - Flow task 1001, schema và callsites: [NhiemVuNgay-FlowMap.md](NhiemVuNgay-FlowMap.md). Private Cocos message không phải public IPC; chưa có live state/invocation/readback.
 - Runtime scope hẹp: `com.thegioinuoc.vn`/LDPlayer/task `1001`; không bypass anti-cheat/anti-tamper, không lấy credential/session token, không mở rộng quest. Claim cần server readback.

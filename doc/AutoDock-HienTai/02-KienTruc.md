@@ -44,8 +44,8 @@ Executor nhận action ID/claim key đã xác minh, không nhận tọa độ ho
 - UI có 18 lựa chọn `Làm nhiệm vụ ngày`, thứ tự queue và setting lượt Chiêu Mộ; chúng chưa điều khiển game.
 - `IGameStateReader`: `UnverifiedGameStateReader` trả `Unsupported`; `OfflineGameStateReader` đọc JSON fixture.
 - `QuestStateMachine` phân loại snapshot đầu vào; `DailyQuestPresenceTracker` giữ presence trong RAM của app; `HeroRecruitmentPlanner` tính số lượt từ report/tài nguyên do caller truyền. Chưa service nào lấy các giá trị ấy từ game live.
-- `DailyQuestProtocolContract` và `DailyQuestFlowCatalog` là constants/map tĩnh theo client 1.2.4, không phải network client.
-- Chưa có live reader, session coordinator, gameplay executor, claim journal hoặc server receipt adapter.
+- `DailyTaskProtocolMessages` và `DailyTaskProtocolCodec` encode/decode protobuf client 1.2.4; `DailyQuestProtocolContract` giữ tên message/field, `DailyQuestFlowCatalog` giữ map tĩnh. Không lớp nào mở socket/gửi network hoặc gọi game.
+- `LoginQuestPlanner` lập kế hoạch task 1001 từ `QuestReport`/presence; không gửi action. Chưa có live reader, session coordinator, gameplay executor, claim journal hoặc server receipt adapter.
 
 ## Ranh giới
 

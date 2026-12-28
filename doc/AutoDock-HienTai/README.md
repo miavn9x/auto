@@ -6,7 +6,7 @@
 
 - Ứng dụng WinForms .NET 10 có một project tại `src/AutoDock/AutoDock.csproj`. Danh sách giả lập được lưu bền vững; có adapter BlueStacks/LDPlayer và ADB discovery/lifecycle.
 - Công tắc tổng của mỗi giả lập mặc định OFF khi mở AutoDock. Cấu hình `Làm nhiệm vụ ngày` lưu 18 lựa chọn theo hồ sơ; đây mới là cấu hình, chưa thực thi quest.
-- `DailyQuest` có catalog tĩnh, validator/state machine, presence tracker, planner Chiêu Mộ và hàng đợi lập kế hoạch. Chúng chưa nối với snapshot game hoặc executor gameplay.
+- `DailyQuest` có catalog tĩnh, validator/state machine, presence tracker, planner Chiêu Mộ/Login và hàng đợi lập kế hoạch. OpenCode vừa thêm model + protobuf codec thuần C# cho daily-task; đây là lớp offline, chưa có transport. Chưa nối snapshot game hoặc executor gameplay.
 - `IGameStateReader` mặc định trả `Unsupported`; reader JSON chỉ phục vụ offline. Chưa có session coordinator, live game connector, semantic executor hoặc claim journal.
 - Bundle Cocos 1.2.4 cho biết flow nội bộ task 1001 và message daily-task. Đây là bằng chứng tĩnh; package chưa có public quest IPC/API được xác minh. Xem [flow map](NhiemVuNgay-FlowMap.md) và [nghiên cứu kỹ thuật](07-NghienCuu-KyThuat-Memory-RE.md).
 
@@ -28,4 +28,4 @@ Chỉ dẫn trực tiếp ngày 2026-12-27 cho phép nghiên cứu runtime riên
 - [Nghiên cứu connector/task 1001](07-NghienCuu-KyThuat-Memory-RE.md) · [LDPlayer](08-KeHoach-TichHop-LDPlayer.md) · [Flow map quest](NhiemVuNgay-FlowMap.md)
 - [Bản nhớ nhanh agent](AI-Memory.md)
 
-`EmulatorStartupQueue-OpenCode.md` được giữ vì service/test đã có nhưng chưa tìm thấy callsite production. Các report cũ đã gộp vào trang chuẩn hoặc handoff đã được dọn.
+`EmulatorStartupQueue` còn source/tests nhưng chưa có callsite production; các báo cáo agent đã được gộp vào trang chuẩn hoặc handoff và dọn khỏi thư mục này.

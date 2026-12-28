@@ -49,7 +49,7 @@ Nguồn game là bundle Cocos/config tĩnh client 1.2.4. Tên message/route mô 
 
 ## Trạng thái AutoDock
 
-- Catalog UI có 18 lựa chọn; map game có 17 task ID. Protocol contract là constants, không có transport.
+- Catalog UI có 18 lựa chọn; map game có 17 task ID. AutoDock có `DailyTaskProtocolMessages` + `DailyTaskProtocolCodec` để encode/decode protobuf thuần offline và `LoginQuestPlanner` để lập plan task 1001 từ report/presence. Không có transport/callsite runtime; planner không gửi action.
 - `DailyQuestExecutionQueue` chỉ sắp thứ tự lựa chọn; `HeroRecruitmentPlanner` chỉ lập plan từ input caller. Chưa có live inventory/progress reader hoặc gameplay executor.
 - `IGameStateReader` live mặc định trả `Unsupported`; JSON reader chỉ offline. Không báo `Done`, `RewardAvailable` hoặc `Claimed` từ static map/cache.
 - Chưa có public quest IPC/API được xác minh. Runtime scope chỉ task 1001; cần authoritative snapshot, invocation an toàn và server readback.

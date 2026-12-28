@@ -1,45 +1,28 @@
-# Khảo sát thông báo sự kiện
+﻿# 04 · Banner sự kiện khi khởi động game
 
-Ngày kiểm tra: 25/12/2026
+**Trạng thái source đối chiếu: 2026-12-28.** Đây là ngoại lệ UI hẹp do người dùng cho phép; không áp dụng cho nhiệm vụ/gameplay.
 
-## Kết quả runtime
+## Bằng chứng đã quan sát
 
-- ADB BlueStacks nhận `emulator-5554`; package `com.thegioinuoc.vn` đang chạy ở `com.cocos.game.AppActivity` khi kiểm tra.
-- Log của tiến trình cho thấy game thử tải `https://dhyaoj-asia-cdn.flotsheltergame.com/HotUpdateRes/vi_gf/android/notice.manifest` nhiều lần và nhận `Not Found`.
-- Log không cung cấp nội dung popup hoặc trạng thái nút. Vì vậy chưa xác nhận được popup có nút đóng, nút “không hiện lại mỗi ngày”, hay cách lưu lựa chọn đó.
-- Không quét UI tree, ảnh, RAM hoặc traffic mạng. Quy tắc này nằm trong `src/AutoDock/AGENTS.md`.
+- Popup là UI bên trong game Cocos, không phải Android notification. Log một lần cũ ghi `notice.manifest` bị CDN trả 404; điều đó không chứng minh mọi nguồn thông báo đều lỗi.
+- Banner đã quan sát có nút `Đi Đến Sự Kiện` và checkbox `Không hiển thị lại hôm nay`; checkbox tự nó chỉ đổi trạng thái, không đóng popup.
+- Trong lượt mở game gần nhất, chạm vùng ngoài popup làm popup biến mất; checkbox được giữ ở trạng thái tắt. Đây là quan sát thao tác thủ công, không phải hành vi của AutoDock.
 
-## Thông báo sự kiện công khai tìm được
+## Hành vi đã có trong code
 
-Bài Vihub gần nhất tìm thấy có nội dung sự kiện riêng cho game được đăng ngày 26/11/2026: **Lễ Tạ Ơn – Đại Tiệc Lễ Hội**. Bài ghi thời gian bắt đầu 00:00 ngày 26/11 (UTC+7), điều kiện cấp 12, mỗi ngày làm mới ba món ăn, tích điểm và xu để đổi quà, cùng cửa hàng lễ hội và các phúc lợi. Bài không ghi ngày kết thúc, nên không thể kết luận sự kiện còn hoạt động ngày 25/12.
+- Mỗi hồ sơ có setting `CloseEventBanner`, mặc định OFF. Chỉ khi công tắc tổng bật, game đang foreground và setting này bật thì `MainForm.DeviceRuntime` mới gọi `GameEventBannerService`.
+- Service chụp màn hình để đối chiếu riêng mẫu CTA và nhãn checkbox của banner đã duyệt. Nếu không match thì không chạm. Nếu checkbox chưa tick, service tick, bấm `Đi Đến Sự Kiện`, nhận diện nút quay lại rồi quay về game.
+- Mẫu tham chiếu 1080×1920; code scale mẫu theo kích thước capture. Nếu không nhận diện được banner/nút quay lại hoặc không xác nhận được đã trở về, service dừng và log trạng thái không xác nhận.
+- Đây là xử lý popup khởi động được cho phép riêng. Không dùng ảnh/OCR/pixel/tọa độ để đọc quest, tiến độ hoặc thao tác gameplay.
 
-Các bài liên quan tìm thấy trong tháng 12 nói về thuật ngữ chỉ số (14/12) và nhân vật (03/12), không xác nhận nội dung popup khi mở game.
+## Giới hạn
 
-## Nguồn
+- Kết quả khảo sát CDN và bài sự kiện công khai bên dưới là dữ liệu lịch sử tại thời điểm truy vấn, không mô tả banner hiện tại.
+- Mẫu UI có thể không khớp khi game đổi ngôn ngữ, bố cục hoặc artwork; khi đó cần dừng an toàn, không đoán vị trí.
+- Tính năng mặc định tắt. Bản build hay việc thấy log service không chứng minh đã xử lý banner trên mọi thiết bị.
+
+## Nguồn lịch sử
 
 - [Bài sự kiện Lễ Tạ Ơn – Đại Tiệc Lễ Hội trên Vihub](https://vihub.vn/tin-tuc/su-kien-game-the-gioi-nuoc-sinh-ton-le-ta-on-dai-tiec-le-hoi-NmIwN2RlMDFlNWI5OWQ2YjczMjhmYjZk)
-- [Trang game Thế giới nước sinh tồn trên Google Play](https://play.google.com/store/apps/details?id=com.thegioinuoc.vn)
-- [Trang web do nhà phát hành liên kết trên Google Play](https://www.thegioinuocdiencuong.vn/)
-- Fanpage được dẫn từ bài Vihub: [CSKH Vượt Tường Thép KAN Game](https://www.facebook.com/cskh.vuottuongthep.kangame/)
-
-## Kết luận
-
-Thông báo `notice.manifest` hiện bị CDN trả 404 trong log của lần chạy này; đó là dấu hiệu nguồn manifest ở URL trên không tải được, không chứng minh game không có thông báo từ nguồn khác. Nội dung popup và hành vi đóng/ẩn theo ngày vẫn chưa được xác minh.
-
-## Kiểm tra bổ sung · OpenCode · 2026-12-25
-
-- Kiểm tra lúc game vừa vào (khoảng 12:22, `emulator-5554` online, `mResumedActivity` = `com.thegioinuoc.vn/com.cocos.game.AppActivity`):
-  - `dumpsys notification` không có notification nào của `com.thegioinuoc.vn` → thông báo sự kiện không phải notification Android mà là UI vẽ bên trong game (Cocos 3.8.3).
-  - Log Cocos: hot update bản local 1.4.10.30 khớp remote; đăng nhập WSS thành công (không ghi thông tin tài khoản/phiên vào tài liệu); sau đó game gọi `notice.manifest` 5 lần trong khoảng 12:22:15–12:22:24, cả 5 lần CDN trả `Not Found`.
-  - Không có dòng log nào mô tả nội dung popup, nút đóng hay cờ "không hiện lại hôm nay".
-  - Bộ nhớ ngoài công khai `/sdcard/Android/data/com.thegioinuoc.vn/files/` chỉ có `Download/IyaGame/com.thegioinuoc.vn/ewrcds.sys` (321 byte, file SDK) và thư mục `neCrash` rỗng; không có cache thông báo.
-  - Package khai báo thêm `DeepLinkActivity` của SDK (`com.ew.intl...`) nhưng không có activity/intent nào liên quan tới đóng thông báo sự kiện.
-- Kết luận: trong phạm vi quy tắc dự án (`src/AutoDock/AGENTS.md`, `01-YeuCau.md`), không có cách hợp lệ để tự đóng popup sự kiện trong game: không phải notification Android, không có API/intent/cài đặt đã xác minh, và dự án cấm macro/chạm/tọa độ/OCR/UI tree/đọc RAM/root/hook.
-- Hướng hợp lệ duy nhất: Gate 0 — đề nghị KAN/nhà phát hành xác nhận có API/SDK/intent/cấu hình tài khoản để tắt thông báo sự kiện khi vào game.
-
-## Cập nhật từ phiên Codex (Lượt 11–13 · 2026-12-25)
-
-- Người dùng đã cho phép chụp màn hình và thử thao tác trên `emulator-5554`; Codex chụp banner sự kiện đang hiện: có CTA `Đi Đến Sự Kiện` và checkbox `Không hiển thị lại hôm nay.`, không thấy nút X/Đóng.
-- Chạm checkbox → checkbox tick xanh nhưng banner vẫn mở. Chạm vào dòng chữ cạnh checkbox → toggle checkbox sang unchecked (banner vẫn mở); chạm lại → checked trở lại. Vậy checkbox và nhãn chỉ toggle lựa chọn, không tự đóng banner.
-- Chưa thử CTA `Đi Đến Sự Kiện` hoặc chạm ra ngoài, nên chưa xác minh thao tác đóng banner và việc lưu lựa chọn "không hiển thị lại hôm nay".
-- Các thao tác trên là thử thủ công có người dùng giám sát để khảo sát; không phải code tự động hóa của AutoDock và không thay đổi quy tắc dự án (vẫn cấm tap/OCR/UI tree... trong app).
+- [Trang game trên Google Play](https://play.google.com/store/apps/details?id=com.thegioinuoc.vn)
+- [Website nhà phát hành liên kết từ Google Play](https://www.thegioinuocdiencuong.vn/)
