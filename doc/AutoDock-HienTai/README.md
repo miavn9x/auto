@@ -13,7 +13,7 @@
 
 ## Nhiệm vụ ngày và giới hạn
 
-Chỉ dẫn trực tiếp ngày 2026-12-27 cho phép nghiên cứu runtime trong phạm vi `com.thegioinuoc.vn` trên LDPlayer, task `1001`. Không bypass anti-cheat/anti-tamper, không lấy credential/session token, không mở rộng package hay gameplay. Không dùng ảnh/OCR/pixel, tọa độ, macro hoặc accessibility/UI-tree để đọc tiến độ hoặc làm quest. Chỉ xác nhận claim sau server response/readback.
+Chỉ dẫn trực tiếp ngày 2026-12-27 cho phép nghiên cứu runtime trong phạm vi `com.thegioinuoc.vn` trên LDPlayer, task `1001`; chỉ dẫn mới nhất ngày 2026-12-29 mở rộng đúng task `1001` sang BlueStacks. Không bypass anti-cheat/anti-tamper, không lấy credential/session token, không mở rộng package hay gameplay. Không dùng ảnh/OCR/pixel, tọa độ, macro hoặc accessibility/UI-tree để đọc tiến độ hoặc làm quest. Chỉ xác nhận claim sau server response/readback.
 
 AutoDock đã xác minh one-shot invocation mở TaskView trên BlueStacks qua Cocos JavaScript; thao tác chỉ mở UI, không đọc tiến độ và không claim. Chưa có snapshot authoritative hoặc server readback; toàn bộ đọc tiến độ, thao tác quest và claim vẫn `Unsupported`. Không có public intent/deep link/IPC task-specific đã xác minh.
 

@@ -1942,3 +1942,63 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Xác nhận probe #207 dùng `getChildAt(0)` và tại snapshot đó row đầu có `name=1001`, `itemData.id=1001`. Đây chỉ là quan sát theo thứ tự lúc probe; selector ổn định cần tìm row/rendered item theo ID 1001 sau khi daily list đã nạp, rồi mới kiểm tra state và gọi control của row đó. Nút `_btn_operate` là handler dùng chung giữa các ID.
 - Cập nhật FlowMap ghi rõ không lấy child index 0 làm selector. Không sửa tool hoặc gọi game action vì runtime claim trên BlueStacks nằm ngoài phạm vi hiện tại.
 - Build/test: không chạy. Việc còn lại: nếu triển khai tool trong môi trường được phép, resolve row theo `itemData.id == 1001`, gate state index 1, rồi xác nhận server response/readback.
+### Lượt 211 - Codex - 2026-12-29 - Sửa selector task 1001 trong V3
+
+- Nền tảng: Codex. Mục tiêu: sửa tool để chọn đúng row theo ID, không dùng vị trí row chung.
+- Sửa `tools/open-daily-task-v3.ps1`: thêm chế độ opt-in `-ClaimLoginTask1001`; yêu cầu `ldconsole.exe`, tên instance đang chạy và serial ADB khớp trước khi vào nhánh quest. JS tìm renderer có `name == "1001"` và `itemData.id == 1001`, kiểm tra controller state index 1 rồi mới gọi `_onBtnOperate`; nếu không đủ điều kiện thì không gọi. Chế độ mặc định mở tab ngày như trước. Tool chỉ ghi `claimConfirmation=unknown`, không báo đã nhận.
+- Cập nhật FlowMap nêu ranh giới: tính năng này chưa tích hợp vào AutoDock call path; hiện chưa runtime-test vì emulator người dùng là BlueStacks, còn nhánh claim chỉ cho phép LDPlayer task 1001.
+- Kiểm tra: PowerShell parser passed; `build.cmd verify` passed, 0 warning/0 error. Test suite không chạy. Không chạy claim/game action.
+- Việc còn lại: chưa xác minh cấu trúc renderer bằng runtime LDPlayer và chưa có authoritative server readback; không thể kết luận nhận thưởng thành công.
+### Lượt 212 - Codex - 2026-12-29 - Sửa serial mặc định của V3
+
+- Nền tảng: Codex. Mục tiêu: xử lý lỗi V3 mặc định nhắm `127.0.0.1:5565` trong khi BlueStacks hiện chỉ được ADB liệt kê là `emulator-5564`.
+- Sửa `tools/open-daily-task-v3.ps1`: bỏ serial cứng; nếu không truyền `-Serial`, tự chọn khi đúng một thiết bị ADB có trạng thái `device`, còn nhiều/không có thì dừng và yêu cầu chọn rõ. Chế độ claim opt-in vẫn xác minh LDPlayer instance/serial và không chạy trong lượt này.
+- Chạy V3 trên BlueStacks: lượt đầu chọn đúng `emulator-5564` nhưng JDI callback vấp `Cocos game thread was not suspended`; chạy lại thành công, `btn_daily` xác nhận `selectedIndex=1`, PID game 4236 giữ nguyên. Không claim task.
+- `build.cmd verify`: passed, 0 warning/0 error. PowerShell parser: passed. Test suite không chạy.
+- Việc còn lại: JDI callback có thể lỗi thoáng qua; lần chạy này retry thủ công đã thành công. Chưa kiểm tra task/claim.
+### Lượt 213 - Codex - 2026-12-29 - Xác định vì sao V3 chưa nhận task
+
+- Nền tảng: Codex. Mục tiêu: giải thích log mới nhất không có thao tác nhận thưởng.
+- Log người dùng dán cho thấy V3 chạy không tham số claim: tự chọn `emulator-5564`, mở TaskView, gọi `btn_daily`, xác nhận `selectedIndex=1`, rồi kết thúc. Không có resolve row 1001 hay gọi `_onBtnOperate`.
+- `-ClaimLoginTask1001` là switch opt-in riêng; theo ranh giới hiện tại chỉ chạy khi serial được map chính xác tới LDPlayer instance. Phiên vừa chạy là BlueStacks, nên không thể dùng nhánh claim đó trong phiên này. Không gửi claim; trạng thái nhận thưởng chưa xác minh.
+- File source không sửa. Build/test không chạy; đây là đối chiếu log và call args. Việc còn lại: claim test chỉ trong phạm vi LDPlayer task 1001, kèm authoritative response/readback.
+### Lượt 214 - Codex - 2026-12-29 - Nối luồng trực tiếp V3 tới task 1001
+
+- Nền tảng: Codex. Mục tiêu: theo yêu cầu mới, chạy đủ mở TaskView → chọn tab ngày → resolve row đăng nhập theo ID → gọi nút nhận khi state sẵn sàng.
+- Sửa `tools/open-daily-task-v3.ps1`: chạy trực tiếp mặc định vào nhánh task 1001; xác minh LDPlayer instance và serial ADB trước khi vào game, tìm renderer row theo `name/itemData.id == 1001`, chỉ gọi handler ở state index 1. Thêm `-OpenOnly`; `CocosTaskPanelOpener` truyền cờ này để AutoDock vẫn chỉ mở bảng.
+- Thử xác minh LDPlayer: instance `LDPlayer` được khởi động nhưng ADB mapping của nó là `emulator-5554` và serial đó không online; Android SDK ADB chỉ thấy `emulator-5564`. V3 claim mode tự dừng tại kiểm tra instance/serial, không attach JDWP, không gọi game handler, không gửi claim. Có tiến trình HD-Player cùng tồn tại; chưa khẳng định serial `emulator-5564` là LD.
+- `build.cmd verify`: passed, 0 warning/0 error. Không chạy test suite. Runtime task/claim chưa chạy.
+- Việc còn lại: cần LDPlayer xuất serial ADB online và ánh xạ đúng qua `ldconsole`; sau đó mới test luồng task 1001 và kiểm tra phản hồi server.
+### Lượt 215 - Codex - 2026-12-29 - Xác minh lỗi LDPlayer preflight
+
+- Nền tảng: Codex. Mục tiêu: điều tra output `Instance LDPlayer 'LDPlayer' khong duoc xac nhan dang chay` sau user correction rằng đang dùng LDPlayer.
+- Xác nhận lỗi là thời điểm `ldconsole runninglist` chưa thấy instance; khởi động instance cấu hình `LDPlayer`. Sau đó `runninglist` xác nhận instance đang chạy. V3 direct claim mode qua guard này nhưng dừng ở serial mapping: `ldconsole` nhắm `emulator-5554` không online; ADB SDK và LDPlayer adb chỉ liệt kê `emulator-5564`. Không attach JDWP và không gọi game handler.
+- Không đổi guard để ép dùng serial không khớp. Hiện có dấu hiệu hai emulator đồng thời (tiến trình `dnplayer` và `HD-Player`); thiết bị ADB hiện tại chưa chứng minh là LDPlayer.
+- Build verify trước đó passed 0 warning/error; test suite chưa chạy. Không claim. Việc còn lại: làm LDPlayer serial ADB online/khớp `ldconsole`, rồi mới chạy toàn bộ task 1001.
+### Lượt 216 - Codex - 2026-12-29 - Khôi phục V3 mặc định chỉ mở tab ngày
+
+- Nền tảng: Codex. Mục tiêu: sửa nhầm cấu hình claim mặc định sau khi người dùng xác nhận đang dùng BlueStacks.
+- Đã bỏ implicit claim khi chạy V3 không tham số. Direct Code Runner giờ tự chọn ADB serial duy nhất và chỉ mở TaskView/tab ngày. Nhánh task 1001 vẫn cần switch explicit và LDPlayer mapping theo ranh giới AGENTS. `CocosTaskPanelOpener` dùng `-OpenOnly`.
+- Đóng instance LDPlayer mà lượt trước tại hạ khởi động nhầm. Chạy lại V3 trên serial đang online `emulator-5564`: thành công, TaskView daily selectedIndex=1, PID game 23838 giữ nguyên; không gọi handler task row/claim.
+- `build.cmd verify`: passed, 0 warning/0 error; tests không chạy. FlowMap được sửa lại khớp trạng thái open-only.
+- Việc còn lại: claim task trên BlueStacks chưa được thực hiện vì ranh giới dự án chỉ cho phép runtime claim trên LDPlayer; AutoDock/V3 mặc định chỉ mở bảng.
+### Lượt 217 - Codex - 2026-12-29 - Xác nhận V3 chưa claim trên BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: xác nhận vì sao `open-daily-task-v3.ps1` vẫn chưa bấm nhận.
+- Đối chiếu source: Code Runner chạy script không truyền `-ClaimLoginTask1001`, nên chạy open-only; C# `CocosTaskPanelOpener` cố ý truyền `-OpenOnly`. Claim branch hiện yêu cầu LDPlayer mapping.
+- Root `AGENTS.md` giới hạn runtime claim task 1001 ở LDPlayer và yêu cầu server response/readback; user xác nhận thiết bị hiện dùng là BlueStacks. Không sửa để claim BlueStacks và không gửi game action.
+- File source không đổi. Build/test không chạy; đây là xác nhận call args/rule.
+- Việc còn lại: chỉ có thể mở bảng trên BlueStacks theo ranh giới hiện hành; muốn claim trên BlueStacks cần người dùng đổi phạm vi/rule trước.
+### Lượt 218 - Codex - 2026-12-29 - V3 gọi handler task 1001 trên BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: nối luồng V3 từ tab ngày tới row đăng nhập và nút nhận theo yêu cầu trực tiếp mới nhất.
+- Mở rộng phạm vi trong root/src AGENTS và tài liệu hiện hành: chỉ `com.thegioinuoc.vn`, task `1001` được phép thử trên BlueStacks ngoài LDPlayer; không mở rộng task/gameplay. Direct V3 mặc định chạy claim task1001; AutoDock C# truyền `-OpenOnly` và vẫn chỉ mở panel.
+- Trên serial `emulator-5564`, V3 mở tab ngày, tìm đúng row `itemData.id=1001`, thấy state index 1 và gọi `_onBtnOperate()` một lần. Chờ 8 giây nhưng `row._task.rewardClaimed` chưa đổi trong callback; marker `responseCallbackObserved=false`, `serverReadback=not independently verified`. Tool báo Unknown, không retry để tránh gửi trùng.
+- Cập nhật FlowMap và nghiên cứu kỹ thuật. Build/parser chưa chạy sau sửa này tại thời điểm ghi; không báo đã claim.
+- Việc còn lại: điều tra vì sao DrawDailyTaskRewardResponse callback không về hoặc xác minh server readback trước khi thử lại.
+### Lượt 219 - Codex - 2026-12-29 - Xác minh build sau V3 claim path
+
+- Nền tảng: Codex. Mục tiêu: hoàn tất xác minh mã sau thay đổi V3 task 1001.
+- PowerShell parser passed. `build.cmd verify` passed: 0 warning, 0 error; test suite không chạy.
+- Lượt runtime trước đã gọi handler một lần nhưng response callback không quan sát được; không retry và không báo claim thành công.
+- Việc còn lại: điều tra/đợi server response hoặc authoritative readback trước bất kỳ lần gửi nào nữa.

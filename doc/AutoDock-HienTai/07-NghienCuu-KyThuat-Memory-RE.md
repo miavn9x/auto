@@ -1,4 +1,4 @@
-﻿# 07 · Nghiên cứu connector game và task 1001
+# 07 · Nghiên cứu connector game và task 1001
 
 **Cập nhật 2026-12-28.** Tài liệu này chỉ giữ kết luận kỹ thuật còn cần cho connector. Lịch sử thao tác từng lượt nằm trong handoff/bus.
 
@@ -6,8 +6,8 @@
 
 - Client Cocos 1.2.4 có protocol/model nội bộ daily task và route `TaskView`; đây không phải public API/IPC của AutoDock.
 - AutoDock hiện có `DailyTaskProtocolMessages`/`DailyTaskProtocolCodec` và `LoginQuestPlanner` thuần offline; theo lần rà callsite hiện chưa nối chúng với `GameConnection`/transport. `IGameStateReader` chưa có implementation live: reader mặc định trả `Unsupported`, JSON reader chỉ offline.
-- Theo chỉ dẫn 2026-12-27, chỉ `com.thegioinuoc.vn` trên LDPlayer/task `1001` được thử runtime read/write/instrumentation. Không bypass anti-cheat/anti-tamper, không trích xuất credential/session token, không target package/task/gameplay khác.
-- Chưa có authoritative live snapshot task 1001 hoặc server readback. One-shot UI opener đã xác minh chỉ mở TaskView; không gửi claim. Reader/executor quest tiếp tục `Unsupported`.
+- Theo chỉ dẫn 2026-12-27, `com.thegioinuoc.vn` trên LDPlayer/task `1001` được thử runtime; theo chỉ dẫn trực tiếp ngày 2026-12-29, cùng task `1001` được phép trên BlueStacks. Không bypass anti-cheat/anti-tamper, không trích xuất credential/session token, không target package/task/gameplay khác.
+- Chưa có authoritative live snapshot task 1001 hoặc server readback. AutoDock reader/executor quest tiếp tục `Unsupported`; C# opener chỉ mở TaskView. V3 direct test đã resolve task 1001/state 1 và gọi handler một lần trên BlueStacks, nhưng callback không xuất hiện trong 8 giây; outcome Unknown, không lặp claim.
 
 ## Bằng chứng static client 1.2.4
 
@@ -24,7 +24,7 @@ Chi tiết schema/callsites và map 1001–1017 ở [NhiemVuNgay-FlowMap.md](Nhi
 - Memory scan trước đây có candidate task ID nhưng không giữ được object/address ổn định, không ra snapshot/readback đáng tin.
 - Attach Frida từng làm game crash/restart; đã dừng. Không lặp hoặc né anti-tamper. LLDB chưa tìm được đường invoke `evalString` khả dụng và chưa đọc task state.
 - Hot-update bundle có header NHPK, encrypted/compressed; manifest/settings đã đọc không lộ key. Không giải mã/bypass protection để mở rộng scope.
-- V3 dùng breakpoint `CocosHelper.flushTasksOnGameThread`, gọi `CocosJavascriptJavaBridge.evalString` trên game thread, rồi chạy `UIManager.show(TASK_VIEW, 1)`. AutoDock C# gọi V3 qua `CocosTaskPanelOpener`; PowerShell và Java helper được copy cạnh app. Đã thử trên BlueStacks và thấy TaskView/tab ngày. Đây chỉ là UI navigation, không phải API đọc quest hoặc claim; không mở rộng sang gameplay.
+- V3 dùng breakpoint `CocosHelper.flushTasksOnGameThread` và `CocosJavascriptJavaBridge.evalString` trên game thread. AutoDock C# gọi V3 kèm `-OpenOnly`; chạy trực tiếp V3 thì mở TaskView/tab ngày, tìm task 1001 và gọi handler nếu state 1, sau đó chờ response callback. Lần thử gần nhất gọi đúng handler nhưng không thấy callback trong 8 giây. Không báo claim thành công; cần server response/readback.
 
 ## Điều kiện trước khi claim task 1001
 

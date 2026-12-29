@@ -32,6 +32,7 @@ internal sealed class CocosTaskPanelOpener
         startInfo.ArgumentList.Add("Bypass");
         startInfo.ArgumentList.Add("-File");
         startInfo.ArgumentList.Add(scriptPath);
+        startInfo.ArgumentList.Add("-OpenOnly");
         startInfo.ArgumentList.Add("-Serial");
         startInfo.ArgumentList.Add(serial);
 

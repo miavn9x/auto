@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Serial = '127.0.0.1:5565',
+    [string]$Serial = '127.0.0.1:5555',
     [string]$Package = 'com.thegioinuoc.vn'
 )
 
