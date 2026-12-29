@@ -44,6 +44,32 @@ public static class AdbExecutableLocator
         candidates.Add(Path.Combine(appDirectory, "HD-Adb.exe"));
         candidates.Add(Path.Combine(appDirectory, "platform-tools", "adb.exe"));
 
+        // Prefer a current Android SDK client before vendor ADB binaries.
+        // BlueStacks HD-Adb may be older than the SDK client and can kill/restart
+        // the shared host ADB server when their protocol versions differ, making
+        // an already visible BlueStacks serial disappear from discovery.
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (!string.IsNullOrWhiteSpace(localAppData))
+            candidates.Add(Path.Combine(localAppData, "Android", "Sdk", "platform-tools", "adb.exe"));
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        if (!string.IsNullOrWhiteSpace(programFilesX86))
+            candidates.Add(Path.Combine(programFilesX86, "Android", "android-sdk", "platform-tools", "adb.exe"));
+        foreach (var variable in new[] { "ANDROID_HOME", "ANDROID_SDK_ROOT" })
+        {
+            var sdkDirectory = Environment.GetEnvironmentVariable(variable);
+            if (!string.IsNullOrWhiteSpace(sdkDirectory))
+                candidates.Add(Path.Combine(CleanPath(sdkDirectory), "platform-tools", "adb.exe"));
+        }
+        var path = Environment.GetEnvironmentVariable("PATH");
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var cleaned = CleanPath(directory);
+                if (cleaned.Length > 0) candidates.Add(Path.Combine(cleaned, "adb.exe"));
+            }
+        }
+
         foreach (var installDirectory in ReadLdPlayerInstallDirectories())
             candidates.Add(Path.Combine(installDirectory, "adb.exe"));
         foreach (var drive in DriveInfo.GetDrives())
@@ -74,26 +100,6 @@ public static class AdbExecutableLocator
         {
             candidates.Add(Path.Combine(installDirectory, "HD-Adb.exe"));
             candidates.Add(Path.Combine(installDirectory, "adb.exe"));
-        }
-
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (!string.IsNullOrWhiteSpace(localAppData))
-            candidates.Add(Path.Combine(localAppData, "Android", "Sdk", "platform-tools", "adb.exe"));
-        foreach (var variable in new[] { "ANDROID_HOME", "ANDROID_SDK_ROOT" })
-        {
-            var sdkDirectory = Environment.GetEnvironmentVariable(variable);
-            if (!string.IsNullOrWhiteSpace(sdkDirectory))
-                candidates.Add(Path.Combine(CleanPath(sdkDirectory), "platform-tools", "adb.exe"));
-        }
-
-        var path = Environment.GetEnvironmentVariable("PATH");
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var cleaned = CleanPath(directory);
-                if (cleaned.Length > 0) candidates.Add(Path.Combine(cleaned, "adb.exe"));
-            }
         }
 
         return candidates.Distinct(StringComparer.OrdinalIgnoreCase)

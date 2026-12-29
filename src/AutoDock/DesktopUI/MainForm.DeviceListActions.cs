@@ -95,6 +95,8 @@ internal sealed partial class MainForm
         {
             startRequestedKeys.Remove(row.Key);
             unsupportedAutoLoggedKeys.Remove(row.Key);
+            unsupportedActivityLoggedKeys.RemoveWhere(key => key.StartsWith(row.Key + "|", StringComparison.Ordinal));
+            dailyTaskPanelDispatchedKeys.Remove(row.Key);
             gameRecoveryStates.Remove(row.Key);
             CancelAccountConflictRestart(row);
             row.RuntimeStatus = null;
@@ -109,6 +111,7 @@ internal sealed partial class MainForm
         if (row.State == "ONLINE")
         {
             await QueueRuntimeCheckAsync(row);
+            await DispatchEnabledActivitiesAsync(row);
             return;
         }
         if (row.State == "OFFLINE")

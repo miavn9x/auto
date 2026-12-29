@@ -5,10 +5,11 @@
 ## Sự thật cần giữ
 
 - App duy nhất: `src/AutoDock/AutoDock.csproj`; source nằm dưới `src/AutoDock/<Module>/`.
-- Danh sách giả lập lưu JSON schema 2; discovery dùng một ADB chính ổn định, phân loại provider từng dòng và route lifecycle theo provider. Công tắc auto tổng khởi tạo OFF; bật chưa đồng nghĩa quest chạy.
-- DailyQuest đang lưu cấu hình và có logic/model offline. Chưa có live connector, authoritative game snapshot, executor hay claim đã xác minh; mặc định `Unsupported`.
+- Danh sách giả lập lưu JSON schema 2; discovery dùng một ADB chính ổn định, ưu tiên Android SDK trước ADB vendor để tránh client cũ restart server chung làm mất serial; phân loại provider từng dòng và route lifecycle theo provider. Công tắc auto tổng khởi tạo OFF; bật chưa đồng nghĩa quest chạy.
+- Nhịp discovery hiện là 15 giây; deep game process/activity/ANR checks chỉ chạy cho giả lập có công tắc auto tổng ON, giảm lệnh ADB nặng khi auto OFF.
+- DailyQuest có cấu hình và logic/model offline. Khi master giả lập ON, dispatcher xét activity ON theo thứ tự hiển thị; `Làm nhiệm vụ ngày` mở TaskView rồi gọi handler `btn_daily` và xác nhận tab index 1. Activity khác chưa có executor. Master OFF chỉ lưu cấu hình; reader trạng thái, quest executor và claim vẫn `Unsupported`.
 - Ngoại lệ nghiên cứu runtime chỉ áp dụng cho `com.thegioinuoc.vn` trên LDPlayer, task `1001`; không mở rộng scope. Claim cần server readback.
-- Nghiên cứu mở TaskView chưa tìm được public IPC/deep link. Hướng tiếp theo còn chờ người dùng chọn trong mục mới nhất của handoff; không tự suy ra lựa chọn.
+- Mở TaskView đã được tích hợp bằng Cocos JavaScript/Java helper; không có public IPC/deep link. Không suy rộng opener thành hỗ trợ đọc hoặc thực thi quest.
 
 ## Nguồn nào dùng cho việc gì
 

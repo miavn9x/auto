@@ -19,14 +19,61 @@ internal sealed partial class MainForm
         }
         leftListPanel.Invalidate();
         var activeDevice = GetActiveDevice();
+
+        if (item.Title == "Làm nhiệm vụ ngày")
+        {
+            if (!item.Enabled)
+            {
+                if (activeDevice is not null) dailyTaskPanelDispatchedKeys.Remove(activeDevice.Key);
+                AddLog("Đã tắt Làm nhiệm vụ ngày; activity sẽ không được dispatch.", activeDevice);
+            }
+            else if (activeDevice is null)
+            {
+                AddLog("Đã lưu cấu hình Làm nhiệm vụ ngày; chọn giả lập và bật công tắc tổng để chạy.");
+            }
+            else if (!activeDevice.Selected)
+            {
+                AddLog("Đã lưu cấu hình Làm nhiệm vụ ngày; chờ bật công tắc tổng trên danh sách giả lập.", activeDevice);
+            }
+            else
+            {
+                _ = DispatchEnabledActivitiesAsync(activeDevice);
+            }
+
+            return;
+        }
+
         var logMessage = !item.Enabled
             ? $"Đã tắt chức năng: {item.Title}"
             : activeDevice is null || !activeDevice.Selected
                 ? $"Đã bật cấu hình con: {item.Title}. CHƯA CHẠY — công tắc tổng giả lập đang OFF."
-                : item.Title == "Làm nhiệm vụ ngày"
-                    ? "Đã bật cấu hình con: Làm nhiệm vụ ngày; công tắc tổng đang ON. CHƯA CHẠY — chưa có connector game."
-                    : $"Đã bật cấu hình con: {item.Title}; công tắc tổng đang ON. Chưa có executor cho chức năng này.";
+                : $"Đã bật cấu hình con: {item.Title}; công tắc tổng đang ON. Chưa có executor cho chức năng này.";
         AddLog(logMessage, activeDevice);
+    }
+
+    private async Task OpenDailyTaskPanelForActivityAsync(
+        DeviceRow row,
+        ActivityItem item,
+        string serial,
+        bool requireMasterEnabled = false)
+    {
+        try
+        {
+            var message = await deviceOperations.EnqueueAsync(serial, async () =>
+            {
+                if (shuttingDown || !item.Enabled || (requireMasterEnabled && !row.Selected))
+                    return "Đã bỏ qua yêu cầu mở bảng vì activity/công tắc tổng đã tắt hoặc AutoDock đang thoát.";
+
+                return await cocosTaskPanelOpener.OpenDailyTaskPanelAsync(serial);
+            });
+
+            if (!shuttingDown && !IsDisposed) AddLog(message, row);
+        }
+        catch (Exception ex)
+        {
+            if (!shuttingDown && !IsDisposed)
+                AddLog($"Không mở được bảng Nhiệm Vụ Hàng Ngày trên {serial}: {ex.Message}", row);
+        }
     }
 
     private void OnActivitySettingsClicked(ActivityItem item)

@@ -16,10 +16,12 @@ internal sealed partial class MainForm : Form
     private readonly List<DeviceRow> rows = [];
     private readonly HashSet<string> startRequestedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> unsupportedAutoLoggedKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> unsupportedActivityLoggedKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> dailyTaskPanelDispatchedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> runtimeCheckQueuedKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GameRecoveryState> gameRecoveryStates = new(StringComparer.Ordinal);
     private readonly List<string> globalLogs = [];
-    private readonly System.Windows.Forms.Timer refreshTimer = new() { Interval = 5000 };
+    private readonly System.Windows.Forms.Timer refreshTimer = new() { Interval = 15000 };
     internal readonly DeviceListView deviceListPanel = new();
     internal readonly ActivityListView leftListPanel = new();
     internal readonly ActivityConfigurationPanel configurationPanel = new();
@@ -31,6 +33,7 @@ internal sealed partial class MainForm : Form
     private readonly LdPlayerInstanceService ldPlayerInstances = new(AdbPath);
     private readonly GameRuntimeMonitor gameRuntimeMonitor = new(AdbPath);
     private readonly GameLaunchService gameLauncher = new(AdbPath);
+    private readonly CocosTaskPanelOpener cocosTaskPanelOpener = new();
     private readonly GameEventBannerService gameEventBannerService = new(AdbPath);
     private readonly GameAccountConflictService gameAccountConflictService = new(AdbPath);
     private readonly DeviceOperationCoordinator deviceOperations = new();

@@ -140,8 +140,44 @@ internal sealed partial class MainForm
         var dailyQuestEnabled = row.Activities.Any(activity =>
             activity.Title == "Làm nhiệm vụ ngày" && activity.Enabled);
         AddLog(dailyQuestEnabled
-            ? "Làm nhiệm vụ ngày đang bật cấu hình nhưng CHƯA CHẠY: chưa có connector game đã xác minh."
-            : "Auto nhiệm vụ CHƯA CHẠY: chưa có connector game đã xác minh.", row);
+            ? "Làm nhiệm vụ ngày có thể mở bảng; đọc tiến độ và xử lý/nhận thưởng vẫn chưa có executor đã xác minh."
+            : "Activity được chọn chưa có executor game đã xác minh.", row);
+    }
+
+    private async Task DispatchEnabledActivitiesAsync(DeviceRow row)
+    {
+        if (shuttingDown || !row.Selected) return;
+
+        // Walk the visible activity order and dispatch only checked activities.
+        // Currently the daily activity has a verified panel opener; other
+        // activities are reported unsupported instead of being marked complete.
+        foreach (var item in row.Activities)
+        {
+            if (shuttingDown || !row.Selected) return;
+            if (!item.Enabled) continue;
+
+            if (item.Title == "Làm nhiệm vụ ngày")
+            {
+                if (dailyTaskPanelDispatchedKeys.Contains(row.Key)) continue;
+                if (row.CurrentSerialAmbiguous || row.CurrentSerial is not { Length: > 0 } serial)
+                {
+                    var waitingKey = row.Key + "|daily-waiting-for-serial";
+                    if (unsupportedActivityLoggedKeys.Add(waitingKey))
+                        AddLog("Làm nhiệm vụ ngày đang chờ serial ADB online và duy nhất; chưa gửi lệnh mở bảng.", row);
+                    continue;
+                }
+
+                unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
+                dailyTaskPanelDispatchedKeys.Add(row.Key);
+                AddLog($"Dispatch activity Làm nhiệm vụ ngày theo thứ tự; yêu cầu mở bảng trên {serial}.", row);
+                await OpenDailyTaskPanelForActivityAsync(row, item, serial, requireMasterEnabled: true);
+                continue;
+            }
+
+            var unsupportedKey = row.Key + "|" + item.Title;
+            if (unsupportedActivityLoggedKeys.Add(unsupportedKey))
+                AddLog($"Đã bật activity {item.Title}, nhưng activity này chưa có executor; chưa báo hoàn tất.", row);
+        }
     }
 
     private async Task QueueRuntimeCheckAsync(DeviceRow row)
@@ -602,7 +638,13 @@ internal sealed partial class MainForm
                 if (row.State == "ONLINE")
                 {
                     startRequestedKeys.Remove(row.Key);
-                    await QueueRuntimeCheckAsync(row);
+                    // Deep process/activity/ANR inspection issues several costly dumpsys
+                    // calls. Keep discovery light while the master auto switch is OFF.
+                    if (row.Selected)
+                    {
+                        await QueueRuntimeCheckAsync(row);
+                        await DispatchEnabledActivitiesAsync(row);
+                    }
                 }
                 else if (row.State == "OFFLINE")
                 {

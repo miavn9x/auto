@@ -1,4 +1,4 @@
-# Sổ bàn giao Codex · OpenCode · Antigravity
+﻿# Sổ bàn giao Codex · OpenCode · Antigravity
 
 Mỗi nền tảng ghi một mục mới sau khi xong lượt. Nêu chính xác file đã sửa và việc build/test; không ghi “xong” nếu chưa kiểm tra. Giữ lại các mục cũ để Codex đối chiếu thay đổi giữa các lượt.
 
@@ -1557,3 +1557,388 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Kết quả đối chiếu: JSON schema 2; một ADB chính, phân loại provider theo thiết bị và lifecycle routing theo provider; auto tổng khởi tạo OFF, auto không đồng nghĩa quest thực thi; activity quest lưu cấu hình, còn queue/planner/protobuf chưa nối runtime UI; `EmulatorStartupQueue` không có production callsite.
 - Build/test: không chạy (nhiệm vụ đọc code/cập nhật tài liệu).
 - Việc còn lại: source hiện có thay đổi chưa commit; cần tiếp tục đối chiếu tài liệu chi tiết nếu thay đổi các capability tương ứng.
+### Lượt 159 - Codex - 2026-12-29 - Rà đường vào UI nhiệm vụ ngày
+
+- Nền tảng: Codex. Mục tiêu: tìm trong ghi chú/source hiện có dấu vết FE/UI gọi màn nhiệm vụ ngày.
+- File đọc: `AI-Memory.md`, `NhiemVuNgay-FlowMap.md`, `02-KienTruc.md`, `src/AutoDock/AGENTS.md`, các symbol DailyQuest liên quan.
+- Kết quả: tài liệu flow map đã ghi biểu tượng kẹp giấy/nhiệm vụ góc dưới trái mở `TaskView`; static handler `SeaMainTask.onClickAchieve()` mở `TASK_VIEW` không args. Route daily qua `JumpProxy.jumpToModule` truyền `args[0] == 1`, khiến `TaskView.open` chọn tab nhiệm vụ ngày. Đây là kết luận static/tài liệu, không phải UI scan runtime. AutoDock chưa có nút mở màn game.
+- Build/test: không chạy.
+- Việc còn lại: nếu cần xác nhận trên phiên game đang chạy thì cần chỉ dẫn riêng cho phép cách quan sát phù hợp; không dùng screenshot/OCR/UI-tree trong phạm vi hiện tại.
+### Lượt 160 - Codex - 2026-12-29 - Đánh giá lệnh gọi TaskView trực tiếp
+
+- Nền tảng: Codex. Mục tiêu: xem có thể dùng một lệnh can thiệp để mở UI nhiệm vụ ngày trực tiếp hay không.
+- File đọc: `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/07-NghienCuu-KyThuat-Memory-RE.md`, `NhiemVuNgay-FlowMap.md`, bus mới nhất.
+- Kết quả: chưa có external invocation contract cho `CocosJavascriptJavaBridge.evalString`/`CocosHelper.runOnGameThread`; đây là bridge cùng process. Thử attach Frida trước đây làm game crash/restart; LLDB chưa có đường invoke an toàn. Không gửi lệnh vào game vì phương thức duy nhất còn biết là tap HUD bằng tọa độ/UI thao tác bị giới hạn và không có entrypoint instrumentation an toàn để gọi.
+- Build/test/runtime: không chạy; không attach hoặc gửi lệnh.
+- Việc còn lại: chỉ tiếp tục nếu xuất hiện phương thức invoke nội bộ an toàn, không crash/né bảo vệ và trong scope package `com.thegioinuoc.vn` task `1001`.
+### Lượt 161 - Codex - 2026-12-29 - Kiểm tra khả năng thử mở UI trực tiếp
+
+- Nền tảng: Codex. Mục tiêu: theo yêu cầu thử cách gọi UI nhiệm vụ ngày dù có thể không an toàn.
+- File đọc: `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md`, hướng dẫn `src/AutoDock/AGENTS.md`; kiểm tra command khả dụng và process emulator hiện tại.
+- Kết quả: process đang chạy là `HD-Player` (BlueStacks); không thấy `adb`, `frida` hoặc `frida-ps` trên PATH. Ngoại lệ runtime được cấp chỉ giới hạn `com.thegioinuoc.vn` trên LDPlayer/task 1001. Vì môi trường hiện tại là BlueStacks và không có công cụ/entrypoint an toàn đã xác minh, không gửi lệnh UI hay attach instrumentation.
+- Build/test/runtime: không chạy; không gửi lệnh tới emulator.
+- Việc còn lại: cần phiên LDPlayer trong scope và một đường invoke đã xác minh để tiếp tục thử task 1001.
+### Lượt 162 - Codex - 2026-12-29 - Thử mở UI trên BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: theo chỉ dẫn thử riêng BlueStacks để mở bảng nhiệm vụ ngày.
+- Kiểm tra: tìm thấy `C:\Program Files\BlueStacks_nxt\HD-Adb.exe`. Lệnh `devices` báo client/server mismatch (36/41), kill/restart server 5037 rồi thấy `emulator-5554`. Lần truy vấn kế tiếp lại báo mismatch, restart server và `device not found`.
+- Kết quả: không gửi tap hay lệnh UI vì serial không còn ổn định; chưa xác định được màn hình hiện tại/nút chính xác. Lần capture đầu qua PowerShell tạo file không hợp lệ, không dùng để xác định vị trí. Không có claim/game action.
+- Build/test: không chạy. ADB runtime: chỉ discovery/screencap thử; không tap.
+- Việc còn lại: cần BlueStacks serial ổn định qua ADB mà không bị client khác restart server rồi mới thử đúng một lần mở UI.
+### Lượt 163 - Codex - 2026-12-29 - Tái kiểm tra BlueStacks sau khi người dùng mở lại
+
+- Nền tảng: Codex. Mục tiêu: thử lại mở UI nhiệm vụ sau khi đại lão báo BlueStacks đã mở.
+- Kiểm tra: `HD-Player` đang chạy (PID 23588). Hai lần `HD-Adb.exe devices` đều phát hiện server 41/client 36 mismatch, kill/restart server và trả danh sách rỗng. Tìm ADB LDPlayer chuẩn trong các thư mục cài mặc định không thấy binary.
+- Kết quả: chưa có serial ADB ổn định để lấy trạng thái UI hoặc gửi một lần mở bảng; không gửi tap.
+- Build/test: không chạy.
+- Việc còn lại: cần ADB server/client tương thích hoặc serial BlueStacks online ổn định; sau đó mới thử đúng một lần.
+### Lượt 164 - Codex - 2026-12-29 - Tìm ADB tương thích cho BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: tìm ADB client cùng phiên bản với server để ổn định discovery BlueStacks.
+- Tìm thấy `C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe`, client 1.0.41; `HD-Adb.exe` của BlueStacks là 1.0.36. Client 1.0.41 thấy `emulator-5564` online (LDPlayer). BlueStacks config cho Pie64 port 5555 nhưng `adb connect 127.0.0.1:5555` bị connection refused; chưa thấy serial BlueStacks.
+- Kết quả: chọn được client tương thích server 41, nhưng BlueStacks chưa online qua ADB. Không gửi lệnh UI.
+- Build/test: không chạy.
+- Việc còn lại: xác minh BlueStacks ADB endpoint/instance đã boot và online rồi mới thử mở UI.
+### Lượt 165 - Codex - 2026-12-29 - Thử một lần mở UI nhiệm vụ qua BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: dùng BlueStacks ADB endpoint do đại lão cung cấp để thử mở bảng nhiệm vụ.
+- Kết nối: Android SDK ADB 1.0.41 kết nối `127.0.0.1:5565` thành công; thấy `127.0.0.1:5565` cùng LDPlayer `emulator-5564`.
+- Quan sát UI: chụp trước/sau qua ADB để xác định HUD; nút lịch/checklist nằm ở góc dưới bên phải (ảnh 720x1280). Đã gửi đúng một `input tap` vào nút đó.
+- Kết quả: TaskView không mở. Game hiện toast “Xây dựng Hạm Đội Viễn Chinh tại Lv.16 để mở khóa Thế Giới”; icon lịch có khóa, nên entry đang khóa theo tiến độ game. Không bấm thêm, không claim/thao tác gameplay khác.
+- Build/test: không chạy.
+- Việc còn lại: cần mở khóa điều kiện trong game bằng thao tác người chơi rồi mới thử lại nếu đại lão yêu cầu.
+### Lượt 166 - Codex - 2026-12-29 - Xác nhận thẻ nhiệm vụ mở daily TaskView
+
+- Nền tảng: Codex. Mục tiêu: thử đúng thẻ nhiệm vụ ở HUD BlueStacks sau khi đại lão chỉ ra nút lịch không phải entry.
+- Hành động: dùng ADB 1.0.41 trên `127.0.0.1:5565`, chạm một lần vào clipboard/card mục tiêu góc dưới trái tại (48,1048) theo ảnh 720x1280 rồi chụp lại màn hình.
+- Kết quả xác nhận: TaskView mở; hiện danh sách gồm Hoạt Động Hàng Tuần/Hàng Ngày, và tab dưới bên phải `Nhiệm Vụ Hàng Ngày` đang được chọn. Không chạm nút Nhận hay Đi Đến; không claim.
+- Build/test: không chạy.
+- Việc còn lại: cập nhật tài liệu flow map vì entry HUD quan sát thực tế là thẻ clipboard nhiệm vụ góc dưới trái; lần trước chạm lịch checklist là nhầm nút.
+### Lượt 167 - Codex - 2026-12-29 - Tạo script thử chạm thẻ nhiệm vụ từ VSCode
+
+- Nền tảng: Codex. Mục tiêu: tạo mã PowerShell có thể chạy trong terminal VSCode để thử mở daily TaskView bằng một lần chạm ADB.
+- File tạo: `tools/open-daily-task.ps1`.
+- Hành vi: kiểm tra ADB SDK, xác nhận serial `127.0.0.1:5565` đang online, đọc kích thước màn hình, scale tọa độ thẻ clipboard đã xác nhận (48,1048 trên 720x1280), yêu cầu gõ `TAP`, gửi đúng một tap rồi lưu screenshot vào `%TEMP%`.
+- Build/test/runtime: không chạy; script chưa được thực thi. Script yêu cầu game đang ở HUD và không tự bấm Back.
+- Việc còn lại: chạy từ VSCode khi BlueStacks đang ở HUD; xem screenshot do script in ra để xác nhận trạng thái.
+### Lượt 168 - Codex - 2026-12-29 - Chỉnh script để Run tự chạm UI
+
+- Nền tảng: Codex. Mục tiêu: đáp ứng yêu cầu script chạy từ VSCode thì tự thực hiện thao tác chạm game.
+- File sửa: `tools/open-daily-task.ps1`; bỏ prompt xác nhận `TAP`, giữ kiểm tra ADB/serial/kích thước, gửi một lần tap tại tọa độ HUD đã xác nhận và lưu screenshot hậu thao tác.
+- Giới hạn: đây là tap tọa độ, không phải gọi trực tiếp hàm Cocos; yêu cầu game đang ở HUD. Nếu chạy khi TaskView/overlay đang mở, vị trí có thể chỉ vào nội dung khác.
+- Build/test/runtime: không chạy; chưa gửi lệnh tới emulator.
+- Việc còn lại: đại lão có thể chạy script từ VSCode khi game ở HUD để xem ảnh đầu ra.
+### Lượt 169 - Codex - 2026-12-29 - Sửa lỗi mã hóa script PowerShell
+
+- Nền tảng: Codex. Mục tiêu: sửa ParserError tiếng Việt khi chạy `tools/open-daily-task.ps1` bằng Windows PowerShell.
+- Nguyên nhân: file UTF-8 không BOM bị Windows PowerShell 5 đọc theo bảng mã ANSI, làm hỏng chuỗi và dấu nháy.
+- Đã sửa: lưu script dưới dạng UTF-8 có BOM.
+- Kiểm tra: parse bằng `System.Management.Automation.Language.Parser` thành công. Không chạy script và không gửi tap tới emulator.
+- Việc còn lại: chạy lại script từ VSCode khi game đang ở HUD.
+### Lượt 170 - Codex - 2026-12-29 - Sửa và chạy script mở nhiệm vụ ngày
+
+- Nền tảng: Codex. Mục tiêu: sửa ParserError Windows PowerShell và xác nhận script thực sự chạm UI.
+- Đã sửa trước đó: script UTF-8 BOM; parser PowerShell hợp lệ. Rà runtime hiện tại thấy BlueStacks ở HUD và ADB 1.0.41 online tại `127.0.0.1:5565`.
+- Đã chạy đúng lệnh PowerShell của VSCode; script đọc 720x1280, chạm (48,1048) một lần, lưu screenshot `%TEMP%\autodock-daily-task-check.png`.
+- Kết quả xác minh ảnh: TaskView mở, tab `Nhiệm Vụ Hàng Ngày` hiện được chọn. Không chạm `Nhận` hay `Đi Đến`.
+- Build/test: không chạy. Runtime: một tap đã gửi.
+- Việc còn lại: để chạy lại cần game ở HUD; script là tọa độ cố định theo tỉ lệ, chưa phải gọi hàm nội bộ Cocos.
+### Lượt 171 - Codex - 2026-12-29 - Đối chiếu route mở đúng tab nhiệm vụ ngày
+
+- Nền tảng: Codex. Mục tiêu: xác định route static riêng cho tab daily và đánh giá tích hợp vào mục quest của AutoDock.
+- File đọc: `NhiemVuNgay-FlowMap.md`, `DailyQuestFlowCatalog.cs`, `LoginQuestPlanner.cs`, bus/handoff hiện hành.
+- Kết quả: static client route: `TaskView.open(args[0] == 1)` chọn tab daily; AutoDock map `DailyTaskPanel=9`, `DailyTaskPanelTabIndex=1`. Đây mới là dữ liệu/planner offline, không có production bridge/callsite gọi JumpProxy. Một tap clipboard trên HUD đã mở bảng và daily tab được chọn; `tools/open-daily-task.ps1` chỉ mô phỏng tap tọa độ.
+- File sửa: `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` thêm phân biệt route static, mapping offline, và kết quả quan sát.
+- Build/test: không chạy.
+- Việc còn lại: chưa gắn vào UI AutoDock vì không có cách gọi route nội bộ từ ngoài game; muốn tránh đóng gói tap tọa độ như tích hợp semantic ổn định.
+### Lượt 171 - Codex - 2026-12-29 - Rà static route hai tab TaskView
+
+- Nền tảng: Codex. Mục tiêu: tìm route riêng cho `Nhiệm Vụ Hàng Ngày` và `Nhiệm Vụ Phát Triển` từ mã/tài nguyên client tĩnh.
+- File đọc: `NhiemVuNgay-FlowMap.md`, `DailyQuestFlowCatalog.cs`, APK/XAPK local trong `bin/tools`, prefab/tài nguyên `ui_achievement`.
+- Kết quả: bằng chứng static hiện có xác nhận `TaskView.open(args[0] == 1)` chọn tab daily; AutoDock model có module route `DailyTaskPanel=9` và tab index 1 nhưng chưa có runtime callsite. Không tìm được chỉ số cho tab `Nhiệm Vụ Phát Triển`; không suy đoán là 2. APK local chỉ lộ prefab/tài nguyên UI; mã route nằm trong hot-update bundle NHPK mã hóa/nén, không mở rộng/giải mã bypass.
+- File sửa: `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` ghi rõ phần đã xác nhận và phần chưa biết.
+- Build/test: không chạy.
+- Việc còn lại: cần nguồn static plaintext hợp lệ hoặc callsite rõ ràng để xác nhận dev-tab index; chưa thể tích hợp route trực tiếp vào AutoDock.
+### Lượt 172 - Codex - 2026-12-29 - Bổ sung lựa chọn tab vào script ADB
+
+- Nền tảng: Codex. Mục tiêu: sửa script để thử riêng tab Daily hoặc Development bằng UI.
+- File sửa: `tools/open-daily-task.ps1`; thêm tham số `-Tab Daily|Development`. Cả hai mở bảng từ HUD clipboard; `Development` gửi thêm tap vào vị trí tab phát triển rồi lưu screenshot.
+- Kiểm tra: parser PowerShell thành công. Không chạy script/emulator trong lượt này; tọa độ Development lấy theo ảnh HUD 720x1280 và là phép thử UI, không phải static route đã xác nhận.
+- Việc còn lại: chạy `-Tab Development` từ HUD để xác nhận giao diện; không suy ra từ đó chỉ số route code tĩnh.
+### Lượt 173 - Codex - 2026-12-29 - Giữ bước mở bảng và thử cả hai tab
+
+- Nền tảng: Codex. Mục tiêu: sửa script theo góp ý, giữ bước mở TaskView từ HUD rồi thêm bước chọn tab ngày/phát triển.
+- File sửa: `tools/open-daily-task.ps1`; mặc định `-Tab Both`, trước tiên chạm thẻ clipboard mở bảng, sau đó chạm tab Daily và Development lần lượt, lưu hai ảnh riêng. Có thể chọn một tab bằng `-Tab Daily` hoặc `-Tab Development`.
+- Kiểm tra: Windows PowerShell parser thành công. Không chạy trên giả lập vì trạng thái hiện tại có thể đang ở TaskView, trong khi script yêu cầu bắt đầu tại HUD; tránh chạm tọa độ mở bảng vào nội dung của tab.
+- Việc còn lại: chạy script từ HUD để kiểm tra hai ảnh; thao tác tab hiện vẫn dùng tọa độ UI, không xác nhận route static index của Development.
+### Lượt 174 - Codex - 2026-12-29 - Xác nhận UTF-8 và rà callback quay lại static
+
+- Nền tảng: Codex. Mục tiêu: bảo đảm script không lỗi tiếng Việt và tìm callback nút quay lại của TaskView trong bằng chứng static.
+- File kiểm tra: `tools/open-daily-task.ps1` có UTF-8 BOM; PowerShell parser hợp lệ. Rà flow map, static RE note, APK/XAPK local và asset `ui_achievement`: không tìm thấy callback/hàm route quay lại plaintext có thể xác minh; code Cocos liên quan nằm trong hot-update mã hóa/nén.
+- File sửa: `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` ghi rõ callback quay lại chưa xác minh. Script giữ nguyên mở bảng + thử hai tab, không thêm nút/quy tắc Back giả.
+- Build/test/runtime: không chạy, không gửi thao tác ADB.
+- Việc còn lại: cần static plaintext hợp lệ/callsite rõ để xác nhận callback Back; không suy ra từ icon hay Android Back key.
+### Lượt 175 - Codex - 2026-12-29 - Rà encoding và tên nút static Achievement
+
+- Nền tảng: Codex. Mục tiêu: tránh lỗi encoding trong script và tìm static button/back của TaskView.
+- Script `tools/open-daily-task.ps1`: UTF-8 BOM còn nguyên; thêm `$OutputEncoding` và `[Console]::OutputEncoding` UTF-8; PowerShell parser hợp lệ.
+- Rà local `IT.apk` trong XAPK: tài nguyên Việt hóa `Achievement/Main.xml` ghi `btn_daily` = `Nhiệm Vụ Hàng Ngày`, `btn_main` = `Nhiệm Vụ Phát Triển`, `btn_video` = `Truyện Tranh`. `Achievement/Main.xml` không ghi btn_back; chuỗi btn_back ở resource khác không map được tới TaskView callback. Các resource này chỉ cho ID control/label, không cho ADB semantic invocation/tab index.
+- File sửa: `NhiemVuNgay-FlowMap.md` cập nhật các ID control và giới hạn nút quay lại.
+- Build/test/runtime: không chạy; không ADB tap.
+- Việc còn lại: muốn gọi btn_daily/btn_main bằng code cần bridge runtime hợp lệ; callback Back TaskView chưa xác minh.
+### Lượt 176 - Codex - 2026-12-29 - Tìm cụ thể btn_back trong resource game
+
+- Nền tảng: Codex. Mục tiêu: tiếp tục dò nút quay lại TaskView trong resource static plaintext.
+- Kết quả: `Achievement/Main.xml` chỉ định `btn_daily`, `btn_main`, `btn_video`; không khai báo `btn_back`. Các `btn_back` tìm được trong language_vi thuộc `Battle/pop/StageBattleWinPop.xml`, `Battle/pop/TowerBattleWinPop.xml`, `HeroDetail/panel/HeroSkinPanel.xml`, không phải TaskView. `ui_achievement/index.js` chỉ là bundle registration rỗng; cc.config liệt kê prefab/resource, không lộ callback. Chưa xác nhận nút/callback quay lại TaskView.
+- Script `tools/open-daily-task.ps1` vẫn có UTF-8 BOM, `$OutputEncoding` và `[Console]::OutputEncoding` UTF-8; parser hợp lệ.
+- File sửa: `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` ghi cụ thể nguồn btn_back ngoài TaskView.
+- Build/test/runtime: không chạy.
+- Việc còn lại: cần mã TaskView plaintext hợp lệ để tìm callback đóng/quay lại; không lấy tên nút của màn khác làm route.
+### Lượt 177 - Codex - 2026-12-29 - Soi prefab ngoài TaskView để định vị nút đóng
+
+- Nền tảng: Codex. Mục tiêu: lần theo nút quay lại ở lớp ngoài TaskView trong mã/tài nguyên tĩnh.
+- Kiểm tra FGUI prefab `assets/assets/ui_achievement/native/be/be50a87c-ca66-4319-866f-e3211560eaf2.bin` trong IT.apk local. Binary header `FGUI`, package `Achievement`; bảng tên có `panel_main_task`, `panel_daily_task`, `btn_daily`, `btn_main`, `btn_video`, và một node `btn_close` ở gần component `FunctionPreviewPop`.
+- Kết luận: đã tìm thấy node đóng trong package Achievement nhưng mối liên hệ của nó là FunctionPreviewPop; chưa đủ bằng chứng nối nó với mũi tên/back của TaskView root hoặc callback của TaskView. Các btn_back localization khác vẫn thuộc Battle/HeroSkinPanel.
+- File sửa: `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` ghi thêm node btn_close với giới hạn ownership.
+- Encoding: script còn UTF-8 BOM và output UTF-8; parser valid từ lượt trước.
+- Build/test/runtime: không chạy.
+- Việc còn lại: cần component hierarchy/callback plaintext của TaskView để xác nhận close/back chính; không chuyển node FunctionPreviewPop thành thao tác script.
+### Lượt 178 - Codex - 2026-12-29 - Đánh giá yêu cầu gắn node btn_close vào script
+
+- Nền tảng: Codex. Mục tiêu: xem có thể thêm node static `btn_close` vào `tools/open-daily-task.ps1` như thao tác quay lại hay không.
+- Kết quả: `btn_close` nằm trong component `FunctionPreviewPop` của prefab Achievement, không phải static callback đã xác nhận của TaskView root. Script chỉ gửi Android ADB tap/key events; không thể gọi node Cocos bằng tên. Không sửa script để gắn nhầm node/giả lập invocation.
+- File đọc: script, FlowMap, prefab `ui_achievement` local.
+- Build/test/runtime: không chạy.
+- Việc còn lại: cần vị trí/nút thuộc TaskView root hoặc một bridge semantic đã xác minh trước khi thêm thao tác quay lại.
+### Lượt 179 - Codex - 2026-12-29 - Kiểm chứng vị trí btn_close trong FGUI prefab
+
+- Nền tảng: Codex. Mục tiêu: kiểm tra thực tế quy tắc tên/ownership của node `btn_close` trong prefab Achievement.
+- Bằng chứng: đọc binary FGUI package `Achievement`; chuỗi `btn_close` xuất hiện trong vùng component `FunctionPreviewPop`, trước descriptor `FunctionPreviewItem`. Bảng component còn có `panel_daily_task`, `panel_main_task`, `Main`, `btn_daily`, `btn_main`; không thấy btn_close gần Main/tab controls. Atlas `Achievement_atlas0.png` chủ yếu chứa preview media; không ánh xạ được node đó thành mũi tên quay lại đang thấy trong TaskView.
+- Kết luận: đã kiểm tra ownership gần nhất, node đặt tên `btn_close` hiện thấy thuộc popup preview; chưa chứng minh node đó là lớp ngoài TaskView hay mũi tên back. Không thêm node vào script.
+- Build/test/runtime: không chạy.
+- Việc còn lại: cần plaintext TaskView controller hoặc hierarchy đầy đủ đã xác minh; không giải mã/bypass hot-update.
+### Lượt 180 - Codex - 2026-12-29 - Thử nút quay lại và chạy đủ luồng script
+
+- Nền tảng: Codex. Mục tiêu: kiểm chứng nút quay lại nhìn thấy khi mở TaskView và thêm bước đó vào script.
+- Đã sửa `tools/open-daily-task.ps1`: giữ tap thẻ HUD mở bảng; chọn tab Daily rồi Development (hoặc từng tab); sau đó tap mũi tên quay lại tại tọa độ scale (54,1186 trên 720x1280), chụp ảnh xác nhận về HUD.
+- Đã chạy exact PowerShell command trên BlueStacks serial `127.0.0.1:5565`: ảnh daily cho thấy tab `Nhiệm Vụ Hàng Ngày`; ảnh development cho thấy `Nhiệm Vụ Chính`/`Nhiệm Vụ Phụ` dưới tab `Nhiệm Vụ Phát Triển`; tap back đóng bảng về HUD. Không bấm `Nhận` hoặc `Đi Đến`.
+- Build/test: không chạy. Runtime: script đã gửi tap UI mở, hai tab, và quay lại.
+- Giới hạn: mũi tên back runtime đã xác nhận đóng TaskView; chưa chứng minh nó chính là FGUI node `btn_close` (node đó nằm khu vực FunctionPreviewPop). Script dùng tọa độ, không gọi node theo tên.
+### Lượt 181 - Codex - 2026-12-29 - Đính chính script là tọa độ, không phải code game
+
+- Nền tảng: Codex. Mục tiêu: ghi nhận phân biệt mà đại lão chỉ ra giữa coordinate tap và can thiệp qua route static.
+- Kết quả: đúng, các phép tính `$x/$y` và `$dailyTabX/$developmentTabX/$backX` chỉ scale tọa độ màn hình; ADB `input tap` gửi touch event. Việc mở đúng hai tab/back chỉ xác nhận UI tap hoạt động, không xác nhận `btn_daily`/`btn_main`/`btn_close` được gọi theo node name hay route code.
+- Static evidence: resource labels xác nhận ID `btn_daily`, `btn_main`; code tĩnh route daily `args[0]==1`. Chưa có external bridge/callsite để invoke các Cocos handlers từ AutoDock. Script hiện tại chưa đáp ứng yêu cầu code-semantic intervention.
+- File sửa: chỉ append handoff này. Script/flow map giữ nguyên; không chạy runtime/build/test.
+- Việc còn lại: cần plaintext TaskView controller hoặc external invocation bridge đã xác minh trước khi thay coordinate tap bằng semantic call.
+### Lượt 182 - Codex - 2026-12-29 - Tạo và chạy v2 probe không tọa độ
+
+- Nền tảng: Codex. Mục tiêu: thử tìm cách semantic/static mở TaskView không dùng tọa độ.
+- File tạo: `tools/open-daily-task-v2.ps1`; UTF-8 BOM và OutputEncoding UTF-8. Script rà XAPK local `IT.apk` resource để đọc `btn_daily`, `btn_main`, `btn_video`, rà FGUI `btn_close`, rồi đọc package paths/components qua ADB. Không gửi tap/intent/broadcast.
+- Kết quả chạy: nhãn resource đọc đúng; `btn_close` xuất hiện gần `FunctionPreviewPop`; `run-as/debuggable=False`. Package có exported VIEW/BROWSABLE handlers gồm Facebook/Google billing/`com.ew.intl.ui.activity.DeepLinkActivity` với `vssj`/https; không có dấu hiệu task-specific endpoint trong metadata. Theo static audit trước, DeepLinkActivity chưa có callback tới TaskView/JumpProxy. V2 không mở bảng vì chưa có semantic endpoint đã xác minh.
+- Kiểm tra: parser PowerShell pass; script chạy pass; không gửi game action.
+- Việc còn lại: semantic open cần bridge in-process/intent task-specific đã xác minh; script v1 vẫn coordinate tap, v2 là diagnostic probe.
+### Lượt 183 - Codex - 2026-12-29 - Đính chính v2 không thực thi mở bảng
+
+- Nền tảng: Codex. Mục tiêu: phản hồi việc V2 không làm thay đổi màn hình.
+- Kết quả: V2 là probe metadata/static resource, không gửi intent/tap/broadcast nên màn hình không đổi là đúng theo thiết kế hiện tại. `AppActivity` xuất hiện trong dump là activity game, nhưng không có bằng chứng nó nhận task route extra; `DeepLinkActivity` filters là SDK links, không có task-specific route đã xác minh. Package `run-as` không khả dụng.
+- Không sửa script trong lượt này; không gửi lệnh game.
+- Việc còn lại: cần route semantic được công bố/verified để V2 có thể mở UI không tọa độ. Không tự gửi extra/module index đoán mò.
+### Lượt 184 - Codex - 2026-12-29 - Giữ V2 thuần semantic probe, bỏ tap tọa độ
+
+- Nền tảng: Codex. Mục tiêu: theo chỉ dẫn mới, V2 phải tìm cách gọi route trực tiếp, không dùng tọa độ.
+- Đã gỡ phần tap UI vừa được thêm khỏi `tools/open-daily-task-v2.ps1`; file chỉ kiểm tra package metadata và static resource. Parser hợp lệ, UTF-8 BOM còn.
+- Kết quả khả năng: không có API/intent task-specific đã xác minh; package không debuggable qua `run-as`; Cocos bridge cùng process không gọi được bằng ADB. Vì vậy V2 hiện không thể mở UI trực tiếp và không gửi action.
+- Build/test/runtime: không chạy trong lượt này.
+- Việc còn lại: cần bridge/invocation contract được hỗ trợ; không đoán intent extra hay lặp Frida từng gây crash.
+### Lượt 185 - Codex - 2026-12-29 - Chạy lại V2 probe theo yêu cầu
+
+- Nền tảng: Codex. Mục tiêu: chạy lại `open-daily-task-v2.ps1` để trình bày kết quả probe.
+- Kết quả: đọc static labels `btn_daily` = Nhiệm Vụ Hàng Ngày, `btn_main` = Nhiệm Vụ Phát Triển, `btn_video` = Truyện Tranh; FGUI có `btn_close` gần FunctionPreviewPop. Package `run-as/debuggable=False`; exported VIEW/BROWSABLE handlers gồm Facebook/Google billing/DeepLinkActivity SDK, chưa có task route đã xác minh. Daily selector static `args[0]=1`.
+- Không gửi tap/intent/game action; màn hình không đổi theo thiết kế.
+- Build/test: không chạy.
+- Việc còn lại: semantic opener vẫn cần bridge/endpoint task-specific được xác minh.
+### Lượt 186 - Codex - 2026-12-29 - Kiểm tra khả năng tạo V3 gọi Cocos trong process
+
+- Nền tảng: Codex. Mục tiêu: xác định có thể tạo V3 gọi node/tab Cocos nội bộ từ game process không tọa độ hay không.
+- Kiểm tra host/device: không tìm thấy `frida`, `frida-ps`, `frida-inject` trên PATH; `frida-server` không có trên PATH trong Android shell; package `run-as` đã trả false; ADB shell là uid 2000, không root. Process `com.thegioinuoc.vn` đang chạy PID 4030.
+- Kết quả: chưa có kênh instrumentation/debug để inject `evalString`/gọi node Cocos; không tạo V3 giả hoặc gửi lệnh. Lịch sử Frida attach từng làm game crash, nên không lặp nếu không có phương thức an toàn đã xác minh.
+- File sửa: không sửa.
+- Build/test/runtime: chỉ truy vấn metadata/process; không tap, không attach, không claim.
+- Việc còn lại: cần môi trường debug/in-process bridge hợp lệ và không crash; khi có mới có thể viết V3 semantic.
+### Lượt 187 - Codex - 2026-12-29 - Tạo V3 JDWP gọi route Cocos trực tiếp
+
+- Nền tảng: Codex. Mục tiêu: tạo V3 không tọa độ để gọi route `JumpProxy.jumpToModule(9,[1])` qua bridge trong process.
+- File tạo: `tools/open-daily-task-v3.ps1`, `tools/CocosJdwpInvoke.java`; script compile helper JDI, forward JDWP tới PID game, nạp `com.cocos.lib.CocosJavascriptJavaBridge` bằng AppActivity classloader và gọi `evalString` với route daily.
+- Kiểm tra runtime: JDWP attach được vào PID 4030. Lời gọi JDI method bị ART từ chối bằng `IncompatibleThreadStateException` tại bước `ClassLoader.loadClass`, trước khi bridge/eval/JS route chạy. Không có thao tác UI và không có tap; không báo thành công.
+- Build/test: không chạy.
+- Việc còn lại: cần JDI event-thread invoke hợp lệ hoặc bridge khác được hỗ trợ; hiện V3 là attempt thất bại trên emulator này, chưa phải opener hoạt động.
+### Lượt 188 - Codex - 2026-12-29 - Dừng V3 sau khi JDWP bridge làm game khởi chạy lại
+
+- Nền tảng: Codex. Mục tiêu: thử V3 gọi `CocosJavascriptJavaBridge.evalString` trực tiếp theo route static daily, không tọa độ.
+- Kết quả: JDWP attach và event breakpoint `AppActivity.onNewIntent` thành công; helper nạp được `com.cocos.lib.CocosJavascriptJavaBridge.evalString(String)`. Khi gọi method, JDWP connection đóng; PID game đổi 4030 → 11224 và ảnh cho thấy game đang “Đang Kiểm Tra Cập Nhật...”. Không xác nhận `evalString` hoàn tất, không mở TaskView.
+- Đã xóa `tools/open-daily-task-v3.ps1` và `tools/CocosJdwpInvoke.java` để tránh chạy lại phương pháp gây game restart. Không thử lại.
+- Runtime: đã gửi launcher intent rỗng để kích hoạt `onNewIntent`, rồi gọi bridge; game process relaunch. Không claim/reward.
+- Việc còn lại: không tiếp tục in-process invoke trên build này; cần phương thức được hỗ trợ/an toàn khác hoặc dừng ở coordinate helper V1.
+
+### Lượt 189 - Codex - 2026-12-29 - V3 gọi TaskView bằng JavaScript trên luồng Cocos
+
+- Nền tảng: Codex. Mục tiêu: tạo một bản mở tab nhiệm vụ ngày bằng JavaScript trong game, không tọa độ.
+- File tạo/sửa: `tools/open-daily-task-v3.ps1`, `tools/CocosGameThreadInvoke.java`; xóa class biên dịch cũ `tools/CocosJdwpInvoke.class`. V3 chờ breakpoint `CocosHelper.flushTasksOnGameThread`, nạp `CocosJavascriptJavaBridge` bằng classloader AppActivity rồi gọi `evalString` trên luồng Cocos. JS dùng `System.get(...UIManager...).instance.show(TASK_VIEW, 1)`.
+- Static check: bundle plaintext `assets/assets/main/index.js` trong IT.apk xác nhận `TaskView.open` chọn tab daily khi args[0] == 1; `UIWindowType.TASK_VIEW == 122`; `JumpProxy` module daily 9 gọi `UIManager.show(TASK_VIEW, args[0])`.
+- Runtime: bỏ lệnh `adb jdwp` vì nó in PID rồi giữ process mở; dùng `adb forward tcp:0 jdwp:<pid>`. Callback game-thread bắt được, `evalString` trả 1, PID 11224 giữ nguyên. Screenshot sau lượt gọi xác nhận TaskView hiện với tab `Nhiệm Vụ Hàng Ngày` được chọn. Không gửi tap/toạ độ, không claim thưởng.
+- Kiểm tra: PowerShell parser pass; JDI helper javac compile pass; runtime opener pass; build/test AutoDock không chạy.
+- Việc còn lại: V3 chỉ mở bảng/tab. Chưa triển khai click row/claim quest hay xác minh trạng thái/receipt server.
+
+### Lượt 190 - Codex - 2026-12-29 - Xác nhận lệnh Code Runner cho V3
+
+- Nền tảng: Codex. Mục tiêu: tái hiện đúng lệnh PowerShell Code Runner báo người dùng.
+- File sửa: không sửa source; ghi mục handoff và bus.
+- Kết quả: chạy `powershell.exe -ExecutionPolicy ByPass -File "C:\Users\Mia_9x\Desktop\auto\tools\open-daily-task-v3.ps1"` trả exit code 0. Helper biên dịch, JDWP attach PID 11224, bắt callback game thread, `evalString` trả 1 và process giữ nguyên PID.
+- Kiểm tra: runtime command pass; không tap/toạ độ/claim. Lệnh `adb jdwp` đã được bỏ khỏi script vì nó in PID nhưng giữ process mở; nếu Code Runner đang giữ lượt chạy từ phiên bản cũ thì cần Stop Code Run hoặc dùng terminal mới.
+- Việc còn lại: người dùng cần dừng lượt Code Runner cũ nếu nút Run vẫn báo đang chạy.
+
+### Lượt 191 - Codex - 2026-12-29 - Chặn V3 treo terminal
+
+- Nền tảng: Codex. Mục tiêu: giới hạn thời gian chờ khi Code Runner gọi V3.
+- File sửa: `tools/open-daily-task-v3.ps1` bọc tiến trình Java bằng timeout 15 giây, thu stdout/stderr, dừng helper nếu quá hạn; `tools/CocosGameThreadInvoke.java` giảm thời gian chờ callback Cocos xuống 8 giây.
+- Kiểm tra: PowerShell parser pass; `javac --add-modules jdk.jdi` pass; chạy lại đúng lệnh `powershell.exe -ExecutionPolicy ByPass -File ...open-daily-task-v3.ps1` thoát mã 0, bắt callback game thread và `evalString` trả 1. PID giữ nguyên. Không tap/toạ độ/claim.
+- Việc còn lại: nếu VS Code còn hiện `Code is already running!`, đó là phiên Code Runner cũ đang giữ khóa; cần Stop Code Run một lần trước lượt mới.
+
+### Lượt 192 - Codex - 2026-12-29 - Dừng tiến trình Code Runner cũ
+
+- Nền tảng: Codex. Mục tiêu: rà và dừng lượt V3/Code Runner còn treo theo yêu cầu người dùng.
+- Đã ngắt command session cũ 13778 và 22360; dừng hai PowerShell headless gần đây PID 32184 và 30468. Sau đó không còn tiến trình Java helper V3 hay ADB forward nào.
+- Giữ nguyên VS Code/Code.exe, Java Red Hat Language Server PID 33456 và LDPlayer ADB server PID 34656 vì chúng không phải helper V3; không dừng toàn bộ editor hoặc transport emulator.
+- Trạng thái kiểm tra cuối: ADB serial `127.0.0.1:5565` báo `offline`; không gửi game action. WMI/tasklist từ sandbox trả Access denied nên không đọc được command line/parent của các tiến trình còn lại.
+- Build/test: không chạy; chỉ rà/dừng tiến trình. Việc còn lại: emulator cần online lại trước lần chạy V3 kế tiếp.
+
+### Lượt 193 - Codex - 2026-12-29 - Kết nối lại giả lập và chạy V3
+
+- Nền tảng: Codex. Mục tiêu: xử lý giả lập không xuất hiện trong ADB/không chạy V3.
+- Kết quả: Android SDK ADB và LDPlayer ADB cùng liệt kê `127.0.0.1:5565` ở trạng thái `device`; `adb connect` báo already connected. V3 chạy exit code 0, attach PID game 4236, callback Cocos tới và evalString trả 1.
+- Xác minh màn hình: TaskView đang mở và tab `Nhiệm Vụ Hàng Ngày` được chọn. Không gửi tap/toạ độ, không claim.
+- File source sửa: không. Build/test: không chạy; runtime opener đã kiểm chứng.
+- Việc còn lại: nếu UI AutoDock riêng vẫn không hiện dòng thiết bị, cần kiểm tra refresh/list binding của app; ADB transport hiện đã thấy thiết bị.
+
+### Lượt 194 - Codex - 2026-12-29 - Đính chính provider giả lập
+
+- Nền tảng: Codex. Mục tiêu: sửa cách diễn đạt nhầm BlueStacks thành LDPlayer.
+- Đính chính: người dùng xác nhận giả lập đang dùng là BlueStacks. Script V3 dùng Android SDK ADB (`C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe`) nhắm serial `127.0.0.1:5565`. Lượt kiểm tra trước cũng gọi thử binary `E:\LDPlayer\LDPlayer9\adb.exe` để đọc `devices -l`; vị trí binary ADB không chứng minh emulator là LDPlayer, và ADB clients dùng chung server.
+- File source: không sửa. Build/test: không chạy. Việc còn lại: coi emulator provider là BlueStacks theo xác nhận người dùng; không gán nhãn LDPlayer từ đường dẫn adb.exe.
+
+### Lượt 195 - Codex - 2026-12-29 - Sửa JS global collision khi chạy V3 lặp lại
+
+- Nền tảng: Codex. Mục tiêu: xử lý trường hợp V3 báo `evalString=1` nhưng chạy lại không hiện TaskView.
+- Nguyên nhân phát hiện: JS top-level dùng `const ui`/`const win` trong cùng Cocos JS context; chạy lại có thể va vào lexical binding cũ trong khi native evalString vẫn trả trạng thái thành công.
+- File sửa: `tools/open-daily-task-v3.ps1` bọc biểu thức JS trong IIFE để mỗi lần chạy có scope riêng; đổi dòng cuối thành hướng người dùng kiểm tra cửa sổ BlueStacks, không coi evalString là xác nhận UI.
+- Kiểm tra: chạy lại V3 thoát code 0; callback Cocos bắt được; evalString trả 1; screenshot sau lượt chạy xác nhận TaskView và tab Nhiệm Vụ Hàng Ngày hiện trên BlueStacks. Không tap/toạ độ/claim.
+- Build/test AutoDock: không chạy. Việc còn lại: không có cho chức năng mở bảng; script không tự chụp ảnh xác nhận trên các lần chạy khác.
+
+### Lượt 196 - Codex - 2026-12-29 - Chẩn đoán output V3 cũ và xác nhận IIFE
+
+- Nền tảng: Codex. Mục tiêu: điều tra vì sao người dùng thấy `evalString=1` nhưng không thấy bảng trên BlueStacks.
+- Đối chiếu output người dùng gửi: dòng cuối là bản cũ `Lệnh JS đã được gửi; script không khẳng định TaskView...`; file hiện hành đã đổi dòng này và bọc JS trong IIFE để tránh khai báo `const` toàn cục bị trùng khi chạy lặp.
+- Runtime hiện tại: ADB thấy `127.0.0.1:5565` và alias `emulator-5564` cùng trỏ PID game 4236. Chạy file hiện hành sau IIFE, screenshot xác nhận TaskView và tab Nhiệm Vụ Hàng Ngày hiện. Không tap/toạ độ/claim.
+- Dọn duplicate import `ClassLoaderReference` trong helper. PowerShell parser và javac compile đều pass.
+- Kết luận: output người dùng dán là từ trước bản sửa IIFE hoặc buffer VS Code chưa lưu; hãy Ctrl+S và chạy lại. Output mới có dòng `JavaScript đã gọi UIManager; kiểm tra TaskView trên cửa sổ BlueStacks.`
+
+### Lượt 197 - Codex - 2026-12-29 - Chỉ vị trí C# liên quan mở TaskView
+
+- Nền tảng: Codex. Mục tiêu: rà source hiện hành để chỉ nơi nối thao tác mở bảng nhiệm vụ, chưa sửa source.
+- Đã đọc `src/AutoDock/AGENTS.md`; rà `DailyQuestFlowCatalog`, `LoginQuestPlanner`, `MainForm.DeviceRuntime`, `ActivityConfigurationPanel`, `DeviceOperationCoordinator`, `AdbCommandRunner`.
+- Kết quả: chưa có callsite C# nào mở TaskView. `DailyQuestFlowCatalog` chỉ giữ route 9/tab 1; `LoginQuestPlanner` chỉ sinh plan. `MainForm.DeviceRuntime.ReportAutoUnsupported` ghi rõ chưa có connector/executor. DailyQuest configuration UI chỉ chỉnh lựa chọn.
+- Hướng sở hữu: runtime bridge/opener đặt trong `GameConnection/Services` và queue qua `DeviceOperationCoordinator`; `DailyQuest` chỉ phát yêu cầu/route intent, UI gọi qua service. Không sửa file.
+- Build/test: không chạy. Việc còn lại: nếu triển khai, cần tích hợp Java/JDI helper vào service C# và xác minh trong BlueStacks; AutoDock hiện vẫn không gọi V3.
+
+### Lượt 198 - Codex - 2026-12-29 - Nối checkbox Làm nhiệm vụ ngày với opener Cocos
+
+- Nền tảng: Codex. Mục tiêu: khi bật checkbox `Làm nhiệm vụ ngày`, gọi công pháp V3 đã thử nghiệm để mở `TaskView` tab ngày trên serial ADB của giả lập đang chọn.
+- Đã thêm `CocosTaskPanelOpener` dưới `GameConnection/Services`; chạy `open-daily-task-v3.ps1` bằng PowerShell, truyền serial tường minh, timeout 40 giây và chuyển lỗi ra log UI. `MainForm.ActivityPanel` chỉ gửi một lần lúc checkbox chuyển sang bật, xác thực serial không mơ hồ và xếp hàng qua `DeviceOperationCoordinator`. Tắt checkbox trước khi tới lượt thì bỏ yêu cầu đang chờ. Chỉ điều hướng UI; không đọc tiến độ, bấm nhiệm vụ hoặc nhận thưởng.
+- `AutoDock.csproj` chép script PowerShell và Java helper vào thư mục output/publish `tools/`; build verify đã xác nhận hai file ở `bin/build-test/tools/`.
+- Tài liệu trạng thái và ranh giới cập nhật: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `AI-Memory.md`, `NhiemVuNgay-FlowMap.md`, `07-NghienCuu-KyThuat-Memory-RE.md`.
+- Build: `build.cmd verify` thành công, 0 warning/0 error theo kết quả build; output là `bin/build-test/AutoDock.dll`. Test suite không chạy. `git diff --check` thấy trailing whitespace ở các mục handoff cũ; không sửa lịch sử đó.
+- Kiểm chứng runtime: V3 độc lập đã mở TaskView trên BlueStacks trước lượt tích hợp. Chưa chạy AutoDock và click checkbox để kiểm chứng đường nối C# end-to-end.
+- Việc còn lại: mở AutoDock, chọn thiết bị BlueStacks đang online, bật checkbox `Làm nhiệm vụ ngày` để kiểm tra thực tế. Cần JDK (`java`, `javac`) khả dụng như yêu cầu của V3. Không tuyên bố checkbox integration đã runtime-verified.
+### Lượt 199 - Codex - 2026-12-29 - Sửa ưu tiên ADB để nhận BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: tìm vì sao AutoDock không đưa BlueStacks vào danh sách.
+- Bằng chứng: Android SDK ADB ở `C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe` ban đầu liệt kê `127.0.0.1:5565` và `emulator-5564`. BlueStacks `HD-Adb.exe` báo server version 41 không khớp client 36, rồi kill/restart server chung; sau lần khởi động lại, SDK ADB còn thấy `emulator-5564`, game package vẫn cài. Locator cũ chỉ dò SDK ở LocalAppData/ANDROID_HOME/ANDROID_SDK_ROOT/PATH và xếp sau vendor ADB, bỏ sót đường dẫn Program Files (x86) này.
+- Sửa `src/AutoDock/GameConnection/Services/AdbExecutableLocator.cs`: thêm chuẩn SDK `ProgramFilesX86\Android\android-sdk\platform-tools\adb.exe` và chuyển SDK/PATH lên trước LDPlayer/BlueStacks vendor ADB, sau override và ADB đặt cạnh app. Giữ một ADB chính, không xoay vòng client.
+- Cập nhật thứ tự locator trong `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `AI-Memory.md`.
+- Build `build.cmd verify`: thành công, 0 warning/0 error; test suite không chạy. SDK ADB hiện tại đọc được serial `emulator-5564`; đường dẫn SDK LocalAppData tồn tại và được chọn trước vendor ADB theo thứ tự mới. Build output nằm ở `bin/build-test/AutoDock.dll`; bản dùng thật chưa được build/đóng/mở.
+- Việc còn lại: chạy bản AutoDock build mới để xác nhận row BlueStacks xuất hiện trong app; chưa runtime-click app sau sửa.
+### Lượt 200 - Codex - 2026-12-29 - Gỡ exclusion cũ của BlueStacks đang online
+
+- Nền tảng: Codex. Mục tiêu: xử lý ảnh AutoDock vẫn báo 0 online sau khi locator đã ưu tiên SDK ADB.
+- Chẩn đoán: ADB SDK thấy `emulator-5564` online. `%LOCALAPPDATA%\AutoDock\device-research.json` schema 2 có 0 hồ sơ, 6 `ExcludedKeys`; các khóa khớp Android ID hiện hành và serial `emulator-5564`/`127.0.0.1:5565` nên `DeviceResearchService.ApplySuccessfulDiscovery` bỏ qua quan sát.
+- Theo yêu cầu người dùng muốn BlueStacks xuất hiện, đã sao lưu JSON rồi gỡ đúng 3 exclusion khớp thiết bị đang online; giữ nguyên 3 exclusion khác. Backup: `%LOCALAPPDATA%\AutoDock\device-research.json.before-bluestacks-unexclude-20261229-130324.bak`. File còn 0 hồ sơ cho đến lần discovery tiếp theo.
+- Không sửa source ở lượt này. App giữ exclusion đã load trong RAM nên phải thoát/mở lại để discovery thêm thiết bị; nếu app đang mở thì không bấm Lưu trước khi khởi động lại.
+- Build/test: không chạy ở lượt này; sửa dữ liệu runtime בלבד. Việc còn lại: khởi động lại AutoDock và xác nhận hàng BlueStacks hiện trong danh sách.
+### Lượt 201 - Codex - 2026-12-29 - Khởi động lại AutoDock sau khi bỏ exclusion BlueStacks
+
+- Nền tảng: Codex. Mục tiêu: áp dụng ngay thay đổi exclusion và xác nhận mapping BlueStacks cho serial đang hoạt động.
+- BlueStacks config tại `E:\BlueStacks_nxt\bluestacks.conf` map instance `Pie64_1` với ADB port `5565`; current ADB alias `emulator-5564` cũng map theo quy tắc emulator port + 1. Cấu hình hiện hành có đường dẫn hợp lệ để nhận BlueStacks.
+- Tiến trình AutoDock 30536 đã khởi chạy trước khi exclusion được sửa và vẫn giữ dữ liệu cũ trong RAM. Đã restart tiến trình đó bằng cùng `bin/AutoDock.exe` sau khi xác nhận đường dẫn; tiến trình mới 35256 đã mở với cửa sổ có handle. Không build lại vì production exe đã có locator SDK mới. File JSON còn 0 record đến lần save; discovery trong RAM không được quan sát trực tiếp.
+- Build/test: không chạy ở lượt này. Đã thử chụp cửa sổ để xác nhận UI nhưng API capture bị lỗi handle; không có ảnh xác minh được. Việc còn lại: cần xác nhận trực quan hàng BlueStacks trong cửa sổ AutoDock sau restart; không tuyên bố đã thấy row.
+### Lượt 202 - Codex - 2026-12-29 - Giảm lag do quét ADB/runtime quá dày
+
+- Nền tảng: Codex. Mục tiêu: giảm tải AutoDock/BlueStacks khi người dùng báo lag.
+- Đo trước sửa: AutoDock dùng khoảng 0.078 CPU giây trong 5 giây (CPU không bận), nhưng timer gọi discovery mỗi 5 giây và vẫn chạy `GameRuntimeMonitor` cho thiết bị khi master auto OFF; một lượt sâu chạy `pidof`, `dumpsys activity activities`, `dumpsys activity lastanr`. Discovery cũng gọi các truy vấn metadata/package mỗi lượt.
+- Sửa: `MainForm` tăng timer từ 5 lên 15 giây; `MainForm.DeviceRuntime` chỉ queue deep process/activity/ANR inspection khi `row.Selected` (master auto ON). Discovery ADB vẫn chạy khi OFF để cập nhật thiết bị. Cập nhật trạng thái trong `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `README.md`.
+- `build.cmd verify` thành công 0 warning/0 error; sau đó `build.cmd` production cũng thành công 0 warning/0 error, không chạy test suite. App cũ được build script đóng; khởi chạy lại `bin/AutoDock.exe` mới PID 7544, có window handle. Android SDK ADB vẫn thấy `emulator-5564` online. Chưa chụp/xác nhận trực quan row trong app.
+- Việc còn lại: người dùng cảm nhận lại độ trễ; nếu game vẫn lag, cần tách lag game khỏi lag UI và đo tiếp ADB/BlueStacks cụ thể.
+### Lượt 203 - Codex - 2026-12-29 - Rà thứ tự dispatch activity sau khi bật master
+
+- Nền tảng: Codex. Mục tiêu: điều tra vì sao checkbox activity bật trước nhưng sau đó bật công tắc tổng vẫn không chạy.
+- Trace `MainForm.DeviceListActions.HandleAutoRequestChangedAsync` → khi row.Selected ON và ONLINE chỉ gọi `QueueRuntimeCheckAsync`; `CheckGameRuntimeAsync` gọi `ReportAutoUnsupported`, không dispatch activities. `MainForm.ActivityPanel.OnActivityToggled` hiện chỉ gọi Cocos opener trực tiếp lúc checkbox `Làm nhiệm vụ ngày` chuyển ON; nếu serial offline lúc đó thì ghi log và không xếp chờ. Chỉ daily panel opener có hành động thật, không có executor cho activity khác.
+- Người dùng yêu cầu thứ tự chạy nghiêm, rồi nói không muốn bật master và tự bỏ qua mục checkbox chưa bật. Đã hỏi quy tắc chính xác qua lựa chọn: bỏ qua mục tắt, dừng tại mục tắt, hoặc enqueue riêng khi checkbox activity được bật. Chưa sửa code vì semantics hàng đợi còn chờ người dùng chốt.
+- Build/test: không chạy; chỉ đọc call path. Việc còn lại: nhận lựa chọn rồi nối dispatch an toàn; không giả báo executor cho activity chưa hỗ trợ.
+### Lượt 204 - Codex - 2026-12-29 - Đồng bộ master/activity và dispatch theo thứ tự
+
+- Nền tảng: Codex. Mục tiêu: đồng bộ thứ tự bật công tắc tổng với checkbox activity; activity ON phải được dispatch theo thứ tự hiển thị, hoạt động ở cả hai thứ tự bật.
+- `MainForm.ActivityPanel`: checkbox `Làm nhiệm vụ ngày` khi master OFF chỉ lưu cấu hình; khi master ON thì gọi dispatcher. Tắt activity xóa dấu dispatch để có thể bật lại.
+- `MainForm.DeviceListActions` và `MainForm.DeviceRuntime`: bật master khi ADB online gọi dispatcher ngay; nếu thiết bị offline, dispatcher được gọi sau discovery lần đầu thấy online. Dispatcher đi qua các activity theo thứ tự hiển thị, bỏ qua activity OFF, chỉ gọi opener cho daily; activity khác log rõ chưa có executor. Dedupe một lần cho daily trong mỗi chu kỳ master ON; callback kiểm tra lại master/activity trước khi gửi lệnh. Runtime unsupported log được sửa để phân biệt mở bảng với đọc/claim chưa hỗ trợ.
+- Cập nhật ranh giới/hành vi trong root `AGENTS.md`, `src/AutoDock/AGENTS.md`, README, AI-Memory và FlowMap.
+- `build.cmd verify`: passed, 0 warning/0 error; `build.cmd`: production build passed, 0 warning/0 error. Test suite không chạy. Đã restart production `bin/AutoDock.exe`, PID 2868, window handle tồn tại. Chưa click checkbox end-to-end; V3 opener riêng đã được xác nhận trước đó.
+- Giới hạn: chỉ `Làm nhiệm vụ ngày` có hành động thực là mở TaskView. Các activity khác chưa có executor; không báo done, tiến độ hoặc claim.
+### Lượt 205 - Codex - 2026-12-29 - Xác minh TaskView tab ngày trong Cocos runtime
+
+- Nền tảng: Codex. Mục tiêu: kiểm tra opener có mở TaskView và truyền tab ngày hay chỉ hiện panel mặc định.
+- V3 hiện gọi `UIManager.show(TASK_VIEW, 1)` trên serial `emulator-5564`, process PID 4236. `evalString=1` riêng không đủ làm bằng chứng. Đã probe Cocos UIManager sau khi gọi: `TASK_VIEW=122`, UI config là `TaskView` (`ui_achievement/Achievement`, `uiName=Main`); sau 2.5 giây window đã được nạp/visible, `view._args` là `[1]`. `DailyQuestFlowCatalog.DailyTaskPanelTabIndex=1`, nên runtime nhận đúng đối số route tab ngày.
+- Static V2 probe không chạy do thiếu XAPK dưới `bin/tools`; thay vào đó đã đọc split_IT.apk đang cài (trích trong TEMP, sau đó xóa) và xác nhận `Achievement/Main.xml`: `btn_daily = Nhiệm Vụ Hàng Ngày`, `btn_main = Nhiệm Vụ Phát Triển`.
+- Không sửa source ở lượt này: route đã truyền index 1. Screenshot đầu sau lệnh chụp trúng event/battle scene nên không dùng để kết luận tab; Cocos runtime window/args probe là bằng chứng điều hướng. Không đọc quest progress hoặc thực hiện gameplay.
+- Build/test: không chạy; chỉ runtime/static read. Việc còn lại: nếu UI người dùng vẫn hiện tab phát triển, kiểm tra selected tab sau `TaskView` onOpen ở main scene; hiện route argument đã xác nhận là index ngày 1.
+### Lượt 206 - Codex - 2026-12-29 - V3 gọi thật handler btn_daily và xác minh tab
+
+- Nền tảng: Codex. Mục tiêu: sửa `tools/open-daily-task-v3.ps1` để sau khi mở TaskView thật sự gọi tab Nhiệm Vụ Hàng Ngày.
+- Probe Cocos runtime cho thấy `TaskView._onBtnDailyTask()` mới là handler của node `btn_daily`: khi daily mở, nó refresh daily data và gán `_ctl_panel.selectedIndex = 1`; nếu daily chưa mở, nó chủ động báo chưa mở và chuyển về main tab. Vì vậy chỉ truyền args `1` chưa đủ.
+- Sửa V3: sau `UIManager.show(TASK_VIEW, 1)`, poll tới khi TaskView load; gọi `_onBtnDailyTask()`; đọc `dailyAvailable` và `selectedIndex`; chỉ exit 0 nếu dailyAvailable=true và selectedIndex=1. Marker Cocos được xác nhận qua logcat; không tap/tọa độ.
+- Chạy trực tiếp script trên `emulator-5564`: thành công, TaskView nạp, handler `btn_daily` xác nhận `selectedIndex=1`, game PID 4236 giữ nguyên. Updated final output rõ đã chọn tab ngày.
+- `build.cmd verify` passed 0 warning/0 error; `build.cmd` production passed 0 warning/0 error, tests không chạy. Script mới đã copy tới `bin/tools/open-daily-task-v3.ps1`, để AutoDock service dùng cùng route.
+- Cập nhật FlowMap, README, AI-Memory và `src/AutoDock/AGENTS.md`. Việc còn lại: checkbox AutoDock end-to-end chưa click trong UI; direct V3 runtime test đã xác minh handler/tab.
+### Lượt 207 - Codex - 2026-12-29 - Xác định nút thao tác task đăng nhập 1001
+
+- Nền tảng: Codex. Mục tiêu: tìm đúng control trong row task đăng nhập đầu tiên và xác định handler là nút nhận hay nút điều hướng.
+- Cocos runtime trên serial `emulator-5564`, game PID 4236, đã mở TaskView tab ngày qua handler `btn_daily`. `TaskView._mc_daily_task` là component `mc_daily`; list `_lst_daily_task` có row đầu `name=1001`, `itemData.id=1001`. Row control có node `btn_operate`/field `_btn_operate`, bind trực tiếp `_onBtnOperate`.
+- Đọc source handler, không gọi handler: nếu chưa claimed và `progress < targetProgress`, nút gọi `_getUiModuleToJump()` rồi điều hướng; nếu đủ target mà chưa claimed thì gọi `_gotReward()`. Vì vậy đây là nút thao tác theo trạng thái, không phải nút nhận cố định. Không đọc giá trị progress/reward hiện tại, không bấm nút, không gửi claim.
+- Cập nhật `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md` với node path và điều kiện handler.
+- Build/test: không chạy; runtime metadata/source inspection only. Việc còn lại: nếu cần tự nhận, phải có snapshot/readback server authoritative trước khi triển khai executor.
+### Lượt 208 - Codex - Truy vết callback nút nhận task 1001
+
+- Nền tảng: Codex. Mục tiêu: tìm lý do row đăng nhập biến mất sau thao tác nhận và xác định bằng chứng có thể dùng cho tool.
+- Đọc AI-Memory, handoff #207, bus mới nhất, README, `src/AutoDock/AGENTS.md`, FlowMap và contract protobuf. Thu lại method source đã log trong probe trước: `DailyTaskItem._gotReward()` gửi `DrawDailyTaskRewardRequest{id:this._task.id}`; callback dùng `t.activity`, đặt `rewardClaimed=true` trên task client, cập nhật model và hiệu ứng thưởng. `_onDailyTaskUpdate()` chỉ refresh list. Do đó callback/row biến mất có thể là cập nhật client; `DrawDailyTaskRewardResponse` không mang cờ claimed riêng, cần server push/snapshot authoritative trước khi khẳng định.
+- Không gửi claim trong lượt này. Thiết bị đang dùng BlueStacks; phạm vi runtime trong AGENTS chỉ cho phép nghiên cứu/can thiệp trên LDPlayer với task 1001. Chưa sửa app/tool source; chỉ bổ sung kết quả vào FlowMap.
+- Build/test: không chạy. Việc còn lại: nếu tiếp tục runtime claim test, dùng LDPlayer task 1001 và yêu cầu xác nhận `SCDailyTaskUpdate`/snapshot server, không suy từ biến client hoặc row biến mất.
+### Lượt 209 - Codex - 2026-12-29 - Đối chiếu lại nút nhận task 1001
+
+- Nền tảng: Codex. Mục tiêu: kiểm tra nhận định `btn_operate` có phải nhầm control khi không nhận được thưởng.
+- Đọc FlowMap và các marker mã nguồn Cocos đã có trong logcat từ probe trước; không chạy probe/action mới. `bind()` gắn click vào `_btn_operate`; `_refreshState()` đặt controller state 0 nếu chưa đạt target, 1 nếu đạt target và chưa claim, 2 nếu đã claim. `_onBtnOperate()` chỉ gọi `_gotReward()` ở nhánh đủ target/chưa claim; nhánh state 0 thử điều hướng. `_mc_reward` được dùng làm tâm hiệu ứng thưởng, không có click binding trong method source đã quan sát.
+- Kết luận: control tương tác không nhầm, nhưng gọi handler khi state chưa phải 1 sẽ không claim. Chưa đọc state hiện thời, chưa gửi claim. FlowMap được cập nhật để nêu gate state.
+- Build/test: không chạy. Việc còn lại: cần executor chỉ gọi action khi state 1 và server readback; không thể thử runtime trên BlueStacks theo ranh giới hiện tại.
+### Lượt 210 - Codex - 2026-12-29 - Sửa tiêu chí chọn row task 1001
+
+- Nền tảng: Codex. Mục tiêu: tiếp nhận đính chính rằng `btn_operate` tái dùng cho từng task ID và bước chọn row trước đó chưa đúng.
+- Xác nhận probe #207 dùng `getChildAt(0)` và tại snapshot đó row đầu có `name=1001`, `itemData.id=1001`. Đây chỉ là quan sát theo thứ tự lúc probe; selector ổn định cần tìm row/rendered item theo ID 1001 sau khi daily list đã nạp, rồi mới kiểm tra state và gọi control của row đó. Nút `_btn_operate` là handler dùng chung giữa các ID.
+- Cập nhật FlowMap ghi rõ không lấy child index 0 làm selector. Không sửa tool hoặc gọi game action vì runtime claim trên BlueStacks nằm ngoài phạm vi hiện tại.
+- Build/test: không chạy. Việc còn lại: nếu triển khai tool trong môi trường được phép, resolve row theo `itemData.id == 1001`, gate state index 1, rồi xác nhận server response/readback.
