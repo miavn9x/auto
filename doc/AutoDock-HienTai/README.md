@@ -1,31 +1,27 @@
-﻿# AutoDock · Tài liệu chuẩn hiện hành
+# AutoDock · Trạng thái hiện hành
 
-**Đối chiếu code và tài liệu: 2026-12-28.** Tài liệu này mô tả capability có trong source; nghiên cứu tĩnh về game không đồng nghĩa connector live.
+**Đối chiếu tài liệu và code: 2026-12-29.** Nếu có khác biệt, source và callsite hiện tại là căn cứ. Handoff/bus chỉ là lịch sử phối hợp, không chứng minh capability.
 
-## Trạng thái sản phẩm
+## Sản phẩm hiện có
 
-- Ứng dụng WinForms .NET 10 có một project tại `src/AutoDock/AutoDock.csproj`. Danh sách giả lập được lưu bền vững; có adapter BlueStacks/LDPlayer và ADB discovery/lifecycle.
-- Công tắc tổng của mỗi giả lập mặc định OFF khi mở AutoDock. Cấu hình `Làm nhiệm vụ ngày` lưu 18 lựa chọn theo hồ sơ; đây mới là cấu hình, chưa thực thi quest.
-- `DailyQuest` có catalog tĩnh, validator/state machine, presence tracker, planner Chiêu Mộ/Login và hàng đợi lập kế hoạch. OpenCode vừa thêm model + protobuf codec thuần C# cho daily-task; đây là lớp offline, chưa có transport. Chưa nối snapshot game hoặc executor gameplay.
-- `IGameStateReader` mặc định trả `Unsupported`; reader JSON chỉ phục vụ offline. Chưa có session coordinator, live game connector, semantic executor hoặc claim journal.
-- Bundle Cocos 1.2.4 cho biết flow nội bộ task 1001 và message daily-task. Đây là bằng chứng tĩnh; package chưa có public quest IPC/API được xác minh. Xem [flow map](NhiemVuNgay-FlowMap.md) và [nghiên cứu kỹ thuật](07-NghienCuu-KyThuat-Memory-RE.md).
+- Một ứng dụng WinForms .NET 10 tại `src/AutoDock/AutoDock.csproj`; module hiện hành nằm dưới `src/AutoDock/<Module>/`.
+- Danh sách giả lập được lưu bền vững bằng JSON schema 2; discovery dùng một ADB chính ổn định, phân loại từng thiết bị theo provider và route lifecycle theo BlueStacks/LDPlayer. Có migration một lần từ schema 1 để loại dòng ADB rác; từ schema 2 giữ exclusion do người dùng đặt. Không khẳng định hai ADB vendor có thể quét đồng thời vì cùng chia sẻ server ADB.
+- Công tắc auto tổng được khởi tạo OFF khi mở app; bật chỉ kích hoạt kiểm tra runtime/recovery và ghi rõ nhiệm vụ chưa chạy nếu thiếu connector. Bật auto cho thiết bị offline có thể yêu cầu mở đúng emulator theo provider, trừ khi người dùng đã chủ động đặt ý định dừng.
+- DailyQuest lưu cấu hình 18 lựa chọn. Catalog, validator/state machine, planner/queue và protobuf codec có phần logic offline; chúng chưa tạo thành connector hoặc executor game live.
+- `IGameStateReader` mặc định trả `Unsupported`; JSON reader chỉ dùng offline. Chưa có snapshot game authoritative, live connector, executor gameplay hoặc claim journal.
+- Hướng dẫn vận hành, giới hạn và lệnh build nằm tại [AI-Memory.md](AI-Memory.md) và `AGENTS.md`.
 
-## Phạm vi mới nhất
+## Nhiệm vụ ngày và giới hạn
 
-Chỉ dẫn trực tiếp ngày 2026-12-27 cho phép nghiên cứu runtime riêng `com.thegioinuoc.vn` trên LDPlayer, daily task `1001`. Không bypass anti-cheat/anti-tamper, không lấy credential/session token và không mở rộng sang package/gameplay khác. Claim chỉ xác nhận sau server response/readback. Không dùng OCR, pixel, tọa độ, macro hoặc accessibility/UI-tree để đọc tiến độ hay làm quest. Hiện chưa có bằng chứng live state, invocation an toàn hoặc claim; AutoDock vẫn phải hiện `Unsupported`.
+Chỉ dẫn trực tiếp ngày 2026-12-27 cho phép nghiên cứu runtime trong phạm vi `com.thegioinuoc.vn` trên LDPlayer, task `1001`. Không bypass anti-cheat/anti-tamper, không lấy credential/session token, không mở rộng package hay gameplay. Không dùng ảnh/OCR/pixel, tọa độ, macro hoặc accessibility/UI-tree để đọc tiến độ hoặc làm quest. Chỉ xác nhận claim sau server response/readback.
 
-## Việc cần làm tiếp
+Hiện chưa xác minh được snapshot authoritative, invocation an toàn hay claim có server readback; AutoDock phải giữ `Unsupported`. Nghiên cứu feasibility mở TaskView qua ADB đã kết luận không có public intent/deep link/IPC đã xác minh. Handoff gần nhất ghi nhận lựa chọn tiếp theo còn chờ người dùng: giữ nút `Unsupported`, cho phép ngoại lệ UI hẹp để mở màn, hoặc tiếp tục nghiên cứu instrumentation task 1001. Không tự chọn thay người dùng.
 
-1. Xác minh đường đọc snapshot authoritative task 1001, đúng nhân vật/kỳ, không trích xuất credential.
-2. Xác minh invocation an toàn, không crash và không né bảo vệ.
-3. Chỉ khi hai điều trên đạt mới thử một claim, rồi kiểm tra server readback. `rewardClaimed` phía client hoặc response chỉ chứa activity không đủ.
-4. Nếu không đạt, dừng và giữ `Unsupported`; không suy rộng runtime từ map tĩnh sang task 1002–1017.
-
-## Tài liệu
+## Tài liệu theo nhiệm vụ
 
 - [Yêu cầu](01-YeuCau.md) · [Kiến trúc](02-KienTruc.md) · [Kế hoạch](03-KeHoach.md)
-- [Banner sự kiện](04-KhaoSat-Thong-Bao-Su-Kien.md) · [Portable trên hai máy](05-KiemThu-Portable-2May.md) · [Portable và bảo vệ code](06-GiamDungLuong-ChongDichNguoc.md)
-- [Nghiên cứu connector/task 1001](07-NghienCuu-KyThuat-Memory-RE.md) · [LDPlayer](08-KeHoach-TichHop-LDPlayer.md) · [Flow map quest](NhiemVuNgay-FlowMap.md)
-- [Bản nhớ nhanh agent](AI-Memory.md)
+- [Flow task 1001](NhiemVuNgay-FlowMap.md) · [Nghiên cứu kỹ thuật](07-NghienCuu-KyThuat-Memory-RE.md) · [Kế hoạch LDPlayer](08-KeHoach-TichHop-LDPlayer.md)
+- [Banner sự kiện](04-KhaoSat-Thong-Bao-Su-Kien.md) · [Portable hai máy](05-KiemThu-Portable-2May.md) · [Giảm dung lượng/bảo vệ code](06-GiamDungLuong-ChongDichNguoc.md)
+- [Bản nhớ agent](AI-Memory.md) · [Mục lục toàn bộ `doc`](../README.md)
 
-`EmulatorStartupQueue` còn source/tests nhưng chưa có callsite production; các báo cáo agent đã được gộp vào trang chuẩn hoặc handoff và dọn khỏi thư mục này.
+`EmulatorStartupQueue` còn source/tests nhưng chưa có callsite production. `DailyQuestExecutionQueue`, planner và protocol codec cũng chưa được nối vào call path runtime của UI. Các báo cáo cũ đã được gộp vào tài liệu chuẩn hoặc giữ làm lịch sử handoff.

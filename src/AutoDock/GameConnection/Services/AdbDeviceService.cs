@@ -75,14 +75,36 @@ public sealed class AdbDeviceService(string adbPath)
             .ToArray();
     }
 
-    private static AdbDeviceConnection[] ParseConnections(string output) =>
-        output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-            .SkipWhile(line => !line.StartsWith("List of devices", StringComparison.Ordinal))
-            .Skip(1)
-            .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length >= 2 && parts[0] != "*")
-            .Select(parts => new AdbDeviceConnection(parts[0], parts[1]))
-            .ToArray();
+    internal static AdbDeviceConnection[] ParseConnections(string output)
+    {
+        // Vendor ADB builds (for example HD-Adb and LDPlayer's adb) share port 5037
+        // and can print server-version/daemon notices on the same stream. Only lines
+        // after the devices header with a real ADB connection state are devices.
+        var validStates = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "device", "offline", "unauthorized", "authorizing", "connecting",
+            "recovery", "rescue", "sideload", "bootloader", "host", "no"
+        };
+        var connections = new List<AdbDeviceConnection>();
+        var afterHeader = false;
+        foreach (var rawLine in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (!afterHeader)
+            {
+                if (line.StartsWith("List of devices", StringComparison.Ordinal)) afterHeader = true;
+                continue;
+            }
+            if (line.Length == 0 || line[0] == '*' || line.StartsWith("adb", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("error:", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || parts[0] == "List" || !validStates.Contains(parts[1])) continue;
+            connections.Add(new AdbDeviceConnection(parts[0], parts[1]));
+        }
+        return connections.ToArray();
+    }
 
     private async Task<string> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {

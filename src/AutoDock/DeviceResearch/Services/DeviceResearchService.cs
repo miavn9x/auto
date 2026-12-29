@@ -22,15 +22,29 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
 
             var record = document.Devices.FirstOrDefault(candidate =>
                 (candidate.IdentityKind == "LegacyKey" && candidate.Key == observation.Key) ||
-                (candidate.IdentityKind == observation.IdentityKind &&
+                (string.Equals(candidate.EmulatorProvider, observation.EmulatorProvider, StringComparison.OrdinalIgnoreCase) &&
+                 candidate.IdentityKind == observation.IdentityKind &&
                  candidate.IdentityValue == observation.IdentityValue));
             var identityConfirmed = record is not null;
 
             if (record is null)
             {
                 var serialMatches = document.Devices.Where(candidate =>
+                    string.Equals(candidate.EmulatorProvider, observation.EmulatorProvider, StringComparison.OrdinalIgnoreCase) &&
                     candidate.Serials.Intersect(observation.Serials, StringComparer.OrdinalIgnoreCase).Any()).ToArray();
                 if (serialMatches.Length == 1) record = serialMatches[0];
+            }
+
+            if (record is null)
+            {
+                // Older builds stored only the ADB serial and could mislabel the
+                // provider because two vendor ADB clients took turns restarting the
+                // shared server. Let the first stable, provider-classified identity
+                // upgrade that legacy row instead of creating an offline duplicate.
+                var legacySerialMatches = document.Devices.Where(candidate =>
+                    candidate.IdentityKind == "AdbSerial" &&
+                    candidate.Serials.Intersect(observation.Serials, StringComparer.OrdinalIgnoreCase).Any()).ToArray();
+                if (legacySerialMatches.Length == 1) record = legacySerialMatches[0];
             }
 
             if (record is null)
@@ -46,7 +60,7 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
                 document.Devices.Add(record);
             }
 
-            if (identityConfirmed || record.IdentityKind == "LegacyKey")
+            if (identityConfirmed || record.IdentityKind is "LegacyKey" or "AdbSerial")
             {
                 record.Key = observation.Key;
                 record.IdentityKind = observation.IdentityKind;
@@ -91,7 +105,7 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
     public void Save()
     {
         UpdateOrder();
-        document.SchemaVersion = 1;
+        document.SchemaVersion = DeviceResearchStore.CurrentSchemaVersion;
         store.Save(document);
     }
 

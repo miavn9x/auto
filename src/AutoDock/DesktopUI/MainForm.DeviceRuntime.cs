@@ -22,24 +22,25 @@ internal sealed partial class MainForm
         if (!result.Succeeded) startRequestedKeys.Remove(row.Key);
     }
 
+    private static bool HasProvider(DeviceRow row, string provider) =>
+        string.Equals(row.Profile.EmulatorProvider, provider, StringComparison.OrdinalIgnoreCase);
+
     private string? ResolveBlueStacksInstanceName(DeviceRow row)
     {
-        // Serial values such as emulator-5554 are not unique across emulator
-        // vendors. When AutoDock is using LDPlayer's own ADB, never feed those
-        // serials into the BlueStacks instance resolver.
-        var instanceName = IsUsingLdPlayerAdb
-            ? null
-            : blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
+        if (!HasProvider(row, EmulatorProviderClassifier.BlueStacks))
+        {
+            row.Profile.BlueStacksInstanceName = null;
+            return null;
+        }
+
+        var instanceName = blueStacksInstances.ResolveInstanceName(row.Profile.Serials);
         row.Profile.BlueStacksInstanceName = instanceName;
         return instanceName;
     }
 
-    private static bool IsUsingLdPlayerAdb =>
-        AdbPath.Contains("LDPlayer", StringComparison.OrdinalIgnoreCase);
-
     private async Task<string?> ResolveLdPlayerInstanceNameAsync(DeviceRow row)
     {
-        if (!IsUsingLdPlayerAdb)
+        if (!HasProvider(row, EmulatorProviderClassifier.LdPlayer))
         {
             row.Profile.LdPlayerInstanceName = null;
             return null;
@@ -61,7 +62,7 @@ internal sealed partial class MainForm
 
     private async Task<EmulatorCommandResult> StartEmulatorInstanceAsync(DeviceRow row)
     {
-        if (IsUsingLdPlayerAdb)
+        if (HasProvider(row, EmulatorProviderClassifier.LdPlayer))
         {
             var instanceName = await ResolveLdPlayerInstanceNameAsync(row);
             if (instanceName is null)
@@ -70,16 +71,21 @@ internal sealed partial class MainForm
                 () => ldPlayerInstances.StartAsync(instanceName, row.Profile.Serials));
         }
 
-        var blueStacksName = ResolveBlueStacksInstanceName(row);
-        if (blueStacksName is null)
-            return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh mở.");
-        return await EnqueueEmulatorOperationAsync(row,
-            () => Task.FromResult(blueStacksInstances.Start(blueStacksName)));
+        if (HasProvider(row, EmulatorProviderClassifier.BlueStacks))
+        {
+            var blueStacksName = ResolveBlueStacksInstanceName(row);
+            if (blueStacksName is null)
+                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh mở.");
+            return await EnqueueEmulatorOperationAsync(row,
+                () => Task.FromResult(blueStacksInstances.Start(blueStacksName)));
+        }
+
+        return EmulatorCommandResult.Unsupported("Chưa xác định được hãng giả lập cho dòng này; chưa gửi lệnh mở.");
     }
 
     private async Task<EmulatorCommandResult> StopEmulatorInstanceAsync(DeviceRow row)
     {
-        if (IsUsingLdPlayerAdb)
+        if (HasProvider(row, EmulatorProviderClassifier.LdPlayer))
         {
             var instanceName = await ResolveLdPlayerInstanceNameAsync(row);
             if (instanceName is null)
@@ -88,16 +94,21 @@ internal sealed partial class MainForm
                 () => ldPlayerInstances.StopAsync(instanceName, row.Profile.Serials));
         }
 
-        var blueStacksName = ResolveBlueStacksInstanceName(row);
-        if (blueStacksName is null)
-            return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh tắt.");
-        return await EnqueueEmulatorOperationAsync(row,
-            () => blueStacksInstances.StopAsync(blueStacksName, row.Profile.Serials));
+        if (HasProvider(row, EmulatorProviderClassifier.BlueStacks))
+        {
+            var blueStacksName = ResolveBlueStacksInstanceName(row);
+            if (blueStacksName is null)
+                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh tắt.");
+            return await EnqueueEmulatorOperationAsync(row,
+                () => blueStacksInstances.StopAsync(blueStacksName, row.Profile.Serials));
+        }
+
+        return EmulatorCommandResult.Unsupported("Chưa xác định được hãng giả lập cho dòng này; chưa gửi lệnh tắt.");
     }
 
     private async Task<EmulatorCommandResult> RestartEmulatorInstanceAsync(DeviceRow row)
     {
-        if (IsUsingLdPlayerAdb)
+        if (HasProvider(row, EmulatorProviderClassifier.LdPlayer))
         {
             var instanceName = await ResolveLdPlayerInstanceNameAsync(row);
             if (instanceName is null)
@@ -106,11 +117,16 @@ internal sealed partial class MainForm
                 () => ldPlayerInstances.RestartAsync(instanceName, row.Profile.Serials));
         }
 
-        var blueStacksName = ResolveBlueStacksInstanceName(row);
-        if (blueStacksName is null)
-            return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh khởi động lại.");
-        return await EnqueueEmulatorOperationAsync(row,
-            () => blueStacksInstances.RestartAsync(blueStacksName, row.Profile.Serials));
+        if (HasProvider(row, EmulatorProviderClassifier.BlueStacks))
+        {
+            var blueStacksName = ResolveBlueStacksInstanceName(row);
+            if (blueStacksName is null)
+                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh khởi động lại.");
+            return await EnqueueEmulatorOperationAsync(row,
+                () => blueStacksInstances.RestartAsync(blueStacksName, row.Profile.Serials));
+        }
+
+        return EmulatorCommandResult.Unsupported("Chưa xác định được hãng giả lập cho dòng này; chưa gửi lệnh khởi động lại.");
     }
 
     private Task<T> EnqueueEmulatorOperationAsync<T>(DeviceRow row, Func<Task<T>> operation) =>
@@ -516,29 +532,47 @@ internal sealed partial class MainForm
 
         try
         {
-            var found = (await new AdbDeviceService(AdbPath).DiscoverAsync()).ToArray();
+            // Use the single primary ADB for discovery. Vendor ADB binaries share
+            // host port 5037; alternating LDPlayer adb (v41) and BlueStacks HD-Adb
+            // (v36) makes each client kill/restart the server and devices vanish.
+            var devices = await new AdbDeviceService(AdbPath).DiscoverAsync();
             if (shuttingDown) return;
-            var ldPlayerMappings = IsUsingLdPlayerAdb
-                ? await TryReadLdPlayerMappingsAsync()
-                : new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-            var observations = found.Select(device =>
+
+            IReadOnlyDictionary<string, string[]> ldPlayerRunningMappings;
+            try
+            {
+                ldPlayerRunningMappings = await ldPlayerInstances.ReadRunningInstanceMappingsAsync();
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or
+                                       InvalidOperationException or Win32Exception or ArgumentException)
+            {
+                ldPlayerRunningMappings = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            var found = devices.Select(device =>
             {
                 var serials = device.Aliases.Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                var ldPlayerInstanceName = IsUsingLdPlayerAdb
-                    ? LdPlayerInstanceService.ResolveInstanceName(serials, ldPlayerMappings)
-                    : null;
-                var blueStacksInstanceName = IsUsingLdPlayerAdb
-                    ? null
-                    : ResolveBlueStacksInstanceName(serials);
-                var emulatorProvider = IsUsingLdPlayerAdb
-                    ? "LDPlayer"
-                    : blueStacksInstanceName is not null ? "BlueStacks" : "Unknown";
-                var displayName = emulatorProvider switch
+                var classification = EmulatorProviderClassifier.Classify(
+                    serials, ldPlayerRunningMappings, blueStacksInstances.ResolveInstanceName);
+                return (
+                    Device: device,
+                    Serials: serials,
+                    Provider: classification.Provider,
+                    LdPlayerInstanceName: classification.LdPlayerInstanceName,
+                    BlueStacksInstanceName: classification.BlueStacksInstanceName);
+            }).ToArray();
+
+            var observations = found.Select(foundDevice =>
+            {
+                var device = foundDevice.Device;
+                var displayName = foundDevice.Provider switch
                 {
-                    "LDPlayer" => ldPlayerInstanceName is null
+                    EmulatorProviderClassifier.LdPlayer => foundDevice.LdPlayerInstanceName is null
                         ? "LDPlayer · " + device.Serial
-                        : $"LDPlayer · {ldPlayerInstanceName} · {device.Serial}",
-                    "BlueStacks" => "BlueStacks · " + device.Serial,
+                        : $"LDPlayer · {foundDevice.LdPlayerInstanceName} · {device.Serial}",
+                    EmulatorProviderClassifier.BlueStacks => foundDevice.BlueStacksInstanceName is null
+                        ? "BlueStacks · " + device.Serial
+                        : $"BlueStacks · {foundDevice.BlueStacksInstanceName} · {device.Serial}",
                     _ => "Android emulator · " + device.Serial
                 };
                 return new DeviceResearchObservation(
@@ -546,26 +580,24 @@ internal sealed partial class MainForm
                     device.IdentityKind,
                     device.Key,
                     displayName,
-                    emulatorProvider,
-                    serials,
+                    foundDevice.Provider,
+                    foundDevice.Serials,
                     device.State == "device" ? "ONLINE" : device.State.ToUpperInvariant(),
                     device.GameInstalled ? device.GameVersion ?? "Đã cài" : "Chưa cài",
-                    blueStacksInstanceName,
-                    ldPlayerInstanceName);
+                    foundDevice.BlueStacksInstanceName,
+                    foundDevice.LdPlayerInstanceName);
             }).ToArray();
             deviceResearchService.ApplySuccessfulDiscovery(observations);
             SyncDeviceRows();
 
             var checks = rows.Select(async row =>
             {
-                var matchingDevices = found.Where(device =>
-                {
-                    var aliases = device.Aliases.Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                    return row.Profile.Serials.Intersect(aliases, StringComparer.OrdinalIgnoreCase).Any();
-                }).ToArray();
+                var matchingDevices = found.Where(foundDevice =>
+                    string.Equals(foundDevice.Provider, row.Profile.EmulatorProvider, StringComparison.OrdinalIgnoreCase) &&
+                    row.Profile.Serials.Intersect(foundDevice.Serials, StringComparer.OrdinalIgnoreCase).Any()).ToArray();
                 row.CurrentSerialAmbiguous = matchingDevices.Length > 1;
-                row.CurrentSerial = matchingDevices.Length == 1 && matchingDevices[0].State == "device"
-                    ? matchingDevices[0].Serial
+                row.CurrentSerial = matchingDevices.Length == 1 && matchingDevices[0].Device.State == "device"
+                    ? matchingDevices[0].Device.Serial
                     : null;
                 if (row.State == "ONLINE")
                 {
@@ -639,23 +671,6 @@ internal sealed partial class MainForm
         finally
         {
             scanning = false;
-        }
-    }
-
-    private string? ResolveBlueStacksInstanceName(IEnumerable<string> serials) =>
-        IsUsingLdPlayerAdb ? null : blueStacksInstances.ResolveInstanceName(serials);
-
-    private async Task<IReadOnlyDictionary<string, string[]>> TryReadLdPlayerMappingsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await ldPlayerInstances.ReadInstanceMappingsAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or
-                                   InvalidOperationException or Win32Exception or ArgumentException)
-        {
-            return new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
         }
     }
 

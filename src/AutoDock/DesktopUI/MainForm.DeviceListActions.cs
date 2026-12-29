@@ -61,7 +61,10 @@ internal sealed partial class MainForm
                 // Auto is an explicit per-launch opt-in. Keep child settings, but never
                 // resume a master switch that was saved as enabled by a previous run.
                 profile.AutoRequested = false;
-                profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(profile.Serials);
+                if (string.Equals(profile.EmulatorProvider, "BlueStacks", StringComparison.OrdinalIgnoreCase))
+                    profile.BlueStacksInstanceName ??= blueStacksInstances.ResolveInstanceName(profile.Serials);
+                else if (string.Equals(profile.EmulatorProvider, "LDPlayer", StringComparison.OrdinalIgnoreCase))
+                    profile.BlueStacksInstanceName = null;
                 var acts = CreateDefaultActivities();
                 var enabledSet = profile.EnabledActivities?.ToHashSet(StringComparer.Ordinal) ?? [];
                 foreach (var act in acts)
@@ -99,6 +102,9 @@ internal sealed partial class MainForm
             return;
         }
 
+        // A new explicit auto request overrides a previous manual-stop intent.
+        // Otherwise EnsureRequestedEmulatorStartedAsync returns before issuing Start.
+        row.UserStopIntent = false;
         AddLog($"Đã bật công tắc tổng cho {row.Name}; chỉ các chức năng con đang bật mới được phép chạy.", row);
         if (row.State == "ONLINE")
         {

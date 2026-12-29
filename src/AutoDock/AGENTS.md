@@ -1,4 +1,4 @@
-# AGENTS.md · AutoDock
+﻿# AGENTS.md · AutoDock
 
 File này là điểm vào chung cho **mọi agent/model AI** (Claude Code, Codex, OpenCode, Gemini CLI, Antigravity...) làm việc trong workspace `C:\Users\Mia_9x\Desktop\auto`. Đọc trước khi sửa bất cứ file nào.
 
@@ -81,7 +81,7 @@ Chỉ tạo thư mục con khi đã có file thuộc trách nhiệm đó. Lưu t
 - `AdbDevice.Key` hiện được chọn theo Android ID, rồi boot serial, rồi serial ADB. Khi thiết bị không ở trạng thái `device`, code hiện chỉ có serial. Vì vậy không được coi chuỗi `Key` trần là cùng một loại định danh trong mọi trường hợp.
 - `IGameStateReader` có reader mặc định `Unsupported` và reader dữ liệu ngoại tuyến. Chưa có connector game đã xác minh.
 - `DailyQuest/QuestStateMachine.cs` phân loại snapshot; nó không đọc trực tiếp game và không thực hiện hành động.
-- `DeviceResearch/Persistence/DeviceResearchStore.cs` đã lưu danh sách thiết bị bền vững tại `%LOCALAPPDATA%\AutoDock\device-research.json` (schema 1, migrate `emulators.json`, ghi temp + flush + replace). Hồ sơ có provider hint cùng mapping BlueStacks/LDPlayer; mapping được làm mới từ discovery thay vì tin tên instance cũ. Chưa có session coordinator, semantic executor hoặc journal SQLite dùng bởi app.
+- `DeviceResearch/Persistence/DeviceResearchStore.cs` đã lưu danh sách thiết bị bền vững tại `%LOCALAPPDATA%\AutoDock\device-research.json` (schema 2, migrate `emulators.json`, ghi temp + flush + replace). Khi gặp schema 1, store xóa `ExcludedKeys` cũ và bỏ dòng rác `adb`/`SERVER` một lần rồi lưu schema 2; từ schema 2 trở đi exclusion của người dùng được giữ nguyên. Hồ sơ có provider hint cùng mapping BlueStacks/LDPlayer; mapping được làm mới từ discovery thay vì tin tên instance cũ. Chưa có session coordinator, semantic executor hoặc journal SQLite dùng bởi app.
 - `GameConnection/Services/DeviceOperationCoordinator.cs` xếp hàng tuần tự thao tác runtime/banner/recovery/account-conflict theo serial ADB; các serial khác nhau vẫn chạy song song. `GameAccountConflictService` chỉ nhận diện popup quan sát có nội dung "Tài khoản của bạn đã đăng nhập trên thiết bị khác" cùng nút "Khởi Động Lại".
 - `GameConnection/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry XuanZhi LDPlayer ở HKLM/HKCU (có WOW6432Node), thư mục LDPlayer chuẩn trên ổ cố định, registry BlueStacks `InstallDir`, thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
 - Ngoại lệ được người dùng yêu cầu riêng: cấu hình `CloseEventBanner` theo từng hồ sơ giả lập được phép dò mẫu banner sự kiện đã quan sát và chạm checkbox, nút đi đến, nút quay lại để đóng banner. Chỉ dùng cho banner khởi động này; không dùng để đọc nhiệm vụ hoặc thao tác gameplay. Nếu mẫu giao diện không khớp, dừng mà không gửi chạm.
@@ -128,7 +128,7 @@ Khi thêm DeviceResearch, giữ nguyên cấu trúc vùng danh sách phía trên
 - `Start` gọi `HD-Player.exe --instance <name>` sau khi ánh xạ được instance duy nhất từ cấu hình BlueStacks.
 - `StopAsync` xác minh serial ánh xạ duy nhất, tìm đúng tiến trình `HD-Player.exe` theo đối số `--instance <name>`, chỉ dừng PID duy nhất khớp rồi chờ ADB xác nhận serial biến mất. Đây là dừng tiến trình đã khớp chính xác, không phải API Stop chính thức của BlueStacks.
 - `RestartAsync` dừng instance rồi mới mở lại. Mục menu hiện có; nếu thiếu ánh xạ/executable hoặc kết quả mơ hồ, service trả `Unsupported`/lỗi và không gửi thao tác nhắm nhầm.
-- UI resolve lại tên BlueStacks từ serial hiện hành trước mỗi thao tác lifecycle; không dùng tên lưu cũ làm căn cứ duy nhất. Nếu ADB executable đang dùng thuộc LDPlayer, serial không được đưa sang bộ ánh xạ BlueStacks; UI chuyển sang `LdPlayerInstanceService`.
+- UI resolve lại tên instance theo provider đã phân loại của dòng trước mỗi thao tác lifecycle; không dùng tên lưu cũ làm căn cứ duy nhất. Dòng `LDPlayer` đi qua `LdPlayerInstanceService`, dòng `BlueStacks` đi qua `BlueStacksInstanceService`; provider `Unknown` trả `Unsupported`, không đoán theo tên file ADB.
 - Không dừng hàng loạt mọi `HD-Player.exe`; không dùng `adb shell reboot` để giả làm tắt toàn bộ emulator.
 - Tắt hoặc restart không xóa bản ghi DeviceResearch và không đổi thứ tự đã lưu. Sau restart, quét lại ADB rồi cập nhật trạng thái của cùng thiết bị.
 
@@ -157,7 +157,7 @@ Project hiện chưa có dependency database. Với danh sách nhỏ ở chức 
 ## Build portable và chạy trên máy khác
 
 - `build.cmd portable` publish `src/AutoDock/AutoDock.csproj` thành một file `bin/portable/AutoDock.exe` tự chứa .NET 10 Desktop Runtime (win-x64, single-file, nén, `SatelliteResourceLanguages=en`, build tạm ở `bin/.publish-stage` rồi xóa). Máy đích không cần cài .NET SDK/runtime; cần Windows 10/11 x64. Không bật `PublishTrimmed`/NativeAOT vì WinForms không hỗ trợ (đã thử trim báo `NETSDK1175`). Mọi agent dùng `build.cmd verify` hoặc `build.cmd verify test`, không build vào bản dùng thật khi AutoDock đang mở.
-- `GameConnection/Services/AdbExecutableLocator.cs` tìm ADB theo thứ tự: biến môi trường `AUTODOCK_ADB_PATH`, thư mục cạnh exe (`adb.exe`, `HD-Adb.exe`, `platform-tools\adb.exe`), registry XuanZhi LDPlayer ở HKLM/HKCU (có WOW6432Node), thư mục LDPlayer chuẩn trên ổ cố định, registry BlueStacks `InstallDir`, thư mục BlueStacks mặc định, Android SDK, rồi `PATH`. Không hardcode đường dẫn ADB trong UI. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
+- `GameConnection/Services/AdbExecutableLocator.ResolveCandidates()` liệt kê mọi ADB hiện hữu theo override/app folder/LDPlayer/BlueStacks/SDK/PATH; `Resolve()` chọn ADB chính duy nhất. `MainForm.RefreshDevicesAsync` chỉ quét bằng ADB chính đó, không xoay vòng nhiều binary vì chúng dùng chung server cổng 5037 và khác phiên bản sẽ kill/restart server làm mất thiết bị. `AdbDeviceService.ParseConnections` chỉ nhận dòng sau header có trạng thái ADB hợp lệ, bỏ qua thông báo server/daemon; `BlueStacksInstanceService` cũng probe qua ADB chính này. Provider được phân loại bằng metadata instance (`EmulatorProviderClassifier`: mapping instance LDPlayer đang chạy trước, rồi cấu hình BlueStacks, còn lại `Unknown`), không theo đường dẫn binary; mọi thao tác lifecycle/game và match hồ sơ đều dùng provider+serial/identity. Serial trùng giữa hãng không bao giờ bị gộp. `EmulatorControl/BlueStacksInstanceService` cũng đọc registry BlueStacks ở cả hai view 64-bit/WOW6432Node.
 - Không bundle BlueStacks/HD-Player/ADB/driver vào bản portable. Muốn điều khiển giả lập, máy đích vẫn phải cài BlueStacks (và driver/ảo hóa của nó) hoặc có `adb.exe` tương thích; nếu không có ADB, app vẫn mở và báo lỗi quét ADB rõ ràng.
 
 ## Hướng phụ thuộc
@@ -196,3 +196,4 @@ Giải thích các lệnh Terminal trước khi chạy.
 Khi có lỗi, giải thích nguyên nhân và cách sửa bằng tiếng Việt.
 Tên biến, tên hàm và cú pháp code giữ nguyên tiếng Anh.
 Không dùng thuật ngữ tiếng Anh nếu có thể giải thích bằng tiếng Việt.
+

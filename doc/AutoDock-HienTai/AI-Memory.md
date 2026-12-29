@@ -1,34 +1,38 @@
-﻿# AutoDock · Bản nhớ nhanh cho agent
+# AutoDock · Bản nhớ nhanh cho agent
 
-**Đối chiếu: 2026-12-28.** Code và tài liệu chuẩn hiện hành là căn cứ; handoff cũ chỉ là lịch sử.
+**Đối chiếu: 2026-12-29.** Đây là bản tóm tắt và định tuyến; source cùng tài liệu chuẩn hiện hành có quyền ưu tiên. Handoff cũ chỉ là lịch sử.
 
-## Hiện trạng
+## Sự thật cần giữ
 
-- App duy nhất: `src/AutoDock/AutoDock.csproj` (WinForms .NET 10), module tại `src/AutoDock/<Module>/`; output build trong `bin/`.
-- BlueStacks/LDPlayer có adapter discovery/lifecycle; UI gọi `DeviceOperationCoordinator` để tuần tự theo serial/stable device key.
-- Công tắc tổng mặc định OFF khi mở. `Làm nhiệm vụ ngày` lưu 18 lựa chọn nhưng chưa đọc/điều khiển game.
-- DailyQuest có static map 17 task ID, validator/state machine, presence tracker, planner/queue, protobuf models + codec thuần offline và LoginQuestPlanner. Chưa nối game live; OpenCode báo build/test offline 108/108.
-- `IGameStateReader`: default `Unsupported`; JSON reader chỉ offline. Chưa có live connector, session coordinator, executor hoặc claim journal.
-- Flow task 1001, schema và callsites: [NhiemVuNgay-FlowMap.md](NhiemVuNgay-FlowMap.md). Private Cocos message không phải public IPC; chưa có live state/invocation/readback.
-- Runtime scope hẹp: `com.thegioinuoc.vn`/LDPlayer/task `1001`; không bypass anti-cheat/anti-tamper, không lấy credential/session token, không mở rộng quest. Claim cần server readback.
-- Menu daily đã từng mở thủ công để xác định TaskView; không claim. Đây không phải capability AutoDock.
+- App duy nhất: `src/AutoDock/AutoDock.csproj`; source nằm dưới `src/AutoDock/<Module>/`.
+- Danh sách giả lập lưu JSON schema 2; discovery dùng một ADB chính ổn định, phân loại provider từng dòng và route lifecycle theo provider. Công tắc auto tổng khởi tạo OFF; bật chưa đồng nghĩa quest chạy.
+- DailyQuest đang lưu cấu hình và có logic/model offline. Chưa có live connector, authoritative game snapshot, executor hay claim đã xác minh; mặc định `Unsupported`.
+- Ngoại lệ nghiên cứu runtime chỉ áp dụng cho `com.thegioinuoc.vn` trên LDPlayer, task `1001`; không mở rộng scope. Claim cần server readback.
+- Nghiên cứu mở TaskView chưa tìm được public IPC/deep link. Hướng tiếp theo còn chờ người dùng chọn trong mục mới nhất của handoff; không tự suy ra lựa chọn.
 
-## Việc hiện hành
+## Nguồn nào dùng cho việc gì
 
-Xác minh snapshot task 1001 authoritative và invocation an toàn trong scope. Nếu không đạt, giữ `Unsupported`. Không dùng ảnh/OCR/pixel, tọa độ, macro hoặc accessibility/UI-tree cho quest. Xem [README](README.md), [kiến trúc](02-KienTruc.md), [kế hoạch](03-KeHoach.md), [nghiên cứu](07-NghienCuu-KyThuat-Memory-RE.md).
+| Nơi | Vai trò | Cách dùng |
+|---|---|---|
+| `AGENTS.md`, `src/AutoDock/AGENTS.md` | Quy tắc và bản đồ code | Đọc trước khi làm; file trong source trước mọi sửa source |
+| `doc/AutoDock-HienTai/README.md` và tài liệu liên kết | Nguồn chuẩn dự án | Xác nhận trạng thái/giới hạn; mở tài liệu sâu theo việc |
+| `doc/Agent-Handoff.md` | Lịch sử bàn giao | Đọc mục cuối; chỉ append mục mới, giữ nguyên cũ |
+| `doc/AutoDock-HienTai/agent-bus.jsonl` | Nhật ký phối hợp | Tìm task liên quan; chỉ append JSONL hợp lệ |
+| `.ecc/` | Memory cục bộ giữa agent | Giữ ngữ cảnh bền ngắn và liên kết về `doc`; không sao chép tài liệu chuẩn |
+| `.kilo/` | Metadata Kilo và worktree riêng | Để Kilo quản lý; không gộp checkout vào source/doc chính |
 
-## Nạp ngữ cảnh và phối hợp
+## Quy trình ngắn
 
-1. Đọc `AGENTS.md`, `src/AutoDock/AGENTS.md`, handoff mới nhất và bus liên quan.
-2. Trước khi sửa source, xem cây và callsite; source chỉ dưới `src/AutoDock/<Module>/`.
-3. Bus task cần ID, owner/file, output; agent ACK trước khi sửa. Bus và handoff chỉ append.
-4. Sau mọi nhiệm vụ, append handoff; không ghi bí mật. Chỉ sửa memory khi có tri thức bền.
-5. Khi tài liệu lệch code, kiểm chứng code và ghi rõ `Unsupported` thay vì đoán.
+1. Đọc `AGENTS.md`, tài liệu này, mục handoff mới nhất và bus liên quan.
+2. Trước khi sửa source, đọc `src/AutoDock/AGENTS.md`, xem cây hiện hành và callsite.
+3. Giữ các thay đổi có sẵn; sau mọi nhiệm vụ append handoff. Ghi rõ build/test chạy hay chưa.
+4. Khi tài liệu và code lệch nhau, kiểm tra code; không nâng `Unsupported` thành capability đã chạy.
 
-## Lệnh
+## Build
 
-- Build kiểm tra cô lập: `build.cmd verify` → `bin/build-test/`.
-- Build và test cô lập: `build.cmd verify test`.
-- Bản dùng thật: `build.cmd` → `bin/AutoDock.exe`; portable: `build.cmd portable` → `bin/portable/AutoDock.exe`.
+- `build.cmd verify` — build cô lập tại `bin/build-test/`.
+- `build.cmd verify test` — build và test cô lập.
+- `build.cmd` — cập nhật bản dùng thật `bin/AutoDock.exe`; chỉ chạy khi app đã đóng.
+- `build.cmd portable` — `bin/portable/AutoDock.exe`.
 
-Đọc thêm theo việc: `01-YeuCau.md`, `02-KienTruc.md`, `03-KeHoach.md`, `05-KiemThu-Portable-2May.md`, `06-GiamDungLuong-ChongDichNguoc.md`, `07-NghienCuu-KyThuat-Memory-RE.md`, `08-KeHoach-TichHop-LDPlayer.md`.
+Đọc thêm: [trạng thái chuẩn](README.md), [yêu cầu](01-YeuCau.md), [kiến trúc](02-KienTruc.md), [flow task 1001](NhiemVuNgay-FlowMap.md), [nghiên cứu](07-NghienCuu-KyThuat-Memory-RE.md).

@@ -5,6 +5,7 @@ namespace AutoDock.DeviceResearch.Persistence;
 
 public sealed class DeviceResearchStore
 {
+    public const int CurrentSchemaVersion = 2;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string path;
     private readonly string legacyPath;
@@ -23,10 +24,24 @@ public sealed class DeviceResearchStore
         {
             var document = JsonSerializer.Deserialize<DeviceResearchDocument>(File.ReadAllText(path), JsonOptions)
                 ?? throw new JsonException("Danh sách thiết bị đã lưu rỗng hoặc không hợp lệ.");
-            if (document.SchemaVersion != 1)
+            if (document.SchemaVersion is not (1 or CurrentSchemaVersion))
                 throw new JsonException($"Phiên bản danh sách {document.SchemaVersion} chưa được hỗ trợ.");
             document.Devices ??= [];
             document.ExcludedKeys ??= new HashSet<string>(StringComparer.Ordinal);
+            if (document.SchemaVersion == 1)
+            {
+                // Version 1 was written while discovery still mixed vendor ADB
+                // servers and parsed daemon notices as device lines. Those stale
+                // exclusions hide emulators that are actually connected now, so
+                // reset them once and drop obvious diagnostic pseudo-devices.
+                document.ExcludedKeys.Clear();
+                document.Devices.RemoveAll(record =>
+                    string.Equals(record.Key, "adb", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(record.LastKnownState, "SERVER", StringComparison.OrdinalIgnoreCase) ||
+                    record.Serials.Any(serial => string.Equals(serial, "adb", StringComparison.OrdinalIgnoreCase)));
+                document.SchemaVersion = CurrentSchemaVersion;
+                Save(document);
+            }
             document.Devices = document.Devices
                 .Where(record => !string.IsNullOrWhiteSpace(record.Key))
                 .OrderBy(record => record.Order)

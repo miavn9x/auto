@@ -29,6 +29,11 @@ public static class AdbExecutableLocator
 
     public static string Resolve(string? baseDirectory = null)
     {
+        return ResolveCandidates(baseDirectory).FirstOrDefault() ?? DefaultBlueStacksAdbPath;
+    }
+
+    public static IReadOnlyList<string> ResolveCandidates(string? baseDirectory = null)
+    {
         var candidates = new List<string>();
         var overridePath = Environment.GetEnvironmentVariable("AUTODOCK_ADB_PATH");
         if (!string.IsNullOrWhiteSpace(overridePath))
@@ -91,19 +96,14 @@ public static class AdbExecutableLocator
             }
         }
 
-        foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            try
+        return candidates.Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(candidate =>
             {
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
-            {
-                // Ignore malformed PATH entries and keep looking.
-            }
-        }
-
-        return DefaultBlueStacksAdbPath;
+                try { return File.Exists(candidate); }
+                catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+                { return false; }
+            })
+            .ToArray();
     }
 
     private static List<string> ReadLdPlayerInstallDirectories()

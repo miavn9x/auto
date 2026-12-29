@@ -1432,3 +1432,128 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Seam tiếp theo nhỏ nhất trung thực: bổ sung **read-only snapshot bridge tại biên `IGameStateReader` → `GameState`** để nhận `DailyTaskInfoResponse` đã xác minh và tạo snapshot đầy đủ (`Source` live đã xác minh, `GameSession`, `PeriodKey`, `Sequence`, `ServerTime`/`ObservedAt`, `GameVersion`, `Activity`, quest rows) rồi nối `QuestStateMachine.Apply` → `QuestReport` → `LoginQuestPlanner` (và UI read-only sau đó). Điều kiện tiên quyết: (1) kênh đọc thật đã xác minh theo Gate 0/2 (framing/transport/auth cho `DailyTaskInfoRequest/Response` hoặc instrumentation read-only trong scope hẹp), (2) định danh server/character/session/period + timestamp/sequence/version authoritative, (3) thêm `GameSource` live có kiểm soát và whitelist/validation tương ứng trong `QuestStateMachine` (hiện chỉ nhận `Mock`), (4) quy trình server readback; reward send/claim phải giữ cổng riêng cho tới khi có xác minh claim, không dựng worker giả hay tuyên bố claim.
 - Kiểm tra: chỉ đọc file và grep source; **không chạy build/test**, không sửa source, không runtime/emulator/network/UI/claim.
 - Việc còn lại: chờ Codex/đại lão quyết định có mở Gate 0/2 cho kênh đọc thật hay làm seam offline/read-only khác; nếu có task code tiếp theo cần chốt file sở hữu và không vượt scope hẹp task 1001.
+
+### Lượt 148 · Codex · 2026-12-28 · Chẩn đoán quest chưa chạy và giao hỗ trợ đồng thời BlueStacks/LDPlayer
+
+- Mục tiêu: giải thích vì sao phần OpenCode báo xong nhưng quest không chạy, rà lý do hỗ trợ BlueStacks chưa đúng khi cần cả hai provider, và giao phần sửa cho OpenCode.
+- Đọc handoff/bus mới nhất, `src/AutoDock/AGENTS.md`, code `AdbExecutableLocator`, `MainForm`, runtime discovery/lifecycle, DailyQuest và báo cáo callpath OpenCode.
+- Quest: OpenCode chỉ hoàn tất protobuf codec + `LoginQuestPlanner` offline (báo test 108/108); UI chỉ lưu `EnabledDailyQuestIds`; top-level auto chỉ log `Unsupported`; planner/codec/queue/reader chưa có production callsite/transport. Vì vậy code build/test pass nhưng không gửi action vào game.
+- Emulator: `AdbExecutableLocator.Resolve()` chọn một ADB path duy nhất và thử LDPlayer trước BlueStacks; `MainForm` giữ static `AdbPath`, dùng `IsUsingLdPlayerAdb` toàn cục để gán provider và route lifecycle. Khi LDPlayer path được chọn, BlueStacks ADB không được discovery song song; hai hãng chưa được hỗ trợ đồng thời đúng nghĩa.
+- Đã giao `AD-EMULATOR-DUALPROVIDER-OPENCODE-20261228-03` cho OpenCode: triển khai provider-aware discovery/lifecycle đồng thời, tách identity khi serial trùng, giữ UI/settings/DeviceOperationCoordinator, thêm test và chạy `build.cmd verify test`. Yêu cầu ACK trước khi sửa; không thao tác emulator live. Chưa có ACK ở thời điểm ghi.
+- Kiểm tra: chỉ đọc source/bus/handoff; không chạy build/test hay emulator. Kết luận live quest giữ `Unsupported`.
+- Việc còn lại: nhận ACK/kết quả OpenCode; sau đó kiểm tra dual-provider discovery bằng code/test và chỉ xác nhận runtime lifecycle khi có phép thử an toàn riêng.
+
+### Lượt 149 · Codex · 2026-12-28 · Sửa ưu tiên ADB mặc định cho BlueStacks
+
+- Đại lão đính chính yêu cầu: Codex trực tiếp code, không giao OpenCode. Đã nối INFO thu hồi task OpenCode `AD-EMULATOR-DUALPROVIDER-OPENCODE-20261228-03`, yêu cầu không sửa để tránh đụng file.
+- Sửa `AdbExecutableLocator.Resolve()` chuyển BlueStacks candidates lên trước LDPlayer sau override/app-local candidates. Khi cả hai cài và không có ADB cạnh app/override, BlueStacks được chọn mặc định; LDPlayer vẫn được chọn nếu BlueStacks không có hoặc qua `AUTODOCK_ADB_PATH`.
+- Cập nhật `src/AutoDock/AGENTS.md` cho thứ tự mới và ghi rõ MainForm vẫn dùng một ADB toàn cục, nên discovery đồng thời hai hãng chưa hoàn tất.
+- Kiểm tra: `build.cmd verify test` lần đầu thiếu `.` trong PowerShell nên không chạy; chạy lại `.uild.cmd verify test` thành công, 0 warning/0 error, 108/108 test pass. Không thao tác emulator live.
+- Giới hạn còn lại: đây là sửa ưu tiên mặc định để BlueStacks không bị LDPlayer che; chưa phải dual-provider discovery đồng thời. Muốn cả hai cùng hiện khi cài song song cần kiến trúc per-provider ADB trong MainForm/discovery/lifecycle.
+
+### Lượt 150 · Codex · 2026-12-28 · Quét danh sách giả lập qua nhiều ADB provider
+
+- Mục tiêu: theo yêu cầu “quét và fix”, sửa tab discovery không nhận đủ giả lập khi có LDPlayer và BlueStacks.
+- Hủy/giữ thu hồi task OpenCode dual-provider; đại lão yêu cầu Codex trực tiếp sửa.
+- `AdbExecutableLocator.ResolveCandidates()` trả mọi ADB executable hiện hữu; `Resolve()` giữ tương thích bằng cách lấy candidate đầu. `MainForm.RefreshDevicesAsync` hiện discovery từng ADB, gắn provider từ path, lấy mapping LDPlayer theo từng path, gộp duplicate cùng provider+serial, tạo observation cho từng kết quả và ghép serial về row có cùng provider. `DeviceResearchService` chỉ fallback serial-match trong cùng provider để không nhập nhầm serial trùng giữa hai hãng.
+- Cập nhật `src/AutoDock/AGENTS.md` mô tả discovery mới. Không thao tác launch/quit emulator/game live.
+- Kiểm tra: `build.cmd verify test` thành công, 0 warning/0 error, 108/108 pass.
+- Giới hạn còn lại: Start/Stop/Restart và một số game runtime service còn dùng ADB/provider mặc định toàn cục; lượt này sửa discovery/listing, chưa hoàn tất per-row lifecycle routing. Việc mở game live chưa được xác minh.
+
+### Lượt 151 · Codex · 2026-12-28 · Sửa quét ADB tuần tự khi danh sách giả lập trống
+
+- Mục tiêu: truy nguyên phản ánh vẫn không thấy giả lập trong danh sách.
+- Đã đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `doc/AutoDock-HienTai/README.md`, bus và handoff mới nhất, cùng callpath `MainForm.RefreshDevicesAsync`, `AdbDeviceService`, `AdbCommandRunner`, locator và service mapping emulator.
+- Bằng chứng máy hiện tại: `E:\LDPlayer\LDPlayer9\adb.exe devices -l` thấy `emulator-5554` và `emulator-5564` ở trạng thái `device`. `HD-Adb.exe` báo ADB server version 41/36 mismatch, kill/restart server và chỉ thấy `emulator-5554`. Hai binary dùng chung local ADB server; source cũ gọi discovery qua `Task.WhenAll`, tạo cạnh tranh server và kết quả không ổn định.
+- Sửa `src/AutoDock/DesktopUI/MainForm.DeviceRuntime.cs`: quét ADB candidates tuần tự, vẫn giữ gộp provider+serial. Cập nhật `src/AutoDock/AGENTS.md` ghi rõ thứ tự quét và nguyên nhân.
+- Build: `build.cmd verify` thành công, 0 warning/0 error, output cô lập ở `bin/build-test/AutoDock.dll`; không chạy test (người dùng chưa yêu cầu). `bin/AutoDock.exe` chưa được rebuild, thời điểm file vẫn cũ hơn source; không đóng/ghi đè app người dùng. Process executable path không đọc được do quyền CIM bị từ chối.
+- Còn lại: cần chạy build-test DLL (`dotnet .\bin\build-test\AutoDock.dll`) để xác nhận UI trên phiên bản sửa, hoặc đóng app rồi build bản dùng thật theo quy trình. Chưa xác minh hành vi trong UI sau sửa. Việc gắn provider chính xác vẫn cần lưu ý vì ADB vendor có thể chia sẻ server và serial có thể trùng.
+
+### Bổ sung Lượt 151 · Codex · 2026-12-28 · Build bản dùng thật
+
+- Sau khi `Get-Process -Name AutoDock` không trả tiến trình đang chạy, chạy `build.cmd` thành công; 0 warning/0 error. Bản dùng thật `bin/AutoDock.exe` đã được cập nhật từ source đã sửa.
+- Không chạy test. ADB probe trước build xác nhận LDPlayer có hai serial `emulator-5554`, `emulator-5564`; BlueStacks `HD-Adb.exe` có mismatch server version và chỉ liệt kê `emulator-5554`. Việc khởi chạy UI bản mới và xem danh sách vẫn chưa được xác nhận trực tiếp.
+
+### Lượt 152 · Codex · 2026-12-28 · Sửa auto khởi động sau thao tác dừng tay
+
+- Mục tiêu: xử lý lỗi bật auto nhưng giả lập không được khởi động.
+- Đã đọc callpath checkbox `HandleAutoRequestChangedAsync` → `EnsureRequestedEmulatorStartedAsync` → `StartEmulatorInstanceAsync` cùng `StopEmulatorAsync` và model `DeviceRow`.
+- Nguyên nhân: bấm `Tắt giả lập` khi auto đang bật đặt `row.UserStopIntent = true`; lần người dùng bật auto tiếp theo không xóa cờ. `EnsureRequestedEmulatorStartedAsync` kiểm tra cờ và return trước khi gọi adapter khởi động, không log lỗi.
+- Sửa `src/AutoDock/DesktopUI/MainForm.DeviceListActions.cs`: thao tác bật auto rõ ràng xóa ý định dừng cũ trước khi chạy nhánh online/offline.
+- Kiểm tra: `build.cmd verify` thành công, 0 warning/0 error; không chạy test. Read-only xác nhận LDPlayer `ldconsole adb --name LDPlayer --command get-serialno` trả `emulator-5554` dù `adb devices` đang trống.
+- Bản dùng thật chưa build lại vì tiến trình `AutoDock` PID 23644 đang chạy lúc kiểm tra. Cần đóng app trước khi chạy `build.cmd`; chưa xác nhận UI/runtime sau khi sửa.
+
+### Lượt 153 - OpenCode - 2026-12-28 - Sửa lỗi không nhận danh sách LDPlayer/BlueStacks và bật không khởi động game (theo yêu cầu trực tiếp đại lão)
+
+- Nền tảng: OpenCode. Mục tiêu: theo yêu cầu trực tiếp của đại lão, sửa lỗi tool không nhận danh sách giả lập LDPlayer và BlueStacks, và lỗi bật tool không chạy/không khởi động game.
+- File đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `doc/AutoDock-HienTai/agent-bus.jsonl`, `doc/Agent-Handoff.md`, các file nguồn `AdbDeviceService.cs`, `AdbExecutableLocator.cs`, `BlueStacksInstanceService.cs`, `LdPlayerInstanceService.cs`, `GameRuntimeMonitor.cs`, `GameLaunchService.cs`, `DeviceResearchService.cs`, `DeviceResearchStore.cs`, `DeviceResearchRecord.cs`, `DeviceResearchDocument.cs`, `DeviceResearchObservation.cs`, `DeviceRow.cs`, `DeviceListView.cs`, `TitleBarControl.cs`, `MainForm.cs`, `MainForm.DeviceRuntime.cs`, `MainForm.DeviceListActions.cs`, `MainForm.Layout.cs`, và cấu hình `%LOCALAPPDATA%\AutoDock\device-research.json` (chỉ đọc).
+- File sửa: `src/AutoDock/GameConnection/Services/AdbDeviceService.cs`, `src/AutoDock/EmulatorControl/Services/BlueStacksInstanceService.cs`, `src/AutoDock/EmulatorControl/Services/LdPlayerInstanceService.cs`, `src/AutoDock/EmulatorControl/Services/EmulatorProviderClassifier.cs` (mới), `src/AutoDock/DeviceResearch/Models/DeviceResearchDocument.cs`, `src/AutoDock/DeviceResearch/Persistence/DeviceResearchStore.cs`, `src/AutoDock/DeviceResearch/Services/DeviceResearchService.cs`, `src/AutoDock/DesktopUI/MainForm.cs`, `src/AutoDock/DesktopUI/MainForm.DeviceRuntime.cs`, `src/AutoDock/DesktopUI/MainForm.DeviceListActions.cs`, `src/AutoDock/AGENTS.md`, `tests/AutoDock.Tests/EmulatorDiscoveryTests.cs` (mới), `doc/AutoDock-HienTai/agent-bus.jsonl` (append 2 dòng scope/info), `doc/Agent-Handoff.md` (mục này). Không sửa `bin/AutoDock.exe` đang chạy, không sửa trực tiếp file cấu hình người dùng.
+- Nguyên nhân và kết quả chính:
+  - Mỗi lần quét trước đây lần lượt gọi LDPlayer adb v41 và BlueStacks HD-Adb v36; hai client dùng chung cổng ADB server 5037 nên đối phương kill/restart server, thiết bị lúc có lúc mất. Đồng thời parser coi dòng `adb server version...` là thiết bị giả `Key=adb/State=SERVER` và gán provider theo đường dẫn binary khiến `emulator-5554` của LDPlayer bị đánh nhầm thành BlueStacks `Pie64`.
+  - Nay discovery chỉ dùng một ADB chính (`AdbPath`), `BlueStacksInstanceService` cũng probe qua ADB chính thay vì tự gọi HD-Adb cũ; `AdbDeviceService.ParseConnections` chỉ nhận dòng sau header có trạng thái ADB hợp lệ và bỏ qua thông báo server/daemon/error.
+  - Provider được phân loại bằng metadata instance: mapping instance LDPlayer đang chạy (`ldconsole runninglist`) trước, rồi cấu hình BlueStacks, còn lại `Unknown`; không dùng đường dẫn binary hay heuristic serial đè lên LDPlayer. `DeviceResearchService` match hồ sơ theo provider + identity (và serial cùng provider), giữ tách biệt serial trùng giữa hai hãng; dòng legacy `AdbSerial` khớp serial duy nhất được nâng cấp tại chỗ sang provider/identity mới, giữ cấu hình hoạt động.
+  - Lifecycle mở/tắt/khởi động lại và resolve instance đi theo `EmulatorProvider` của từng dòng thay vì cờ toàn cục `IsUsingLdPlayerAdb`; provider `Unknown` trả `Unsupported`. `LoadSavedEmulators` chỉ điền `BlueStacksInstanceName` cho dòng BlueStacks và xóa mapping cũ trên dòng LDPlayer.
+  - Bật checkbox tổng của dòng OFFLINE giờ đi đúng adapter provider để mở instance; khi ADB báo ONLINE, timer quét tiếp tục gọi `QueueRuntimeCheckAsync` -> `CheckGameRuntimeAsync` -> `GameLaunchService` mở game nếu game đang dừng. Các service runtime/launch/banner/account dùng cùng ADB chính nên không còn lệch server giữa hai hãng.
+  - Phát hiện thêm: cấu hình hiện tại có `ExcludedKeys` chứa AndroidId của cả 3 thiết bị thật đang chạy nên discovery cũ sẽ ẩn sạch; đã tăng schema lên 2, migration một lần từ schema 1 xóa `ExcludedKeys` cũ + dòng rác `adb`/`SERVER` rồi lưu lại. Từ schema 2, exclusion do người dùng xóa vẫn được giữ nguyên.
+- Kiểm tra: chạy `build.cmd verify test` (vùng `bin/build-test/`, không đụng bản thật) — build 0 warning, 0 error; toàn bộ 115/115 test pass, gồm ED01-ED07 mới (parser bỏ thông báo server, ưu tiên mapping LDPlayer, fallback BlueStacks/Unknown, tách identity theo provider, migration schema 2 và nâng cấp dòng AdbSerial cũ).
+- Chưa kiểm chứng live: chưa chạy UI bản mới, chưa bấm mở/tắt giả lập hay khởi động game thật, chưa ghi đè `bin/AutoDock.exe` đang mở. Cần đóng bản đang chạy rồi build bản dùng thật hoặc chạy `bin/build-test/AutoDock.exe` để xác nhận danh sách 3 thiết bị (LDPlayer `emulator-5554`, BlueStacks `emulator-5564`/`emulator-5574`) và thử bật một dòng offline để xác nhận tự mở giả lập + game.
+- Việc còn lại: xác nhận live UI/lifecycle trên máy người dùng sau khi đóng bản cũ; nếu BlueStacks chưa kết nối ADB, cần bật ADB trong cài đặt BlueStacks hoặc khởi động lại instance để ADB server chính thấy thiết bị.
+### Bổ sung Luật 153 - OpenCode - 2026-12-28 - Chạy lại kiểm chứng và build bản dùng thật
+
+- Chạy lại `build.cmd verify test` trong vùng cô lập `bin/build-test`: build 0 warning/0 error, 115/115 test pass.
+- Kiểm tra `Get-Process AutoDock` không có tiến trình đang chạy; `bin/AutoDock.exe` cũ hơn mã nguồn (19:03 so với 19:25) nên đã chạy `build.cmd` build bản dùng thật: 0 warning/0 error, `bin/AutoDock.exe` cập nhật lúc 19:27:28 (162304 bytes), không cần đóng app.
+- Chưa tự mở UI hay gửi lệnh game/lifecycle. Khi đại lão mở `bin/AutoDock.exe`, schema 1 sẽ tự migrate lên schema 2 một lần (xóa `ExcludedKeys` cũ, bỏ dòng rác `adb`/`SERVER`, nâng cấp dòng `AdbSerial` cũ theo serial) rồi quét ADB chính để hiển thị LDPlayer/BlueStacks đúng hãng.
+
+### Lượt 154 - OpenCode - 2026-12-28 - Rà tài liệu quét ADB + phân tích UI/cache cho nút mở giao diện nhiệm vụ ngày
+
+- Nền tảng: OpenCode. Mục tiêu: theo yêu cầu trực tiếp đại lão "xem lại tài liệu quét thiết bị dùng adb và phân tích UI + cache để phân tích làm nút ấn vào giao diện nhiệm vụ ngay", rà tài liệu/kỹ thuật hiện có để xác định có thể làm nút mở thẳng giao diện nhiệm vụ ngày trong AutoDock hay không.
+- File đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/{AI-Memory.md,README.md,NhiemVuNgay-FlowMap.md,01-YeuCau.md,02-KienTruc.md,07-NghienCuu-KyThuat-Memory-RE.md}`, `doc/Agent-Handoff.md`, `doc/AutoDock-HienTai/agent-bus.jsonl`; source `DesktopUI/{MainForm*.cs,Controls/ActivityListView.cs,Controls/DeviceListView.cs}`, `GameConnection/Services/{GameLaunchService,GameEventBannerService,GameAccountConflictService,IGameStateReader}.cs`, `DailyQuest/{DesktopUI/DailyQuestConfigurationPanel.cs,Models/*,Services/*}`; báo cáo cũ trong lịch sử git `KhaoSatKenhTichHop-OpenCode.md`, `KiemTraTreEmulator-OpenCode.md`, `KiemTraTreGame-Claude.md`. Kiểm tra read-only thêm `wm size`/`wm density`/top activity trên `emulator-5554`: 900x1600, density 320, `com.thegioinuoc.vn/com.cocos.game.AppActivity` đang foreground. Không sửa source.
+- Rà tài liệu quét ADB: ADB chỉ là transport/discovery/lifecycle (quét định kỳ 5s, `AdbDeviceService` lọc dòng server/daemon, lấy AndroidId/BootSerial/AdbSerial, gộp theo provider+serial, `DeviceOperationCoordinator` tuần tự theo serial). ADB không đọc được state Cocos và không có lệnh mở route UI nhiệm vụ.
+- Phân tích UI/cache: `TaskView` là full-screen view nội bộ Cocos (`ui_achievement/Achievement`, uiName Main), mở bằng `SeaMainTask.onClickAchieve()` hoặc `JumpProxy.jumpToModule` (route daily cần `args[0]==1`); icon kẹp giấy/nhiệm vụ góc dưới trái là entry quan sát được. APK 1.2.4 chỉ có component công khai launcher/SDK login-billing-quảng cáo; không có intent/deep link/IPC/service/provider nào tới TaskView/JumpProxy/DailyTask. Cache hot-update `gx_game_hotupdate` là blob `NHPK` mã hóa/nén, `gamecaches` chỉ là cache asset, không chứa entry gọi được; `CocosJavascriptJavaBridge.evalString`/`CocosHelper.runOnGameThread` là bridge cùng process, chưa có cách gọi an toàn từ AutoDock (Frida từng làm game crash/restart, LLDB chưa có đường invoke dùng được). `IGameStateReader` live vẫn `Unsupported`, không có transport/claim.
+- Kết luận: chưa thể làm nút hoạt động hợp quy ngay. Cách duy nhất đã biết để mở panel là chạm vào icon HUD hoặc instrumentation trong process; chạm tọa độ/khớp mẫu/chụp màn hình/UI-tree bị AGENTS và 01/02/07 cấm cho quest (ngoại lệ hiện chỉ có banner khởi động, popup account-conflict, chép tên catalog thủ công). Nếu làm nút bằng tọa độ sẽ vi phạm giới luật hiện hành; nếu làm nút giả/`Unsupported` thì không đáp ứng ý "ấn vào giao diện nhiệm vụ ngay". Cần đại lão quyết định: (A) giữ luật, chỉ thêm nút mở/đưa game lên trước hoặc nút disabled ghi rõ Unsupported; (B) cho phép ngoại lệ UI hẹp mới bằng văn bản để thêm service chạm 1 lần vào entry HUD đã quan sát, có xác nhận serial/game foreground và không đọc state/claim; (C) tiếp tục nghiên cứu instrumentation an toàn trong scope task 1001 (rủi ro cao, chưa xác minh).
+- Kiểm tra: chỉ đọc tài liệu/source và ADB read-only; không sửa source, không build/test, không gửi tap/claim/UI automation. Việc còn lại: chờ đại lão chốt phương án A/B/C.
+
+### Lượt 154 - Codex - 2026-12-29 - Rà cách gom gọn `.ecc`, `.kilo` và `doc`
+
+- Nền tảng: Codex. Mục tiêu: kiểm kê nhanh các kho ngữ cảnh/tài liệu và đề xuất bố cục gọn, tránh làm mất lịch sử hoặc lẫn bản worktree.
+- File đã đọc: `AGENTS.md`, `doc/AutoDock-HienTai/AI-Memory.md`, `doc/AutoDock-HienTai/README.md`, `doc/README.md`, cuối `doc/Agent-Handoff.md`, cuối `doc/AutoDock-HienTai/agent-bus.jsonl`, `.ecc/memory/project/contexts/mem_20261226_d70282d42f29429ea8d5.md`, `.kilo/agent-manager.json`, các `.gitignore` liên quan.
+- File sửa: chỉ append mục này vào `doc/Agent-Handoff.md` theo quy ước; không di chuyển/xóa nội dung.
+- Kết quả: `doc/README.md` đã làm mục lục ổn; `.ecc` hiện chỉ có một memory ngắn nhắc quy trình và trỏ về tài liệu chuẩn; `.kilo` đang giữ metadata worktree `goldenrod-band` với một bản checkout có tài liệu/source riêng, không nên gộp thủ công vào `doc` vì có thể đang là nhánh làm việc độc lập. `doc/Agent-Handoff.md` lớn (~281 KB) và `agent-bus.jsonl` là nhật ký append-only; nên giữ nguyên vai trò lịch sử, rút ngắn cách đọc bằng mục trạng thái hiện hành và chỉ xem phần mới.
+- Build/test: không chạy (nhiệm vụ kiểm kê tài liệu).
+- Việc còn lại: nếu triển khai gom gọn, cập nhật mục lục/trạng thái hiện hành trước; chỉ xử lý worktree `.kilo` sau khi đối chiếu git status/branch và xác nhận không còn thay đổi cần giữ.
+
+### Lượt 155 - Codex - 2026-12-29 - Tổng hợp lối vào `.ecc`, `.kilo` và `doc`
+
+- Nền tảng: Codex. Mục tiêu: gom cách đọc tài liệu thành một nguồn chuẩn, phân biệt memory/history/tool state và giảm nạp trùng.
+- File đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/README.md`, `doc/AutoDock-HienTai/README.md`, `doc/AutoDock-HienTai/AI-Memory.md`, phần cuối `doc/Agent-Handoff.md`, phần cuối `doc/AutoDock-HienTai/agent-bus.jsonl`, `.ecc/memory/project/contexts/mem_20261226_d70282d42f29429ea8d5.md`, `.kilo/agent-manager.json`, cùng trạng thái Git của checkout chính và `.kilo/worktrees/goldenrod-band`.
+- File sửa: `doc/README.md` (mục lục/đường đọc), `doc/AutoDock-HienTai/README.md` (trạng thái và việc task 1001 đang chờ quyết định), `doc/AutoDock-HienTai/AI-Memory.md` (bản nhớ/ma trận nguồn), memory `.ecc` (chỉ dẫn ngắn trỏ về doc); append bus và mục này vào handoff.
+- Kết quả: `doc` là nguồn chuẩn; `.ecc` chỉ giữ memory bền có liên kết; `.kilo` giữ metadata phiên/worktree do Kilo quản lý. Không nhập/xóa worktree. Worktree `goldenrod-band` đang sạch, là nhánh riêng; checkout chính có thay đổi source có sẵn và được giữ nguyên.
+- Kiểm tra: rà link nội bộ trong các mục lục mới và parse JSON của dòng bus cuối; không chạy build/test vì chỉ đổi tài liệu.
+- Việc còn lại: lựa chọn mở TaskView/nội dung task 1001 còn chờ đại lão như handoff trước ghi nhận; không tự quyết. Cập nhật ngày đối chiếu trạng thái sau khi có lần xác minh code tiếp theo.
+
+### Lượt 156 - Codex - 2026-12-29 - Dọn file rác đã xác minh
+
+- Nền tảng: Codex. Mục tiêu: tìm và xóa file rác trong phạm vi `.ecc`, `.kilo`, `doc` và workspace liên quan.
+- File đọc/kiểm tra: `debug.log`, `.gitignore`, `doc/README.md`, `doc/AutoDock-HienTai/README.md`, các tham chiếu `EmulatorStartupQueue`, danh sách file `.ecc/.kilo/doc`, `.kilo/agent-manager.json`, trạng thái Git checkout chính và worktree `goldenrod-band`.
+- File xóa: `debug.log` tại root checkout chính; nội dung chỉ là lỗi Crashpad cũ, không có code/tài liệu tham chiếu.
+- Đã giữ: hai PNG vì có nội dung ảnh giao diện/game; tài liệu doc vì có tham chiếu từ mục lục/code/handoff; `.ecc` vì là memory duy nhất; `.kilo` và worktree `goldenrod-band` vì metadata ghi activeTarget và worktree riêng.
+- Kiểm tra: xác nhận `debug.log` không còn; không đụng source, ảnh hay worktree. Build/test không chạy vì chỉ dọn file log.
+- Việc còn lại: chưa thấy file rác chắc chắn khác trong các vị trí đã rà; giữ nguyên file có nội dung/nguồn gốc không rõ.
+
+### Lượt 157 - Codex - 2026-12-29 - Xóa `.kilo` theo yêu cầu
+
+- Nền tảng: Codex. Mục tiêu: xóa thư mục Kilo Code trong workspace vì đại lão xác nhận không dùng Kilo Code.
+- File/đường dẫn đã rà: `.kilo/agent-manager.json`, `.kilo/worktrees/goldenrod-band`, Git worktree list/status và branch `goldenrod-band`.
+- Đã làm: gỡ đăng ký worktree; xóa toàn bộ `C:\Users\Mia_9x\Desktop\auto\.kilo`; chạy `git worktree prune`. Lệnh xóa thông thường bị Windows từ chối `Access denied`; sau đó auto-review cho phép escalation đúng target workspace và xóa thành công.
+- Bảo toàn: nhánh Git `goldenrod-band` còn trong repo để giữ commit; không đụng worktree Kilo khác ở ngoài workspace.
+- Kiểm tra: xác nhận thư mục `.kilo` không còn, worktree list không còn đường dẫn `.kilo/worktrees/goldenrod-band`, branch vẫn tồn tại. Không chạy build/test.
+- Việc còn lại: không có trong phạm vi này.
+
+### Lượt 158 - Codex - 2026-12-29 - Đọc source và cập nhật ghi chú dự án
+
+- Nền tảng: Codex. Mục tiêu: rà code hiện hành dưới `src/AutoDock` rồi cập nhật ghi chú trong `doc` cho khớp.
+- File đọc: `AGENTS.md`, `src/AutoDock/AGENTS.md`, tài liệu `doc/AutoDock-HienTai` liên quan, các source về ADB/provider, device persistence, runtime routing, activity UI và DailyQuest; handoff và bus gần nhất.
+- File sửa: `doc/AutoDock-HienTai/README.md`, `doc/AutoDock-HienTai/AI-Memory.md`, append mục này vào handoff và một dòng info vào bus. Source đang sửa dở trước đó được giữ nguyên.
+- Kết quả đối chiếu: JSON schema 2; một ADB chính, phân loại provider theo thiết bị và lifecycle routing theo provider; auto tổng khởi tạo OFF, auto không đồng nghĩa quest thực thi; activity quest lưu cấu hình, còn queue/planner/protobuf chưa nối runtime UI; `EmulatorStartupQueue` không có production callsite.
+- Build/test: không chạy (nhiệm vụ đọc code/cập nhật tài liệu).
+- Việc còn lại: source hiện có thay đổi chưa commit; cần tiếp tục đối chiếu tài liệu chi tiết nếu thay đổi các capability tương ứng.

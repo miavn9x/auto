@@ -39,10 +39,34 @@ public sealed class LdPlayerInstanceService
     public async Task<IReadOnlyDictionary<string, string[]>> ReadInstanceMappingsAsync(
         CancellationToken cancellationToken = default)
     {
-        var serialToNames = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         if (consolePath is null) return new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-
         var names = await ListInstanceNamesAsync(cancellationToken);
+        return await ReadMappingsForNamesAsync(names, cancellationToken);
+    }
+
+    internal async Task<IReadOnlyDictionary<string, string[]>> ReadRunningInstanceMappingsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (consolePath is null) return new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        string[] names;
+        try
+        {
+            names = await ListRunningInstanceNamesAsync(cancellationToken);
+        }
+        catch (IOException)
+        {
+            // Older ldconsole builds may not support runninglist; fall back to all
+            // configured instances so discovery remains usable.
+            names = await ListInstanceNamesAsync(cancellationToken);
+        }
+        return await ReadMappingsForNamesAsync(names, cancellationToken);
+    }
+
+    private async Task<IReadOnlyDictionary<string, string[]>> ReadMappingsForNamesAsync(
+        IEnumerable<string> names,
+        CancellationToken cancellationToken)
+    {
+        var serialToNames = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in names)
         {
             var serial = await ReadSerialAsync(name, cancellationToken);
@@ -176,12 +200,25 @@ public sealed class LdPlayerInstanceService
         if (result.ExitCode != 0)
             throw new IOException(FormatCommandError("Không liệt kê được instance LDPlayer", result));
 
-        return result.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+        return ParseInstanceNames(result.Output);
+    }
+
+    private async Task<string[]> ListRunningInstanceNamesAsync(CancellationToken cancellationToken)
+    {
+        if (consolePath is null) return [];
+        var result = await RunConsoleAsync(["runninglist"], cancellationToken);
+        if (result.ExitCode != 0)
+            throw new IOException(FormatCommandError("Không liệt kê được instance LDPlayer đang chạy", result));
+
+        return ParseInstanceNames(result.Output);
+    }
+
+    private static string[] ParseInstanceNames(string output) =>
+        output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && !line.Contains("failed", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-    }
 
     private async Task<string?> ReadSerialAsync(string instanceName, CancellationToken cancellationToken)
     {

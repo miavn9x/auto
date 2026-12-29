@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using Microsoft.Win32;
 using AutoDock.EmulatorControl.Models;
+using AutoDock.GameConnection.Services;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("AutoDock.Tests")]
 
@@ -13,18 +14,24 @@ public sealed class BlueStacksInstanceService
 {
     private readonly string playerPath;
     private readonly string configPath;
+    private readonly string? adbPath;
     private readonly Func<CancellationToken, Task<AdbProbeResult>> readAdbStatesAsync;
     private readonly Func<string, int[]> findRunningPlayerProcessIds;
     private readonly Func<int, CancellationToken, Task> terminatePlayerProcessAsync;
     private readonly TimeSpan stopConfirmationTimeout;
     private readonly TimeSpan stopPollInterval;
 
-    public BlueStacksInstanceService()
+    public BlueStacksInstanceService() : this(null)
+    {
+    }
+
+    public BlueStacksInstanceService(string? adbPath)
     {
         var installDirectory = ReadRegistryValue("InstallDir") ?? @"C:\Program Files\BlueStacks_nxt\";
         var dataDirectory = ReadRegistryValue("DataDir");
         playerPath = Path.Combine(installDirectory, "HD-Player.exe");
         configPath = FindConfigPath(dataDirectory, installDirectory);
+        this.adbPath = string.IsNullOrWhiteSpace(adbPath) ? null : adbPath;
         readAdbStatesAsync = ReadAdbStatesAsync;
         findRunningPlayerProcessIds = FindRunningPlayerProcessIds;
         terminatePlayerProcessAsync = TerminatePlayerProcessAsync;
@@ -43,6 +50,7 @@ public sealed class BlueStacksInstanceService
     {
         this.playerPath = playerPath;
         this.configPath = configPath;
+        this.adbPath = null;
         this.readAdbStatesAsync = readAdbStatesAsync;
         this.findRunningPlayerProcessIds = findRunningPlayerProcessIds;
         this.terminatePlayerProcessAsync = terminatePlayerProcessAsync;
@@ -210,15 +218,18 @@ public sealed class BlueStacksInstanceService
 
     private async Task<AdbProbeResult> ReadAdbStatesAsync(CancellationToken cancellationToken)
     {
-        var adbPath = Path.Combine(Path.GetDirectoryName(playerPath) ?? "", "HD-Adb.exe");
-        if (!File.Exists(adbPath))
-            return AdbProbeResult.Failed("Không tìm thấy HD-Adb.exe trong thư mục BlueStacks.");
+        // Probe through the single primary ADB chosen by AutoDock instead of launching
+        // BlueStacks' older HD-Adb client beside it; two client versions sharing port
+        // 5037 otherwise keep killing/restarting the server and drop devices.
+        var probeAdbPath = adbPath ?? Path.Combine(Path.GetDirectoryName(playerPath) ?? "", "HD-Adb.exe");
+        if (!File.Exists(probeAdbPath))
+            return AdbProbeResult.Failed("Không tìm thấy ADB để đọc trạng thái BlueStacks.");
 
         cancellationToken.ThrowIfCancellationRequested();
         Process? process = null;
         try
         {
-            var startInfo = new ProcessStartInfo(adbPath)
+            var startInfo = new ProcessStartInfo(probeAdbPath)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -263,12 +274,8 @@ public sealed class BlueStacksInstanceService
     internal static Dictionary<string, string> ParseAdbStates(string output)
     {
         var states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                     .Where(line => !line.StartsWith("List of devices", StringComparison.Ordinal)))
-        {
-            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length >= 2 && parts[0] != "*") states[parts[0]] = parts[1];
-        }
+        foreach (var connection in AdbDeviceService.ParseConnections(output))
+            states[connection.Serial] = connection.State;
         return states;
     }
 
