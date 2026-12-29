@@ -2415,3 +2415,10 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Trên serial `127.0.0.1:5665`, screenshot đầu là popup kết quả “Chúc Mừng Nhận”, nội dung “Chạm vào bất kỳ đâu để đóng”. Chạm nền trống để đóng popup (không chạm CTA “Chiêu Mộ x1”). Màn Chiêu Mộ sau đó hiện countdown free `20:34:03`, nút xanh `Tuyển Mộ x1` tiêu 1 ROTH, nút vàng `Tuyển Mộ x10` tiêu 10 ROTH; balance top 14. Đã xóa screenshot tạm local và trên thiết bị.
 - Không bấm lượt quay vì chưa đọc lại được tiến độ task1002 hiện tại; tránh tiêu thêm thẻ khi task có thể đã đủ. C# callback `_onBtnSingleRecruit()` tương ứng nút quay đơn x1, còn nút x10 không được gọi.
 - JDI helper nhúng đã sync ở Lượt 272 và `build.cmd verify` đạt 0 lỗi/2 cảnh báo; chưa live-confirm do process AutoDock PID37320 đang chạy bản cũ. Còn lại: đóng app, `build.cmd build`, sau đó chạy lại flow và đọc `freeReady`, `requiredTickets`, progress để kiểm chứng.
+
+### Lượt 274 - Codex - 2026-12-30 - Hoàn thiện flow popup kết quả task 1002 và khôi phục tài liệu
+
+- Nền tảng: Codex. Mục tiêu: bảo đảm mỗi popup kết quả task 1002 được xử lý theo tiến độ/thẻ, dừng đúng `2/2`, và tài liệu khớp code.
+- Rà `HeroRecruitmentTask1002Executor`: mode dùng thẻ tiếp tục qua CTA popup x1 khi progress còn thiếu và preflight đủ thẻ; đọc lại progress sau mỗi lượt; dừng khi đạt target, thiếu thẻ hoặc readback không xác nhận. Mode free-only không dùng CTA tiếp tục để tránh tiêu thẻ. `CocosTaskPanelOpener` chạm theo tọa độ CTA đã quan sát, scale theo `wm size`; bố cục khác chưa live-verified.
+- Tài liệu `AGENTS.md`, `src/AutoDock/AGENTS.md`, README, AI-Memory và FlowMap được khôi phục khỏi ký tự biến dạng rồi cập nhật lại phạm vi task 1002. Chỉ thay tài liệu trong lượt này; không sửa source.
+- Không chạy build/test/live draw trong lượt này; source trước đó đã qua `build.cmd verify` theo Lượt 272/273. Bản AutoDock dùng thật chưa được cập nhật/kiểm chứng sau thay đổi.
