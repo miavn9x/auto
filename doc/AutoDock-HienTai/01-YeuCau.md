@@ -22,7 +22,7 @@ Chỉ claim khi server state xác nhận đủ điều kiện, chưa nhận và 
 
 ## Phạm vi runtime được cho phép
 
-Theo chỉ dẫn trực tiếp ngày 2026-12-27, chỉ `com.thegioinuoc.vn` trên LDPlayer và daily task `1001` được nghiên cứu/can thiệp runtime (đọc/ghi dữ liệu hoặc instrumentation) để thử tự claim. Cấm bypass anti-cheat/anti-tamper, lấy credential/session token, đụng package khác hoặc mở rộng sang gameplay/task khác. Nếu không có invocation an toàn và readback server, capability vẫn `Unsupported`.
+Theo chỉ dẫn trực tiếp ngày 2026-12-27, `com.thegioinuoc.vn`/LDPlayer/task `1001` được nghiên cứu trong phạm vi hẹp; chỉ dẫn mới nhất ngày 2026-12-29 cho phép đúng task `1001` trên BlueStacks nữa. Source hiện có một one-shot C# + Cocos/JDI claim path, chỉ khi master, activity `Làm nhiệm vụ ngày` và child `login` đều ON; tắt điều kiện sẽ hủy attempt. Đây chưa đáp ứng yêu cầu authoritative snapshot/server readback. Cấm bypass anti-cheat/anti-tamper, lấy credential/session token, đụng package khác hoặc mở rộng sang gameplay/task khác. Không được báo claim thành công từ cờ client.
 
 Không dùng macro, ảnh/pixel matching, OCR, tọa độ hoặc accessibility/UI-tree để đọc trạng thái hoặc làm quest. Ngoại lệ popup sự kiện chỉ áp dụng cho banner khởi động, không mở rộng sang gameplay.
 

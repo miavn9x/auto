@@ -1,40 +1,27 @@
-﻿# 03 · Kế hoạch triển khai và cổng kiểm chứng
+# 03 · Kế hoạch và trạng thái thực hiện
 
-## Trạng thái mở đầu
+**Đối chiếu source:** 2026-12-29. Lịch sử build/test trong handoff chỉ là lịch sử; trạng thái capability bên dưới được xác định từ code và callsite.
 
-Thiết bị/giả lập, cấu hình activity và service lập kế hoạch quest đã có. OpenCode vừa thêm protobuf codec cùng LoginQuestPlanner thuần offline; task đó báo `build.cmd verify test` đạt 108/108. Chưa có game live reader/executor; `UnverifiedGameStateReader` vẫn trả `Unsupported`. Bundle Cocos 1.2.4 xác định flow static task 1001 nhưng chưa chứng minh live state, invocation an toàn hoặc server readback.
+## Đã có trong app
 
-## Gate 0 · Scope và bằng chứng
+- Danh sách giả lập ADB được lưu bằng JSON schema 2, giữ hồ sơ offline, aliases và thứ tự; master auto luôn OFF khi mở app.
+- Discovery dùng một ADB chính ổn định. BlueStacks đang chạy nhưng chưa xuất hiện trong ADB được nối từ cổng đọc trong `bluestacks.conf`. Identity/package probe có cache; deep runtime và ANR check được throttle.
+- Có lifecycle cho BlueStacks/LDPlayer, giám sát runtime/recovery khi master ON, cùng các tính năng banner/account-conflict theo setting hẹp.
+- Dispatcher chạy activity đã bật theo thứ tự hiển thị. Riêng `Làm nhiệm vụ ngày` có one-shot nhận thưởng login task 1001 khi cả master, activity và checkbox con `login` đều ON. Attempt bị hủy khi một điều kiện tắt hoặc dòng/app bị đóng/xóa.
+- Helper C# + Java JDI đã nối vào call path để mở TaskView/tab ngày, kiểm tra row/model task 1001, chỉ gọi handler ở state index 1 chưa claimed và đợi tối đa 30 giây tín hiệu client. Đã claimed/chưa đủ tiến độ thì bỏ qua; không retry.
 
-- Task runtime duy nhất được chỉ định: `1001`, package `com.thegioinuoc.vn`, LDPlayer.
-- Dùng static client facts làm giả thuyết định vị; không gọi chúng là public API hoặc live capability.
-- Không lấy credential/session token, bypass anti-cheat/anti-tamper, hoặc dùng screenshot/OCR/tọa độ/UI-tree/macro.
-- Nếu attach/invoke gây crash hoặc cần né bảo vệ, dừng và giữ `Unsupported`.
+## Còn thiếu
 
-**Đạt:** có đường đọc/invoke trong scope không vượt ranh giới và có server readback. Chưa đạt thì không nối executor.
+- Chưa có live `IGameStateReader`, authoritative task snapshot, session/period coordinator, claim journal hoặc server readback độc lập.
+- `rewardClaimed=true`/state index 2 là tín hiệu client. Thiếu tín hiệu trong thời hạn trả `Unknown`; không được báo server đã ghi nhận.
+- Activity khác và task khác chưa có reader/executor; lựa chọn UI chỉ lưu cấu hình. State machine, queue, planner và protobuf codec chưa nối vào runtime quest.
 
-## Gate 1 · Snapshot task 1001
+## Cổng tiếp theo
 
-Xác minh authoritative presence, progress/target, claim state và reset period. Gắn đúng phiên/nhân vật bằng metadata không nhạy cảm; thử stale/reconnect/version mismatch. Client cache hoặc lần thấy task trong UI không đủ.
+1. Chỉ mở rộng task 1001 nếu tìm được snapshot authoritative và server readback trong phạm vi đã cho phép; nếu chưa có, giữ giới hạn hiện tại.
+2. Không mở rộng package, task hoặc gameplay dựa trên static map hay hành vi client.
+3. Trước khi sửa, trace call path và cập nhật test phù hợp; khi người dùng yêu cầu kiểm chứng, dùng `build.cmd verify test` để không chạm bản đang dùng.
 
-**Đạt:** snapshot ổn định, cùng kỳ và đối chiếu được thay đổi theo server. Không quét UI để thay nguồn state.
+## Ranh giới
 
-## Gate 2 · Claim thử có đối soát
-
-Chỉ khi Gate 1 đạt và server xác nhận task đủ điều kiện/chưa claim: gửi tối đa một request task 1001. Phân biệt transport ACK với kết quả; response chỉ có activity hoặc mơ hồ thì đọc lại task state. Mất response thành `UnknownOutcome`; không retry trước khi đối soát.
-
-**Đạt:** lưu pre-state, request correlation, server result và readback; không suy thành công từ client flag.
-
-## Gate 3 · Tích hợp sản phẩm
-
-Sau khi hai gate đạt mới thiết kế adapter `GameConnection`, session coordinator, journal và UI status. UI phải hiển thị source/time/reason, giữ `Unsupported` khi adapter không khả dụng, không coi checkbox là lệnh chạy.
-
-## Gate 4 · Mở rộng
-
-Task 1002–1017 và mục không có task ID chưa được mở runtime theo suy luận từ static map. Cần chỉ dẫn scope riêng hoặc hợp đồng được hỗ trợ, cùng policy phí/đối soát từng task.
-
-## Kiểm tra dự án
-
-- Khi cần xác minh code, `build.cmd verify` build vào `bin/build-test/`; chỉ chạy test khi được yêu cầu hoặc cần thiết cho thay đổi.
-- Bản dùng thật `bin/AutoDock.exe`; không ghi đè khi app đang mở.
-- Build/test pass, fixture, bundle static và cờ client không chứng minh live capability.
+Không dùng macro, tọa độ, screenshot/OCR/pixel matching hoặc accessibility/UI-tree để đọc/điều khiển quest. Không bypass anti-cheat/anti-tamper hoặc trích xuất credential/session token. Không coi checkbox, progress hoàn tất hoặc callback client là bằng chứng server đã nhận thưởng.

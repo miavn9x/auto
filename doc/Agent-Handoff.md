@@ -2141,3 +2141,20 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Ghi chú dữ liệu: `%LOCALAPPDATA%\AutoDock\device-research.json` lúc kiểm tra vẫn lưu `EnabledDailyQuestIds=["login"]` cho Pie64_1 và Pie64_11 từ cấu hình trước; đây là lý do claim có thể chạy ngay khi bật công tắc tổng dù không mở lại cấu hình. App vẫn giữ cấu hình con theo quy định, công tắc tổng mặc định OFF khi mở app; muốn không chạy thì bỏ tick checkbox login cho từng giả lập.
 - Kiểm chứng: `build.cmd verify test` trong `bin/build-test`: 0 warning, 0 error; 130/130 test pass. Đã chạy `cmd /c "build.cmd test"` cập nhật bản thật `bin/AutoDock.exe` (0 warning, 0 error; 130/130 pass) và mở lại app PID 26180 lúc 20:31; chưa chạy live thao tác tick/bỏ tick trên giả lập.
 - Việc còn lại: đại lão kiểm tra trên app mới: bật công tắc tổng khi checkbox login tắt phải không chạy/không hiện log; bật checkbox login mới chạy; bỏ tick giữa chừng phải hủy và xóa log "Nhiệm vụ Đăng nhập:".
+
+### Lượt 237 - Codex - 2026-12-29 - Đọc tổng quan code AutoDock
+
+- Nền tảng: Codex. Mục tiêu: đọc và nắm cấu trúc cùng call path chính của source hiện hành theo yêu cầu trực tiếp.
+- Đã đọc: AGENTS.md, src/AutoDock/AGENTS.md, doc/AutoDock-HienTai/AI-Memory.md, doc/AutoDock-HienTai/README.md, các mục handoff/bus mới nhất; rà danh sách source và đọc Program.cs, MainForm.cs, MainForm.DeviceRuntime.cs, MainForm.ActivityPanel.cs, DeviceOperationCoordinator.cs, cùng khai báo chính trong ADB, persistence, DeviceResearch, CocosTaskPanelOpener và DailyQuest.
+- Kết quả: xác nhận entry point WinForms; MainForm điều phối discovery/auto; cấu hình thiết bị qua DeviceResearch JSON; hoạt động ADB/game được tuần tự theo serial; daily claim chỉ là luồng hẹp task 1001, có gate checkbox/cancel, chưa có reader/executor quest tổng quát hoặc server readback.
+- Build/test: chưa chạy (nhiệm vụ chỉ đọc).
+- Việc còn lại: nếu cần đọc sâu, chỉ rõ module hoặc luồng muốn phân tích tiếp.
+
+### Lượt 238 - Codex - 2026-12-29 - Đồng bộ tài liệu với source AutoDock hiện hành
+
+- Nền tảng: Codex. Mục tiêu: đọc call path/source hiện hành và cập nhật tài liệu trong `doc` cùng `.agents` theo code.
+- Đã rà: `src/AutoDock` tree; `MainForm`/runtime/activity, ADB discovery, BlueStacks auto-connect, coordinator, Cocos task opener, device store/service, DailyQuest models/services; đọc trạng thái/tài liệu chuẩn và các code map. `.agents` ban đầu rỗng; đã tạo `.agents/AutoDock-Code-Status.md` để định tuyến trạng thái hiện hành. Thư mục `.agents` bị `.git/info/exclude` bỏ qua nên file local không xuất hiện trong `git status`.
+- Đã sửa: `doc/AutoDock-HienTai/{01-YeuCau,02-KienTruc,03-KeHoach,07-NghienCuu-KyThuat-Memory-RE,AI-Memory,NhiemVuNgay-FlowMap,README}.md`, `doc/CODEMAPS/{ARCHITECTURE,FILES,INDEX,MODULES}.md`, `src/AutoDock/AGENTS.md`.
+- Kết quả chính: sửa timer 5s → 15s; ghi runtime 90s/ANR 5 phút, auto-connect BlueStacks, schema 2, login child gate/cancellation và one-shot task 1001; phân biệt callback client với server readback; đánh dấu planner/state machine/queue chưa nối live. Xác nhận code hiện serialize `ExcludedKeys` trong schema 2, khác mô tả session-only cũ; không sửa source trong nhiệm vụ này. Giữ nguyên các handoff lịch sử.
+- Kiểm tra: `git diff --check` sạch sau khi bỏ trailing whitespace ở entry handoff do lượt trước; không chạy build/test vì chỉ sửa tài liệu.
+- Việc còn lại: nếu đại lão muốn quy tắc `ExcludedKeys` chỉ sống trong phiên, cần một nhiệm vụ sửa source riêng; hiện tài liệu phản ánh đúng hành vi code.

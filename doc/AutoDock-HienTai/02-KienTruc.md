@@ -1,66 +1,60 @@
-﻿# 02 · Kiến trúc và ranh giới tích hợp
+# 02 · Kiến trúc và call path hiện hành
 
-## Luồng đích
+**Đối chiếu source:** 2026-12-29. Đây là mô tả code đang có; ý tưởng tương lai nằm trong `03-KeHoach.md`.
 
-```text
-ADB discovery/lifecycle -> device identity
-                         -> trusted game session + period
-                         -> supported snapshot reader
-                         -> validator/state machine -> UI
-                         -> policy + semantic executor -> server readback
-```
-
-Luồng quest chỉ hoạt động khi connector cung cấp nguồn và invocation đã xác minh. ADB hiện chỉ discovery/transport/lifecycle; không tự đọc state Cocos hoặc thay giao thức nghiệp vụ.
-
-## Cấu trúc source
+## Các module
 
 ```text
-src/AutoDock/<Module>/
-  DeviceResearch/   hồ sơ giả lập và JSON persistence
-  EmulatorControl/  lifecycle BlueStacks/LDPlayer
-  GameConnection/  ADB, device operation coordinator, reader contracts
-  DailyQuest/      quest models, static catalogs, validation/planning
-  DesktopUI/       WinForms UI và activity settings
+DesktopUI (WinForms, một project)
+  ├─ DeviceResearch: hồ sơ giả lập, ghép discovery và JSON persistence
+  ├─ EmulatorControl: nhận diện/lifecycle BlueStacks và LDPlayer
+  ├─ GameConnection: ADB, runtime monitor, điều phối theo serial,
+  │                  recovery, banner/account-conflict và task 1001 giới hạn
+  └─ DailyQuest: catalog/cấu hình, model, codec, planner và state machine
 ```
 
-Một WinForms project: `src/AutoDock/AutoDock.csproj`; test project: `tests/AutoDock.Tests/AutoDock.Tests.csproj`; output build dưới `bin/`.
+Entry point là `DesktopUI/Program.cs`; `MainForm` cùng các partial điều phối service và UI. Chỉ có `src/AutoDock/AutoDock.csproj` cho ứng dụng; test ở `tests/AutoDock.Tests`.
 
-## Contract cần có cho connector
+## Khởi động và discovery
 
-Reader phải nhận device/session/period tường minh và trả status, snapshot atomic, source identity, observed/server time, sequence/version và reason. Dữ liệu thiếu/cũ không được chuyển thành `Tracking`.
+1. `Program.Main` tạo `MainForm`. Constructor nạp hồ sơ từ `%LOCALAPPDATA%\AutoDock\device-research.json`; `AutoRequested` luôn đặt OFF khi mở app, còn các cấu hình activity/quest con được giữ.
+2. Khi form hiện, `RefreshDevicesAsync` chạy ngay rồi timer lặp mỗi 15 giây. Một cờ ngăn scan chồng lấn.
+3. `BlueStacksInstanceService.EnsureRunningInstancesConnectedAsync` đọc `bluestacks.conf`, lấy các instance đang chạy nhưng thiếu ADB connection rồi gọi `adb connect 127.0.0.1:<port>`. Tối đa 2 connect song song, timeout 4 giây và cooldown 60 giây cho cổng lỗi.
+4. `AdbDeviceService.DiscoverAsync` dùng duy nhất ADB đã chọn bởi `AdbExecutableLocator`; nhóm alias theo endpoint, probe Android ID/boot serial/package, cache kết quả khoảng 30 phút có jitter và giới hạn 2 probe đồng thời. Khi probe lỗi có thể dùng identity/package cache cũ để không làm rớt dòng thiết bị. Endpoint trùng identity được tách riêng.
+5. `DeviceResearchService` ghép observation với hồ sơ, giữ thiết bị offline và thứ tự. Store hiện dùng schema 2, đọc/migrate schema 1 và legacy `emulators.json`; ghi file tạm, flush rồi replace.
 
-Executor nhận action ID/claim key đã xác minh, không nhận tọa độ hoặc shell command từ dữ liệu ngoài. Kết quả cần correlation và đường readback. Client 1.2.4 có `DrawDailyTaskRewardResponse{activity}`; chưa chứng minh đây là receipt riêng của task 1001, vì vậy phải reload/đối chiếu authoritative state trước khi báo claim.
+## Công tắc tổng và runtime
 
-## Tuần tự hóa và dừng
+- Checkbox mỗi dòng map tới `DeviceRow.Selected`/`Profile.AutoRequested`, nhưng luôn được reset OFF khi app mở. Tắt master hủy claim login/account-conflict đang chờ, xóa log login liên quan và giữ cấu hình con.
+- Khi OFF, discovery vẫn cập nhật thiết bị nhưng không kiểm tra sâu process/activity/ANR. Khi ON, runtime check bị giới hạn khoảng 90 giây/lần, ANR tối đa 5 phút/lần; thao tác ADB/game cùng serial đi qua `DeviceOperationCoordinator`.
+- Thiết bị OFFLINE có thể được start theo provider nếu master được bật và người dùng chưa đặt ý định dừng. Lifecycle BlueStacks/LDPlayer tách khỏi quest.
+- Nút thu nhỏ đưa app xuống khay và giữ timer; nút X thoát hẳn.
 
-- `DeviceOperationCoordinator` đã được UI dùng: cùng serial hoặc stable device key chạy tuần tự; thiết bị khác có thể song song.
-- Quest execution cần session coordination theo `(server, character, session generation, period)`; hiện chưa có coordinator này.
-- `DailyQuestExecutionQueue` chỉ lập thứ tự quest đã chọn/chưa done; không gọi game. `EmulatorStartupQueue` có source/tests nhưng chưa có production callsite.
-- Tắt công tắc tổng phải dừng/hủy việc đang chờ; không khôi phục ON khi mở app. Không báo `Running` chỉ từ checkbox.
+## Call path activity đăng nhập 1001
 
-## Capability hiện có trong code
+```text
+master ON + activity "Làm nhiệm vụ ngày" ON + child "login" ON
+  -> MainForm.DeviceRuntime.DispatchEnabledActivitiesAsync
+  -> DeviceOperationCoordinator (queue theo serial)
+  -> MainForm.ActivityPanel.ClaimLoginTask1001ForActivityAsync
+  -> CocosTaskPanelOpener.ClaimLoginTask1001Async
+  -> JDI helper nhúng gọi Cocos JavaScript trên game thread
+  -> mở TaskView/tab ngày, tìm row/model 1001
+  -> skip nếu claimed/chưa đủ tiến độ; chỉ gọi handler một lần ở state index 1
+  -> chờ tối đa 30 giây tín hiệu client rewardClaimed=true
+```
 
-- `DeviceResearchStore` lưu danh sách thiết bị bằng JSON; adapter BlueStacks/LDPlayer resolve instance trước lifecycle.
-- UI có 18 lựa chọn `Làm nhiệm vụ ngày`, thứ tự queue và setting lượt Chiêu Mộ; chúng chưa điều khiển game.
-- `IGameStateReader`: `UnverifiedGameStateReader` trả `Unsupported`; `OfflineGameStateReader` đọc JSON fixture.
-- `QuestStateMachine` phân loại snapshot đầu vào; `DailyQuestPresenceTracker` giữ presence trong RAM của app; `HeroRecruitmentPlanner` tính số lượt từ report/tài nguyên do caller truyền. Chưa service nào lấy các giá trị ấy từ game live.
-- `DailyTaskProtocolMessages` và `DailyTaskProtocolCodec` encode/decode protobuf client 1.2.4; `DailyQuestProtocolContract` giữ tên message/field, `DailyQuestFlowCatalog` giữ map tĩnh. Không lớp nào mở socket/gửi network hoặc gọi game.
-- `LoginQuestPlanner` lập kế hoạch task 1001 từ `QuestReport`/presence; không gửi action. Chưa có live reader, session coordinator, gameplay executor, claim journal hoặc server receipt adapter.
+Nếu thiết bị chưa online, cấu hình vẫn được giữ và dispatch ở discovery online sau đó. Tắt master, activity, lựa chọn login, xóa dòng hoặc đóng app sẽ hủy lần chờ; kết quả/lỗi chỉ được log nếu các công tắc còn bật. Task đã nhận được bỏ qua; task chưa đủ tiến độ không gọi handler. `progress == targetProgress` không chứng minh đã nhận. Tín hiệu client không phải server readback; chưa có server receipt/readback độc lập, nên không tuyên bố `Claimed`. Không retry.
 
-## Ranh giới
+Đây là ngoại lệ hẹp cho `com.thegioinuoc.vn`, task `1001` trên LDPlayer và BlueStacks theo chỉ dẫn trực tiếp ngày 2026-12-29. Các activity khác, task khác và đọc tiến độ quest live chưa có executor/reader, giữ `Unsupported`.
 
-APK/client 1.2.4 đã khảo sát cho thấy message Cocos nội bộ và route `TaskView`, nhưng chưa thấy public quest IPC/API đã xác minh. Theo chỉ dẫn 2026-12-27, chỉ `com.thegioinuoc.vn`/LDPlayer/task `1001` được thử runtime read/write/instrumentation. Cấm bypass anti-cheat/anti-tamper và trích xuất credential/session token; cần server readback. Task khác chưa được mở rộng scope.
+## Code có nhưng chưa nằm trong call path sản phẩm
 
-Không dùng macro, tọa độ, ảnh/OCR/pixel hoặc accessibility/UI-tree cho quest. Không biến route private thành API. Nếu attach/invoke gây crash hoặc đòi né bảo vệ, dừng.
+- `IGameStateReader`: reader mặc định trả `Unsupported`; JSON reader dùng offline.
+- `QuestStateMachine`, `DailyQuestExecutionQueue`, `DailyQuestPresenceTracker`, `LoginQuestPlanner`, `HeroRecruitmentPlanner` và protobuf codec là model/logic thuần hoặc offline, chưa nối vào reader/executor quest live.
+- `EmulatorStartupQueue` có source/test nhưng chưa có production callsite.
+- `ActivityConfigurationPanel` và `DesktopUI.Models.GameRecoveryState` còn trong source nhưng không phải implementation đang được `MainForm` sử dụng; UI cấu hình được dựng trong `MainForm.ActivityPanel.cs`, recovery state hiện là lớp lồng trong `MainForm.DeviceRuntime.cs`.
 
-## UI và tác vụ khác
+## Ranh giới và xác nhận
 
-- Banner sự kiện: setting riêng, mặc định tắt; chỉ áp dụng banner khởi động đã được người dùng cho phép, không dùng cho quest.
-- Popup tài khoản đăng nhập ở thiết bị khác: setting restart theo delay, mặc định tắt; kiểm tra lại trạng thái trước action.
-- Gear activity mở cấu hình; checkbox quest chỉ lưu lựa chọn.
-
-## Việc kỹ thuật gần nhất
-
-1. Với task 1001, xác minh snapshot authoritative và invocation an toàn, có identity/readback.
-2. Nếu không đạt, giữ live quest `Unsupported`, chỉ làm rõ UI/log.
-3. Không mở rộng task khác chỉ từ map static.
+Không dùng macro, tọa độ, ảnh/OCR/pixel matching hay accessibility/UI-tree để suy ra tiến độ hoặc thực hiện quest. Không bypass anti-cheat, trích xuất credential/session token, target package/game khác hoặc mở rộng task 1001. Không biến cấu hình checkbox thành bằng chứng hành động đã thành công. Khi code và tài liệu lệch nhau, trace callsite hiện hành trước khi kết luận.
