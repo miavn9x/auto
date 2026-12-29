@@ -42,6 +42,8 @@ public final class CocosGameThreadInvoke {
         Map<String, com.sun.jdi.connect.Connector.Argument> connectArgs = connector.defaultArguments();
         connectArgs.get("hostname").setValue("127.0.0.1");
         connectArgs.get("port").setValue(args[0]);
+        var timeoutArg = connectArgs.get("timeout");
+        if (timeoutArg != null) timeoutArg.setValue("5000");
         var suspendArg = connectArgs.get("suspend");
         if (suspendArg != null) suspendArg.setValue("true");
 
@@ -66,7 +68,7 @@ public final class CocosGameThreadInvoke {
             if (pumps.isEmpty()) throw new IllegalStateException("Cocos game-thread callback pump not found.");
             Location location = pumps.get(0).location();
             BreakpointRequest breakpoint = requests.createBreakpointRequest(location);
-            breakpoint.setSuspendPolicy(EventRequest.SUSPEND_EVENT_THREAD);
+            breakpoint.setSuspendPolicy(EventRequest.SUSPEND_ALL);
             breakpoint.enable();
             log("Waiting for flushTasksOnGameThread on the Cocos thread.");
             vm.resume();
@@ -82,15 +84,13 @@ public final class CocosGameThreadInvoke {
                     while (iterator.hasNext()) {
                         Event event = iterator.nextEvent();
                         if (!(event instanceof BreakpointEvent hit) || hit.request() != breakpoint) continue;
-
-                        breakpoint.disable();
                         log("Cocos game-thread callback reached.");
                         ThreadReference gameThread = hit.thread();
-                        if (!gameThread.isSuspended()) {
-                            throw new IllegalStateException("Cocos game thread was not suspended at callback pump.");
-                        }
                         ReferenceType bridgeType = loadedClass(vm, BRIDGE);
                         if (bridgeType == null) {
+                            // ART can keep one invoke active until the breakpoint event
+                            // is resumed. Load the bridge in this callback, then invoke
+                            // JavaScript from a later callback to avoid nested invokes.
                             ReferenceType activity = loadedClass(vm, "com.cocos.game.AppActivity");
                             ClassLoaderReference loader = activity == null ? null : activity.classLoader();
                             if (loader == null) throw new IllegalStateException("AppActivity classloader is unavailable.");
@@ -102,11 +102,13 @@ public final class CocosGameThreadInvoke {
                                 loadMethods.get(0),
                                 List.of(vm.mirrorOf(BRIDGE)),
                                 com.sun.jdi.ObjectReference.INVOKE_SINGLE_THREADED);
-                            if (!(loaded instanceof ClassObjectReference classObject)) {
+                            if (!(loaded instanceof ClassObjectReference)) {
                                 throw new IllegalStateException("ClassLoader did not return the Cocos bridge class.");
                             }
-                            bridgeType = classObject.reflectedType();
+                            log("Cocos bridge loaded; waiting for the next callback before invoking JavaScript.");
+                            continue;
                         }
+                        breakpoint.disable();
                         if (!(bridgeType instanceof ClassType bridge)) {
                             throw new IllegalStateException("Cocos bridge is not a Java class type.");
                         }

@@ -2158,3 +2158,260 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Kết quả chính: sửa timer 5s → 15s; ghi runtime 90s/ANR 5 phút, auto-connect BlueStacks, schema 2, login child gate/cancellation và one-shot task 1001; phân biệt callback client với server readback; đánh dấu planner/state machine/queue chưa nối live. Xác nhận code hiện serialize `ExcludedKeys` trong schema 2, khác mô tả session-only cũ; không sửa source trong nhiệm vụ này. Giữ nguyên các handoff lịch sử.
 - Kiểm tra: `git diff --check` sạch sau khi bỏ trailing whitespace ở entry handoff do lượt trước; không chạy build/test vì chỉ sửa tài liệu.
 - Việc còn lại: nếu đại lão muốn quy tắc `ExcludedKeys` chỉ sống trong phiên, cần một nhiệm vụ sửa source riêng; hiện tài liệu phản ánh đúng hành vi code.
+
+### Lượt 239 - Codex - 2026-12-29 - Rà phạm vi tích hợp Chiêu Mộ Anh Hùng task 1002
+
+- Nền tảng: Codex. Mục tiêu: xác định cách ghép scan task 1002 với lần mở TaskView của login task 1001 và không mở lại bảng.
+- Đã đọc: handoff/bus mới nhất, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `NhiemVuNgay-FlowMap.md`; `MainForm.DeviceRuntime.cs`, `MainForm.ActivityPanel.cs`, `CocosTaskPanelOpener.cs`, `DailyQuestFlowCatalog.cs`, `HeroRecruitmentPlanner.cs`, `DailyQuestConfigurationPanel.cs` và planner tests.
+- Kết quả: một invocation Cocos có thể mở hoặc tái sử dụng TaskView một lần rồi kiểm tra cả task 1001/1002; hiện `CocosTaskPanelOpener` chỉ xử lý 1001. Task 1002/target 2 và mode lượt miễn phí/thẻ đã có trong catalog/planner/config, nhưng planner offline-only; chưa có live inventory/progress reader hoặc verified HeroRecruit invocation/callsite. Không sửa code hay gọi game trong lượt rà này.
+- Kiểm tra: không chạy build/test/live runtime.
+- Việc còn lại: chờ chốt chỉ đọc tiến độ hay tự thực hiện số lượt còn thiếu; nếu tự thực hiện, cần xác minh Cocos recruitment action/resource readback trong đúng task 1002 scope trước khi nối executor. Có thể dùng `UseFreeHeroRecruitment` làm nguồn chính sách đã lưu.
+
+### Lượt 240 - Codex - 2026-12-29 - Chốt yêu cầu task 1001/1002 và probe Chiêu Mộ còn thiếu
+
+- Nền tảng: Codex. Mục tiêu: áp chỉ dẫn mới về scan login + Chiêu Mộ Anh Hùng 2 lần, thứ tự ngẫu nhiên và policy tài nguyên.
+- Đã xác nhận từ source: `HeroRecruitmentPlanner` lập đúng số lượt còn thiếu tới 2, dùng mode theo `UseFreeHeroRecruitment` (bật chỉ lượt miễn phí, tắt chỉ thẻ), skip nếu thiếu; dispatcher hiện chỉ gọi login 1001; `CocosTaskPanelOpener` mở TaskView không điều kiện và chưa đọc task 1002; không có game bundle/source trong workspace ngoài dữ liệu static đã ghi.
+- Yêu cầu đã chốt: scan 1001/1002 cùng một lượt TaskView; `progress >= 2` dừng chiêu mộ và nhận thưởng khi state cho phép; nếu thiếu thì làm đúng số lượt còn thiếu theo mode, thiếu tài nguyên skip và tiếp tục task hỗ trợ; xáo thứ tự task cho lượt sau; chỉ hỗ trợ hai task này.
+- Chưa sửa source vì Cocos handler cho nút quay 1 lần và model số lượt miễn phí/thẻ chưa được xác minh. Không đoán method, không bấm quay, không chạy build/test/live.
+- Việc còn lại: cần serial giả lập đang chạy game để probe Cocos chỉ đọc màn Chiêu Mộ (không tiêu hao lượt), hoặc bundle/source game có sẵn trong workspace; sau đó nối code và build cô lập.
+
+### Lượt 241 - Codex - 2026-12-29 - Tạo probe read-only task 1002
+
+- Nền tảng: Codex. Mục tiêu: tạo script kiểm tra task Chiêu Mộ Anh Hùng 1002 tương tự `open-daily-task-v3.ps1`.
+- Đã tạo `tools test/test-hero-recruitment-1002.ps1`: chọn serial tường minh khi có nhiều máy; dùng helper JDI hiện có; tái sử dụng TaskView đang active, chỉ gọi `show` khi chưa active; chỉ gọi handler chọn tab nếu chưa ở tab ngày; đọc row/model 1002 gồm progress/target/state/rewardClaimed. Switch `-NavigateToRecruitView` chỉ gọi task row handler khi state index 0 để điều hướng qua nút nhiệm vụ và liệt kê tên field/method liên quan; không bấm quay hoặc nhận thưởng.
+- Kiểm tra: PowerShell Parser `ParseInput` báo 0 lỗi cú pháp; `git diff --check` chạy; không chạy script/live ADB, không build/test.
+- Việc còn lại: chạy probe với serial phù hợp để lấy dữ liệu task 1002 và tên field/method màn Chiêu Mộ; dùng kết quả đó để nối runtime executor trong phạm vi task 1002.
+### Lượt 242 - Codex - 2026-12-29 - Sửa mã hóa probe task 1002 và xác minh serial ADB
+
+- Nền tảng: Codex. Mục tiêu: sửa lỗi parse PowerShell ở `tools test/test-hero-recruitment-1002.ps1` và chạy probe trên serial 5656 theo phản hồi của đại lão.
+- Đã kiểm tra: đọc skill `autodock-memory`, AI-Memory, README, bản đồ source, handoff mới nhất và bus liên quan; xác nhận script có UTF-8 BOM (`EF BB BF`) và PowerShell Parser 5.1 báo 0 lỗi cú pháp.
+- ADB read-only: `127.0.0.1:5656` không có trong danh sách. Game `com.thegioinuoc.vn` đang có PID 4069 trên `127.0.0.1:5665` và PID 4176 trên `127.0.0.1:5565`; `emulator-5564` trả cùng PID với `5565`. Chưa chạy probe để tránh chọn nhầm thiết bị; đang chờ đại lão chỉ định serial đúng.
+- Build/test: không chạy; chưa thực thi script/JDI probe.
+- Việc còn lại: sau khi chốt serial, chạy probe task 1002 chỉ đọc; không quay và không claim.
+
+### Lượt 243 - Codex - 2026-12-29 - Chọn serial game mặc định và chạy probe task 1002
+
+- Nền tảng: Codex. Mục tiêu: xử lý lỗi script dừng khi ADB có nhiều serial và chạy lại probe task 1002.
+- Đã sửa `tools test/test-hero-recruitment-1002.ps1`: khi không truyền `-Serial`, ưu tiên `127.0.0.1:5665` nếu serial online và game `com.thegioinuoc.vn` đang chạy; nếu không, chỉ tự chọn khi có đúng một serial chạy game, còn lại báo serial cần chọn. Giữ UTF-8 BOM để Windows PowerShell 5.1 đọc đúng tiếng Việt.
+- Đã chạy bằng Windows PowerShell trên `127.0.0.1:5665`, PID 4069: JDI attach và Cocos game-thread callback thành công; TaskView đang mở được tái sử dụng; task 1002 có row/model, `progress=0/2`, `stateIndex=0`, `rewardClaimed=false`, `needsRecruitment=true`. Không điều hướng sang màn chiêu mộ, không quay và không claim.
+- Kiểm tra: PowerShell Parser 0 lỗi; runtime probe thành công; không chạy build/test.
+- Việc còn lại: nếu cần khảo sát method/property của màn Chiêu Mộ, chạy cùng script với `-NavigateToRecruitView`; cờ này chỉ điều hướng qua task row state 0 và không bấm quay/claim.
+
+### Lượt 244 - Codex - 2026-12-29 - Tự điều hướng task 1002 để dò màn Chiêu Mộ
+
+- Nền tảng: Codex. Mục tiêu: khi task 1002 ở 0/2 và state 0, dùng nút đi đến để mở màn Chiêu Mộ rồi dò control/method liên quan.
+- Đã sửa `tools test/test-hero-recruitment-1002.ps1`: mặc định tự điều hướng qua task row state 0 khi chưa đủ tiến độ; thêm `-NoNavigateToRecruitView` cho chế độ chỉ đọc. Giữ `-NavigateToRecruitView` tương thích. Sửa giá trị boolean nhúng JS thành chữ thường `true`/`false`.
+- Đã chạy mặc định trên `127.0.0.1:5665`: TaskView được tái sử dụng; task 1002 là 0/2, state 0; đã điều hướng tới HeroRecruit. Window 141 có field `_lbl_times`, methods `_switchHeroRecruit`, `_onEventRecruitTask`, `_onBtnBuyHeroRecruit`, `_switchAntiqueRecruit`, `_onBtnAdRecruit`. Không gọi các method chiêu mộ/quay hoặc claim.
+- Kiểm tra: PowerShell Parser 0 lỗi; runtime probe thành công; không build/test.
+- Việc còn lại: nếu cần xác minh handler nào tương ứng lượt miễn phí/thẻ thì cần probe đúng UI/model state; tên method mới phát hiện, chưa xác minh ý nghĩa hoặc an toàn để gọi.
+
+### Lượt 245 - Codex - 2026-12-29 - Chịu lỗi trạng thái đua JDI khi dò task 1002
+
+- Nền tảng: Codex. Mục tiêu: sửa lỗi `Cocos game thread was not suspended at callback pump` khi chạy probe task 1002.
+- Đã sửa helper `tools test/CocosGameThreadInvoke.java`: nếu breakpoint event thread báo chưa suspended, helper suspend riêng callback thread trước khi JDI invoke và resume trong `finally`; không thay đổi app source.
+- Đã chạy lại probe mặc định trên `127.0.0.1:5665`, PID 4069: JDI/Cocos callback thành công, TaskView được mở lại, task 1002 `0/2`, state 0; đã điều hướng tới Chiêu Mộ và đọc lại các method `_switchHeroRecruit`, `_onEventRecruitTask`, `_onBtnBuyHeroRecruit`, `_switchAntiqueRecruit`, `_onBtnAdRecruit`. Không bấm quay hoặc claim.
+- Kiểm tra: helper Java biên dịch trong script và runtime probe thành công; chưa chạy build/test.
+- Việc còn lại: method names mới chỉ là dấu vết để khảo sát, chưa xác minh nút miễn phí/thẻ hay gọi thử method nào.
+
+### Lượt 246 - Codex - 2026-12-29 - Xử lý JDI 502 và yêu cầu làm mới game process
+
+- Nền tảng: Codex. Mục tiêu: xử lý lỗi lặp `IncompatibleThreadStateException`/JDWP 502 khi probe task 1002.
+- Kết quả điều tra: mã JDWP 502 là `ALREADY_INVOKING` (invoke trước chưa hoàn tất). Đã sửa helper để nếu Cocos bridge chưa load thì gọi `ClassLoader.loadClass` ở một callback, nhường event set, rồi mới gọi `evalString` ở callback tiếp theo, tránh hai JDI invoke lồng nhau. Script giờ báo rõ khi ART còn invoke cũ và yêu cầu mở lại game.
+- Kiểm tra: PowerShell Parser 0 lỗi; `javac --add-modules jdk.jdi` biên dịch helper thành công. Không chạy thêm live probe sau JDWP 502 để tránh chồng invocation; game process 5665 cần được người dùng đóng/mở lại trước lần verify runtime kế tiếp.
+- Việc còn lại: sau khi game được mở lại trên `127.0.0.1:5665`, chạy probe mặc định; nếu còn lỗi, thu stdout/stderr mới trước khi đổi cơ chế JDI tiếp.
+
+### Lượt 247 - Codex - 2026-12-29 - Xác nhận process game còn giữ JDWP 502
+
+- Nền tảng: Codex. Mục tiêu: xử lý phản hồi lỗi JDWP 502 khiến probe không mở TaskView.
+- ADB chỉ đọc trên `127.0.0.1:5665`: package vẫn PID 4069, `com.cocos.game.AppActivity` là resumed activity. Lần lỗi 502 xảy ra tại JDI `invokeMethod`, trước khi `evalString` chạy; do đó lần chạy này không mở/đóng UI.
+- Không gọi JDI thêm sau xác nhận để tránh chồng invoke. Hỏi đại lão có cho phép force-stop/relaunch package trên 5665 vì việc đó ngắt phiên game hiện tại; đang chờ trả lời.
+- Build/test: không chạy; PowerShell/Javac đã được xác minh ở lượt trước.
+
+### Lượt 248 - Codex - 2026-12-29 - Xác minh free và thẻ chiêu mộ task 1002
+
+- Nền tảng: Codex. Mục tiêu: xác định trạng thái free/ticket trên HeroRecruit và thêm thời gian chờ cho máy chậm.
+- Runtime read-only thành công trên PID 6263: task 1002 0/2/state 0; `freeControlIndex=1`, timer text rỗng, nên timed-free đang sẵn sàng theo `_refreshTime2Free`; UI label `_lbl_times` là `（3/3）`. Resource panel hiển thị `抽卡券` count `0` và RUBY `3626`.
+- Source runtime: `_onBtnSingleRecruit` gọi `_recruit(C.RECRUIT_FREE)` nếu `_seconds2Free()<=0`, nếu chưa thì `_recruit(C.RECRUIT_SINGLE)`. `_recruit` kiểm tra `RECRUIT_ITEM` count; free cost 0, single cost 1; batch chọn 10 hoặc 50. `_onBtnAdRecruit` là ad path riêng, gọi `recruitAdv`; không gộp nhầm với timed-free.
+- Đã cập nhật probe chỉ in summary free/timer/ticket và handler, có `-VerboseInspect`; chờ 1500 ms ở TaskView và thêm 500 ms sau điều hướng để máy yếu tải màn. Không gọi nút quay hoặc claim.
+- Kiểm tra: PowerShell Parser 0 lỗi; javac helper thành công. Probe data nói trên runtime thành công; lần thử sau để lấy source dài bị JDI timeout trước callback và không chạy JS; helper đã bỏ VM-wide suspend gây timeout, nhưng chưa rerun sau lần khôi phục.
+- Việc còn lại: nếu tích hợp AutoDock task1002, giữ policy free-only/ticket-only theo config; ticket mode phải gọi được mode `RECRUIT_SINGLE` rõ ràng và xác nhận response/progress tăng trước khi báo đã hoàn tất. Không dùng thử nút quay trong probe.
+
+### Lượt 249 - Codex - 2026-12-29 - JDWP 502 vẫn còn sau đổi suspend policy
+
+- Nền tảng: Codex. Mục tiêu: xử lý phản hồi ngắn “lỗi” bằng một lần xác minh helper sau chỉnh callback suspend.
+- Đã đổi breakpoint `CocosHelper.flushTasksOnGameThread` sang `SUSPEND_ALL` để callback đến trong lúc VM đã dừng, rồi chạy script trên PID 6263. JDI vẫn trả `ALREADY_INVOKING`/502; script dừng trước khi JavaScript callback chạy. Không bấm quay/claim.
+- Kết luận vận hành: Android ART process hiện còn invocation/debugger state treo; không tiếp tục gọi JDI trên PID 6263. Cần đóng/mở lại game process trước lần probe tiếp. Không force-stop tại hạ vì có thể ngắt phiên game và chưa có xác nhận.
+- Kiểm tra: helper được biên dịch khi script chạy; runtime probe thất bại do JDWP 502.
+
+### Lượt 250 - Codex - 2026-12-29 - Phân biệt lỗi Code Runner tạm với probe task 1002
+
+- Nền tảng: Codex. Mục tiêu: chẩn đoán PowerShell ParserError mojibake ở `tools test/tempCodeRunnerFile.ps1`.
+- File tạm đã bị Code Runner dọn trước khi kiểm tra. Probe chính `tools test/test-hero-recruitment-1002.ps1` vẫn có UTF-8 BOM `EF BB BF`; PowerShell Parser báo 0 lỗi.
+- Kết quả: lỗi nằm ở temporary Code Runner file tạo từ nội dung/selection, không phải probe chính hay JDI. Hướng dẫn chạy full script trực tiếp từ PowerShell terminal.
+- Build/test: không chạy; chỉ kiểm tra parse file probe chính.
+
+### Lượt 251 - Codex - 2026-12-29 - Xác nhận PID cũ còn giữ evalString invocation
+
+- Nền tảng: Codex. Mục tiêu: xử lý lần chạy lại sau thông báo JDWP 502.
+- ADB xác nhận `com.thegioinuoc.vn` vẫn PID 6263 trên 5665. JDWP 502 phát sinh tại `bridge.evalMethod`/`evalString` invocation (helper line 119), không phải task row; không có JavaScript mới được chạy trong lần lỗi.
+- Không tiếp tục probe trên PID này. Cần khởi động lại app process để giải phóng invoke cũ; chưa force-stop vì sẽ ngắt phiên game, đang chờ đại lão tự restart hoặc cho phép tại hạ làm.
+- Build/test: không chạy; chỉ đọc helper line và kiểm tra PID ADB.
+
+### Lượt 252 - Codex - 2026-12-29 - Thêm mô phỏng mode free/ticket cho probe
+
+- Nền tảng: Codex. Mục tiêu: cho phép chạy probe task1002 với mode 0 free hoặc mode 1 ticket để xem nhánh quyết định.
+- Đã thêm `-RecruitMode 0|1` vào `tools test/test-hero-recruitment-1002.ps1`: mode 0 chỉ in quyết định free-only/skip dựa `freeControlIndex`; mode 1 chỉ in ticket-only/skip dựa count `RECRUIT_ITEM`. Chế độ này không gọi bất cứ handler quay nào.
+- Dữ liệu runtime đã xác minh trước đó: free sẵn sàng, ticket count 0; vì vậy mode 0 dự kiến RECRUIT_FREE cost 0, mode 1 bỏ qua. Script vẫn chờ 1500 ms trước TaskView và thêm 500 ms sau điều hướng.
+- Kiểm tra: PowerShell Parser 0 lỗi; không chạy live vì PID6263 còn JDWP 502 từ invocation cũ. Cần game process restart để chạy probe mode.
+- Ví dụ sau khi khởi động lại game: `-RecruitMode 0` hoặc `-RecruitMode 1`.
+
+### Lượt 253 - Codex - 2026-12-29 - Hỏi mode 0/1 tương tác trong terminal
+
+- Nền tảng: Codex. Mục tiêu: để người dùng chạy PS1 rồi nhập mode bằng phím trong terminal.
+- Đã thêm `Read-Host` prompt khi `-RecruitMode` không truyền: 0 = free-only simulation; 1 = ticket-only simulation; input khác lặp lại prompt. Truyền `-RecruitMode 0|1` vẫn chạy không cần prompt. Các nhánh chỉ in quyết định, không gọi handler draw.
+- Kiểm tra: PowerShell Parser 0 lỗi. Không chạy runtime vì PID 6263 còn JDWP 502; cần PowerShell Terminal tương tác (Code Runner temp file có thể không cấp stdin).
+
+### Lượt 254 - Codex - 2026-12-29 - Cho mode terminal thực hiện tối đa một lượt chiêu mộ
+
+- Nền tảng: Codex. Mục tiêu: sau khi người dùng nhập mode 0/1, chọn đúng nút quay thay vì chỉ in mô phỏng.
+- Đã sửa `tools test/test-hero-recruitment-1002.ps1`: prompt 0/1 mặc định thực hiện nhiều nhất một lượt. Mode 0 gọi `_onBtnSingleRecruit` chỉ khi `freeControlIndex=1`; handler game tự chọn `RECRUIT_FREE` khi timer <=0. Mode 1 gọi `_recruit(1)` chỉ khi `抽卡券>=1`; không fallback free. Thêm `-DryRun` để chỉ mô phỏng, không gọi handler.
+- Sau action chờ và poll task 1002 progress tối đa 12 giây; chỉ báo `progressConfirmed` nếu progress tăng, không retry, không claim thưởng. `-NoNavigateToRecruitView` ngăn cả route/action.
+- Kiểm tra: PowerShell Parser 0 lỗi; chưa chạy runtime action vì PID6263 còn JDWP 502. Không tiêu free/ticket trong lượt sửa.
+- Lưu ý vận hành: nhập 0/1 ở terminal thường sẽ tiêu một lượt nếu điều kiện đủ; dùng `-DryRun` để xem nhánh mà không tiêu tài nguyên.
+
+### Lượt 255 - Codex - 2026-12-29 - Chờ nhận dạng UI sau lượt Chiêu Mộ free
+
+- Nền tảng: Codex. Mục tiêu: xử lý UI xuất hiện sau một lượt free và quay lại màn Chiêu Mộ để tiếp tục task 1002.
+- Đại lão báo free đã quay một lần và game đang hiển thị một UI cần thoát. ADB còn process PID7539. Không gửi Back/click vì chưa rõ đây là result modal, ad/confirmation hay cửa sổ khác; cần nhận dạng đúng nút đóng và tránh quay thêm.
+- Đã hỏi đại lão gửi ảnh hoặc tiêu đề popup cùng chữ nút. Chưa chạy JDI (process từng có JDWP 502), không có draw/claim trong lượt này.
+
+### Lượt 256 - Codex - 2026-12-30 - Nối task 1002 free-only vào AutoDock
+
+- Nền tảng: Codex. Mục tiêu: tạm thời nối lựa chọn Chiêu Mộ Anh Hùng 1002 vào activity ngày, chỉ dùng tối đa một lượt miễn phí khi game báo sẵn sàng; không dùng vé/claim task.
+- Đã trace call path dispatcher, cấu hình quest và Cocos bridge. Cập nhật `MainForm.DeviceRuntime.cs`, `MainForm.ActivityPanel.cs`, `DailyQuestConfigurationPanel.cs`, `CocosTaskPanelOpener.cs`: bật child `summon-heroes` + `UseFreeHeroRecruitment` dispatch qua queue theo serial; đọc row 1002; bỏ qua state 2/progress >=2; state 0 điều hướng qua row; chỉ gọi `_onBtnSingleRecruit()` khi free ready; chờ tối đa 12 giây progress client. Cocos script không gọi `UIManager.show` nếu TaskView đã mở. Bỏ chọn free hiện bỏ qua task, không còn tooltip hứa dùng vé.
+- Không tự gửi Back/đóng result popup vì UI sau quay chưa nhận diện. Không chạy live draw vì lượt free trên acc thử đã dùng và người dùng nói acc thử bị giới hạn; AutoDock task1002 chưa runtime-verified. Không claim task; progress client không phải server readback.
+- Tài liệu cập nhật: `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `doc/AutoDock-HienTai/NhiemVuNgay-FlowMap.md`.
+- Kiểm tra: `build.cmd verify` thành công vào `bin/build-test/` (0 warning, 0 error ở lượt cuối); `git diff --check` không có lỗi whitespace. Không chạy test suite và không thao tác game thật.
+- Việc còn lại: nhận diện result UI/nút quay lại từ ảnh hoặc chữ hiển thị; sau đó live-verify task 1002 trên acc phù hợp, gồm việc progress có tăng và UI quay về trạng thái điều khiển được.
+
+### Lượt 257 - Codex - 2026-12-30 - Chẩn đoán task 1002 không chuyển tiếp sau login
+
+- Nền tảng: Codex. Mục tiêu: rà call path chính sau báo cáo login xong nhưng không vào Chiêu Mộ.
+- Tìm thấy dispatcher đã gọi task 1002 sau `ClaimLoginTask1001ForActivityAsync`, nhưng chỉ khi cả `summon-heroes` và `UseFreeHeroRecruitment` bật. Trước sửa, cấu hình free được chụp trước khi login đợi; lỗi hero/JDI bị gom thành log chung; thời gian đợi HeroRecruit chỉ 10 giây.
+- Sửa `MainForm.DeviceRuntime.cs` đọc lại cấu hình sau login và ghi log rõ khi checkbox free tắt; `MainForm.ActivityPanel.cs` hiển thị message lỗi hero path; `CocosTaskPanelOpener.cs` tăng thời gian đợi HeroRecruit lên 25 giây. Cập nhật `AI-Memory.md`.
+- Build: `build.cmd verify` thành công, 0 lỗi; có 1 warning ngoài source do VS ProjectData không ghi được vào `%LOCALAPPDATA%`. Không chạy test suite hoặc thao tác game thật. `git diff --check` chỉ báo trailing whitespace trên dòng cuối handoff lượt trước; không chỉnh lại lịch sử đã append.
+- Còn cần live-verify với cả hai checkbox ON. Nếu chưa chuyển màn, log mới sẽ phân biệt “lượt miễn phí đang tắt” với exception cụ thể từ JDI/game/UI; task1002 vẫn chưa được xác nhận live trong app.
+
+### Lượt 258 - Codex - 2026-12-30 - Trace hàng đợi/thứ tự sau log đăng nhập
+
+- Nền tảng: Codex. Mục tiêu: xác định lớp nền hoặc thứ tự async có chặn task 1002 sau khi task1001 log đã xong.
+- Đọc callsite `HandleAutoRequestChangedAsync`, discovery 15 giây, `DispatchEnabledActivitiesAsync`, cả hai task methods và `DeviceOperationCoordinator`. Dispatcher thêm one-shot key rồi `await` login; sau khi login method return nó đọc lại checkbox và `await` task1002. Queue theo serial FIFO, một thao tác lỗi/hủy không chặn queue tiếp theo. Không thấy `return`/`continue` sau login có thể bỏ task1002 khi điều kiện còn đúng.
+- Các nhánh có thể chặn/skip: `summon-heroes` hoặc `UseFreeHeroRecruitment` OFF; master/activity OFF trong lúc login chờ; `dailyTaskPanelDispatchedKeys` đã có key khiến dispatch kế tiếp không chạy; hoặc Cocos service không tìm row/HeroRecruit. Task1002 state2/progress>=2 được code cố ý skip. Background runtime/check có thể khiến serial queue chờ, không đổi thứ tự.
+- Chưa sửa source trong lượt trace này, không chạy build/test/game. Handoff 257 đã thêm log cho free-disabled và exception route; cần người dùng chạy bản build mới rồi cung cấp log `Chiêu Mộ Anh Hùng:` nếu vẫn dừng. Bản live vẫn chưa xác minh.
+
+### Lượt 259 - Codex - 2026-12-30 - Nối DailyQuestExecutionQueue vào dispatcher
+
+- Nền tảng: Codex. Mục tiêu: dùng lớp Random/Sequential có sẵn để xử lý các child quest liên tục theo cấu hình, thay nhánh login→hero viết cứng.
+- `MainForm.DeviceRuntime.DispatchEnabledActivitiesAsync` nay tạo `DailyQuestExecutionQueue` từ `EnabledDailyQuestIds`, master/activity gate và `DailyQuestExecutionOrder`; loop dequeue + await từng flow rồi mới lấy flow sau. Sequential theo thứ tự `DailyQuestFlowCatalog` từ trên xuống, Random shuffle. Task1001 gọi login executor; task1002 gọi free-only hero executor nếu checkbox free bật; checkbox tắt thì log skip. Quest chưa có executor log unsupported và queue vẫn tiếp tục; không giả gọi gameplay.
+- Giữ one-shot batch mỗi device, cancellation/gate hiện tại và `DeviceOperationCoordinator` theo serial. Chưa tạo loop lặp vô hạn hoặc retry task đã xử lý.
+- Cập nhật `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `AI-Memory.md`, `NhiemVuNgay-FlowMap.md` về call path production mới.
+- Kiểm tra: `build.cmd verify` thành công vào `bin/build-test/` (0 warning, 0 error). Không chạy test suite hoặc thao tác game thật; task1002 vẫn chưa live-verified.
+- Việc còn lại: kiểm tra một lượt thực tế với Sequential khi có thể; xác nhận login xong thì queue gọi task1002 và ghi progress/client status. Các quest khác vẫn Unsupported cho tới khi có executor riêng.
+
+### Lượt 260 - Codex - 2026-12-30 - Xác định app chạy bản cũ, script probe không được gọi bởi UI
+
+- Nền tảng: Codex. Mục tiêu: tìm nguyên nhân task 1002 chưa chạy sau khi code/queue đã nối vào source.
+- Xác nhận C# path hiện có trong `MainForm.DeviceRuntime.cs` và `CocosTaskPanelOpener.cs`; `tools test/test-hero-recruitment-1002.ps1` là script probe độc lập, không được tham chiếu/invoke trong `AutoDock.csproj` hoặc dispatcher UI.
+- `Get-Process AutoDock` cho thấy PID 21968 đang chạy `C:\Users\Mia_9x\Desktop\auto\bin\AutoDock.exe`, start 2026-12-30 00:31:46. `bin/AutoDock.exe` timestamp 2026-12-29 20:31. Build mới nhất `build.cmd verify` tạo `bin/build-test/AutoDock.dll` lúc 00:30:31 với `UseAppHost=false`, không cập nhật exe đang chạy.
+- Không chạy build sản phẩm vì `build.cmd` có thể đóng/force-stop AutoDock hiện hành sau 3 giây; không muốn ngắt automation phiên đang mở. Không chạy test/game.
+- Kết luận: code mới đã vào project source và verify build, nhưng process người dùng đang chạy bản cũ. Cần dừng AutoDock có chủ đích rồi chạy build sản phẩm/khởi động bản mới; script PS1 chỉ dùng riêng từ terminal để probe.
+
+### Lượt 261 - Codex - 2026-12-30 - Tách probe task1002 thành executor C# riêng và cập nhật app
+
+- Nền tảng: Codex. Mục tiêu: chuyển action flow của `tools test/test-hero-recruitment-1002.ps1` vào một file C# trong app, nối dispatcher sử dụng và build bản dùng thật.
+- Tạo `src/AutoDock/GameConnection/Services/HeroRecruitmentTask1002Executor.cs`. File C# chứa Cocos JS + parse/result flow: reuse TaskView, tìm task1002, chỉ route row ở state0/chưa đủ 2/2, chờ 1500+500 ms, mode0 gọi một handler free khi ready; mode1 đọc `抽卡券` và gọi `_recruit(1)` nếu count>=1; mỗi invocation một action, không fallback/claim, chờ progress client tối đa 12 giây. `UseFreeHeroRecruitment` ON=mode0; OFF=mode1. Đây mirror action của PS1; PS1 vẫn là probe độc lập, app không gọi file ps1.
+- `MainForm` tạo executor riêng và dispatcher gọi nó từ `DailyQuestExecutionQueue`. `CocosTaskPanelOpener` giữ transport JDI/Javascript dùng chung. Cập nhật tooltip, root/source AGENTS và tài liệu README/AI-Memory/FlowMap.
+- `build.cmd verify`: thành công 0 lỗi; 2 cảnh báo VS ProjectData không ghi được vào `%LOCALAPPDATA%`. `build.cmd`: thành công 0 warning, 0 error, tạo `bin/AutoDock.exe`; đã khởi động app mới PID 26932 lúc 00:50:31, master mặc định OFF. Không chạy game/test hoặc tiêu lượt/ticket.
+- Còn lại: runtime action chưa live-verified. Probe PS1 thực hiện một draw mỗi lần; executor mirror đúng một action/invocation, nên không tự lặp tới 2/2 trong cùng lần. Result popup sau draw chưa tự đóng.
+
+### Lượt 262 - Codex - 2026-12-30 - Đối chiếu thao tác executor C# với probe JavaScript
+
+- Nền tảng: Codex. Mục tiêu: xác nhận C# task1002 đi cùng các bước gameplay của JS probe.
+- Đối chiếu `test-hero-recruitment-1002.ps1` với `HeroRecruitmentTask1002Executor.BuildJavascript`: cả hai reuse TaskView nếu đang active, chọn tab ngày nếu index!=1, tìm row/model1002, chỉ route state0 khi progress<2/chưa claimed, chờ settle 1500+500ms, kiểm tra window141, mode0 freeReady/`_onBtnSingleRecruit`, mode1 count `抽卡券`/`_recruit(1)`, tối đa một handler, poll progress client 12s và không claim. App mode lấy từ checkbox (ON=0/OFF=1); JS mode lấy từ prompt/parameter. `DryRun`, `NoNavigate`, `VerboseInspect` là cờ chẩn đoán probe, mặc định trong probe tương ứng app behavior; verbose field dump không có trong app.
+- Không sửa code ở lượt parity audit; không gọi game. App đã production-build/khởi động ở lượt 261. Quan sát hiện có hai process `AutoDock.exe` cùng path: PID26932 và PID21784; không đóng process vì không rõ instance nào đại lão đang thao tác.
+- Kiểm tra build đã ghi ở Lượt 261: build sản phẩm thành công 0 warning/0 error; live draw chưa test. Probe script chỉ gọi một draw mỗi lần nên executor cũng một action mỗi invocation.
+
+### Lượt 263 - Codex - 2026-12-30 - Gắn log chẩn đoán nhánh task 1002 dùng thẻ
+
+- Nền tảng: Codex. Mục tiêu: tìm vì sao mode tắt miễn phí chưa quay bằng thẻ và hiển thị đủ log để phân biệt điểm chặn.
+- Đọc `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/README.md`, `AI-Memory.md`, handoff/bus mới nhất, `HeroRecruitmentTask1002Executor.cs`, callsite dispatcher và `ActivityLogView`.
+- Sửa `src/AutoDock/GameConnection/Services/HeroRecruitmentTask1002Executor.cs`: payload/result và log UI giờ có mode, tiến độ/state, route, window/hero, ticket resource/count text/count, `_recruit`/single handler có tồn tại, draw method/called/skip reason và progress readback. Mode ticket vẫn chỉ gọi `_recruit(1)` khi count >=1; không fallback sang free, không claim task. Trước sửa, log gộp không phân biệt được ticket lookup, handler hoặc route.
+- `build.cmd verify`: thành công, 0 lỗi, 2 cảnh báo ProjectData không ghi được `%LOCALAPPDATA%`. Không chạy test/game/live draw. Có hai process `bin/AutoDock.exe` PID 21784 và 26932; không dừng/ghi đè executable đang được dùng, vì vậy log mới chưa có trong các process hiện tại.
+- Còn lại: đóng app có chủ đích rồi build/khởi chạy bản mới; nếu mode thẻ vẫn không gọi, gửi nguyên dòng `debug:` để xác định chính xác ticketCount/resource/handler hoặc route bị trượt.
+### Lượt 264 - Codex - 2026-12-30 - Chặn queue chồng và chẩn đoán mode thẻ
+
+- Nền tảng: Codex. Mục tiêu: điều tra không quay thẻ và queue dừng sau đăng nhập.
+- Đọc call path `DispatchEnabledActivitiesAsync` -> `DailyQuestExecutionQueue` -> login/task1002 executor, checkbox event và Cocos bridge. Đã xác nhận probe trước đó của người dùng báo `ticketCount=0`; khi đọc ra 0, điều kiện hiện tại chủ động không gọi `_recruit(1)`. Tĩnh code cũng cho thấy mode checkbox có thể xóa dispatch latch và gọi queue thứ hai khi queue cũ đang chạy; hai task dùng chung cancellation map, tạo khả năng queue mới/ cũ hủy lượt nhau.
+- Sửa `MainForm.cs`, `MainForm.DeviceRuntime.cs`: thêm in-flight guard theo device để bỏ dispatch trùng; log số bước và checkbox con, log login call đã trả về, log dừng/skip do config. Queue đang chạy lấy mode profile lúc tới bước summon.
+- Sửa `HeroRecruitmentTask1002Executor.cs`: dò nhãn thẻ qua cả `id`, `name`, `itemName`, `_name`; chẩn đoán thêm các cặp id/name game trả, ticket count, handler/call/skip/readback. Giữ mode thẻ, không fallback free và không claim task.
+- `build.cmd verify`: thành công, 0 lỗi, 1 cảnh báo quyền ghi ProjectData. `git diff --check` chỉ báo trailing whitespace ở các mục handoff lịch sử có sẵn; không chạy tests hoặc game.
+- Còn lại: hai process AutoDock đang mở chưa nhận code mới. Sau khi đóng app và build/khởi chạy bản mới, cần xem log mode/ticketKeys/tickets và `hàng đợi`; live runtime chưa được xác nhận.
+### Lượt 265 - Codex - 2026-12-30 - Probe chỉ đọc số thẻ Chiêu Mộ
+
+- Nền tảng: Codex. Mục tiêu: xác minh runtime data khi app log `TicketCountUnknown` ở mode thẻ.
+- Chạy `test-hero-recruitment-1002.ps1 -Serial 127.0.0.1:5665 -RecruitMode 1 -DryRun -VerboseInspect -NavigateToRecruitView -UiSettleMilliseconds 5000`. Lần đầu 1500 ms TaskView còn selectedIndex=0, không quay. Lần hai thành công: task1002 progress=1/2/stateIndex=0, recruit window 141, `freeReady=False`, free timer `21:31:22`, timesLabel `（3/3）`, runtime `ticketCount=15`. `-DryRun` trả `skipReason=DryRun`; không gọi handler quay, không nhận task reward.
+- Kết luận: tài khoản hiện có 15 thẻ và `_recruit(1)` tồn tại; log app `chưa đọc được số thẻ` là đường đọc C# cũ/bản executable chưa cập nhật, không phải game hết thẻ. Source đã có ticket id/name diagnostic and candidate keys, dispatcher guard từ Lượt 264. Hai process AutoDock vẫn chạy; không thay production executable.
+- Build/test: không chạy trong lượt này; probe runtime chỉ đọc dữ liệu và điều hướng task row; draw disabled. Còn lại: đóng hai app process có chủ đích, production-build/relaunch source hiện tại, rồi đối chiếu debug line để live-confirm C# parser; chưa gọi draw.
+### Lượt 266 - Codex - 2026-12-30 - Xác nhận điều kiện thẻ và readback task 1002
+
+- Nền tảng: Codex. Mục tiêu: áp dụng quy tắc một lượt thẻ và dừng tại 2/2, xác định cách xử lý sau khi đủ tiến độ.
+- Probe mode1 DryRun trên serial `127.0.0.1:5665`: task1002 `1/2`, `stateIndex=0`; `freeReady=False`, `freeTimer=21:31:22`, thẻ `15`; không gọi draw. Runtime method `_recruit` có triển khai với `C.RECRUIT_SINGLE` cho mode 1.
+- Source hiện kiểm tra count >=1 rồi gọi đúng một `_recruit(1)` và poll task progress tối đa 12 giây. Nếu progress >=2, result báo hoàn tất; service hiện không quay về TaskView và không claim task1002 reward.
+- Đã hỏi người dùng cần chỉ quay lại bảng nhiệm vụ hay tự bấm Nhận thưởng task1002. Chưa sửa trong lượt này do cách claim/return ảnh hưởng phạm vi gameplay, cần chốt ý. Build không chạy thêm; probe chỉ đọc và navigation, draw disabled.
+- Còn lại: chờ lựa chọn xử lý sau 2/2; sau đó chỉnh return/claim và xử lý tiếp nếu từ 0/2 còn dưới 2/2, theo đúng UI/game callback đã xác minh.
+### Lượt 267 - Codex - 2026-12-30 - Retry nền cho free cooldown và sửa hủy nhầm khi đổi mode
+
+- Nền tảng: Codex. Mục tiêu: theo yêu cầu mới, mode free quay đúng một lượt khi sẵn sàng; nếu chưa sẵn sàng thì log tiến độ, retry random quanh 1 giờ, để queue tiếp tục quest khác.
+- Sửa `HeroRecruitmentTask1002Executor.cs`: trả outcome có `FreeUnavailable`; chỉ khi cooldown free chưa sẵn sàng mới báo dispatcher xếp lịch. Handler missing không bị nhầm thành cooldown. Mỗi invocation vẫn tối đa một hành động.
+- Sửa `MainForm.ActivityPanel.cs`/`MainForm.DeviceRuntime.cs`/`MainForm.cs`: free unavailable log `progress/target`, hẹn 55–65 phút bằng task nền không await trong queue, tiếp tục child kế. Retry kiểm tra master/activity/child/mode/serial; offline thì hẹn lại, dùng serial hiện tại khi online. Tắt activity/master/child/mode, xóa device hoặc đóng app hủy retry. Thay mode dispatch lại ngay khi không có queue chạy; nếu queue đang chạy, không xóa latch của queue đó.
+- Root/source AGENTS và README/AI-Memory/FlowMap đã cập nhật. Một lỗi trực tiếp cũng được sửa: free checkbox OFF trước đây gọi `CancelLoginClaim` nếu child login OFF, dù cancellation map chứa cả task1002; giờ mode change chỉ cancel lịch free retry riêng, không cancel nhầm lượt Chiêu Mộ.
+- `build.cmd verify`: thành công 0 lỗi, 2 cảnh báo ProjectData không ghi được `%LOCALAPPDATA%`. Không chạy test/live draw. Handoff trước đó cho biết hai AutoDock cũ vẫn chạy; chưa production-build/relaunch.
+- Còn lại: xử lý return/claim khi task1002 >=2/2 vẫn đang chờ người dùng phân biệt “quay về bảng” với “tự bấm Nhận thưởng task1002”; popup chưa tự đóng. Retry code mới chưa live-verified.
+### Lượt 268 - Codex - 2026-12-30 - Mode1 free cộng lượt thẻ theo tiến độ
+
+- Nền tảng: Codex. Mục tiêu: theo yêu cầu mới, mode1 dùng lượt free nếu ready rồi thêm lượt thẻ cần thiết để đạt task1002 `2/2`.
+- Sửa `HeroRecruitmentTask1002Executor.cs`: mode1 tính `requiredTicketCount = remainingProgress - (freeReady ? 1 : 0)`; preflight đủ count trước action đầu. Nếu free ready, gọi free rồi poll progress tối đa 12 giây; nếu còn thiếu và readback tăng, gọi `_recruit(1)` lần lượt, đọc progress giữa từng lượt cho tới target. Nếu free không ready, chỉ dùng đủ ticket cho phần thiếu; nếu không đủ thì bỏ qua mà không tiêu một phần tài nguyên. Mode0 giữ free-only; unready hoặc free xong còn thiếu thì trả `FreeRetryRequired` để retry random 55–65 phút ngoài queue. Result log nêu count required và từng method đã gọi.
+- Cập nhật checkbox tooltip cùng root/source AGENTS, README, AI-Memory, FlowMap; không claim reward task1002, không đóng popup chưa nhận dạng.
+- `build.cmd verify`: thành công, 0 lỗi, 1 cảnh báo ProjectData permission. Không chạy test hoặc live draw. Hiện thấy một AutoDock PID32756 ở bin; production executable chưa thay nên process đó chưa chứa code vừa sửa.
+- Còn lại: live-verify mode1 trên game sau khi nạp build mới. Chưa chốt return/claim ở 2/2; result popup vẫn chưa xử lý.
+### Lượt 269 - Codex - 2026-12-30 - Sửa nhận diện thẻ Chiêu Mộ bị lỗi mã hoá
+
+- Nền tảng: Codex. Mục tiêu: xử lý log mode 1 `ticketResource=False`, `TicketCountUnknown` dù runtime trả candidate id `抽卡券`.
+- Đọc source executor và probe script; tìm thấy điều kiện so sánh id thẻ trong JavaScript template chứa chuỗi mojibake, còn runtime trả id `抽卡券`. Thay literal hỏng bằng escape JavaScript Unicode `\u62BD\u5361\u5238`; parser vẫn kiểm tra id/name/itemName/_name và giữ preflight số lượng trước khi quay.
+- `build.cmd verify`: thành công, 0 lỗi, 1 cảnh báo ProjectData không ghi được `%LOCALAPPDATA%`. Không chạy test hoặc live draw.
+- Còn lại: cần build/chạy bản mới rồi xem debug có `ticketResource=True` và đọc được count; lượt này chưa xác minh live nên chưa khẳng định nút quay đã được gọi. Hành vi sau 2/2 chưa đổi.
+### Lượt 270 - Codex - 2026-12-30 - Kiểm tra build.cmd build và đầu ra bin
+
+- Nền tảng: Codex. Mục tiêu: xác định vì sao người dùng báo chạy `build.cmd build` làm trống `bin` nhưng không có file đầu ra.
+- Rà `build.cmd`: tham số `build` đi vào nhánh build thường; nhánh này đóng app cùng đường dẫn nếu còn chạy, sau đó gọi `dotnet build AutoDock.slnx -c Release`; không có lệnh xóa `bin` ở nhánh thường. Nhánh chỉ xóa thư mục con riêng là `portable`/`.publish-stage` khi dùng tham số `portable`.
+- Chạy lại nguyên lệnh `build.cmd build`: thành công, 0 warning/0 error. Xác nhận `bin\AutoDock.exe`, `bin\AutoDock.dll`, runtime config/deps và `bin\tests` được tạo lại. Không chạy test.
+- Chưa tái hiện được việc bin bị xóa trắng; nguyên nhân lần chạy trước chưa xác định. Executable hiện tại được build từ source mới nhưng chưa launch/live-verify.
+### Lượt 271 - Codex - 2026-12-30 - Dùng callback nút quay đơn theo mode checkbox
+
+- Nền tảng: Codex. Mục tiêu: theo log 1002 `called=True` nhưng progress không tăng và người dùng xác nhận checkbox ON=free-only, OFF=mode1; ticket/free cùng dùng nút quay đơn.
+- Source method probe xác nhận `_onBtnSingleRecruit()` chọn `RECRUIT_FREE` khi `_seconds2Free()<=0`, nếu timer >0 thì `RECRUIT_SINGLE`. `HeroRecruitmentTask1002Executor` và probe PS1 nay gọi callback nút chung cho lượt đơn; trước nhánh cần dùng thẻ, code xác nhận `_seconds2Free()>0`, timer unknown hoặc còn free thì skip với lý do cụ thể. Giữ preflight ticket và progress readback giữa từng lượt. Debug đổi thành `singleButtonHandler` và `internalRecruit`.
+- Đồng bộ hướng dẫn gốc/source/README/AI-Memory/FlowMap: mode checkbox mapping và callback nút chung. `build.cmd verify` thành công, 0 lỗi, 2 cảnh báo ProjectData permission. Không chạy test/live draw.
+- Không chạy production `build.cmd build` vì đang có AutoDock PID 32300 chạy từ `bin\AutoDock.exe` (bắt đầu 01:51:47, đúng phiên người dùng thử); tránh đóng app của người dùng. Source chưa được đưa vào process hiện tại. Cần đóng app rồi chạy `build.cmd build`; sau đó live-check log mới, chưa khẳng định game progress đã được sửa.
+### Lượt 272 - Codex - 2026-12-30 - Đồng bộ JDI helper nhúng và log điều kiện free
+
+- Nền tảng: Codex. Mục tiêu: sửa lỗi điều hướng `Cocos game thread was not suspended at callback pump` và làm rõ free/card preflight trong log.
+- Nguyên nhân đã xác định: `src/AutoDock/GameConnection/Resources/CocosGameThreadInvoke.java` khác probe helper; bản nhúng dùng `SUSPEND_EVENT_THREAD` rồi assert `hit.thread().isSuspended()`, chính xác là lỗi người dùng thấy ở line 90. Đồng bộ resource nhúng với `tools test/CocosGameThreadInvoke.java`: dùng `SUSPEND_ALL`, bỏ assert sai, tách việc nạp bridge và eval JS qua callback pump kế để tránh nested JDWP invoke. Resource hash mới sẽ tạo cache helper khác trong lần chạy mới.
+- Xác nhận task1002 vẫn tính `requiredTicketCount = remaining - (freeReady ? 1 : 0)`, preflight số thẻ trước hành động, quay free nếu sẵn sàng, đọc progress rồi dùng callback nút đơn cho phần thiếu; nếu không free thì preflight đủ hai thẻ khi progress 0/2. Thêm `freeReady` vào debug log.
+- `build.cmd verify`: thành công, 0 lỗi, 2 cảnh báo ProjectData permission. Không chạy test/live draw.
+- AutoDock PID3208 vẫn chạy `bin\\AutoDock.exe` cũ từ 01:59:54; chưa production-build/restart và chưa live-verify. Cần đóng app rồi chạy `build.cmd build`, sau đó kiểm tra log `freeReady`, `requiredTickets`, `called` và progress readback.
+### Lượt 273 - Codex - 2026-12-30 - Quét UI Chiêu Mộ và xác định nút quay đơn
+
+- Nền tảng: Codex. Mục tiêu: theo yêu cầu trực tiếp, kiểm tra UI thật để phân biệt nút quay đơn với quay x10.
+- Trên serial `127.0.0.1:5665`, screenshot đầu là popup kết quả “Chúc Mừng Nhận”, nội dung “Chạm vào bất kỳ đâu để đóng”. Chạm nền trống để đóng popup (không chạm CTA “Chiêu Mộ x1”). Màn Chiêu Mộ sau đó hiện countdown free `20:34:03`, nút xanh `Tuyển Mộ x1` tiêu 1 ROTH, nút vàng `Tuyển Mộ x10` tiêu 10 ROTH; balance top 14. Đã xóa screenshot tạm local và trên thiết bị.
+- Không bấm lượt quay vì chưa đọc lại được tiến độ task1002 hiện tại; tránh tiêu thêm thẻ khi task có thể đã đủ. C# callback `_onBtnSingleRecruit()` tương ứng nút quay đơn x1, còn nút x10 không được gọi.
+- JDI helper nhúng đã sync ở Lượt 272 và `build.cmd verify` đạt 0 lỗi/2 cảnh báo; chưa live-confirm do process AutoDock PID37320 đang chạy bản cũ. Còn lại: đóng app, `build.cmd build`, sau đó chạy lại flow và đọc `freeReady`, `requiredTickets`, progress để kiểm chứng.

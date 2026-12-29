@@ -14,7 +14,8 @@ public static class DailyQuestConfigurationPanel
         ToolTip toolTip,
         Color background,
         Color foreground,
-        Action<string, bool>? questSelectionChanged = null)
+        Action<string, bool>? questSelectionChanged = null,
+        Action<bool>? freeRecruitmentSelectionChanged = null)
     {
         var enabledQuestIds = profile.EnabledDailyQuestIds.ToHashSet(StringComparer.Ordinal);
         var list = new FlowLayoutPanel
@@ -103,7 +104,7 @@ public static class DailyQuestConfigurationPanel
             {
                 var freeRecruitmentCheck = new CheckBox
                 {
-                    Text = "Dùng lượt chiêu mộ miễn phí",
+                    Text = "Chỉ dùng lượt chiêu mộ miễn phí",
                     AutoSize = true,
                     Checked = profile.UseFreeHeroRecruitment,
                     Visible = questCheck.Checked,
@@ -115,11 +116,12 @@ public static class DailyQuestConfigurationPanel
                     Cursor = Cursors.Hand
                 };
                 toolTip.SetToolTip(freeRecruitmentCheck,
-                    "Chọn để chỉ dùng lượt miễn phí còn thiếu để đạt 2/2. Bỏ chọn để chỉ dùng đúng số thẻ còn thiếu; thiếu lượt/thẻ thì bỏ qua nhiệm vụ.");
+                    "Bật: chỉ dùng lượt miễn phí; nếu chưa sẵn sàng thì log tiến độ và hẹn thử lại ngẫu nhiên quanh 1 giờ. Tắt: dùng lượt miễn phí nếu sẵn sàng, rồi dùng từng lượt một thẻ cho phần tiến độ còn thiếu; trước khi bắt đầu phải đủ tổng số thẻ cần và đọc lại tiến độ giữa các lượt.");
                 freeRecruitmentCheck.CheckedChanged += (_, _) =>
                 {
                     profile.UseFreeHeroRecruitment = freeRecruitmentCheck.Checked;
                     save();
+                    freeRecruitmentSelectionChanged?.Invoke(freeRecruitmentCheck.Checked);
                 };
                 questCheck.CheckedChanged += (_, _) => freeRecruitmentCheck.Visible = questCheck.Checked;
                 list.Controls.Add(freeRecruitmentCheck);

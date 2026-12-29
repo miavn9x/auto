@@ -20,6 +20,8 @@ internal sealed partial class MainForm : Form
     private readonly HashSet<string> unsupportedAutoLoggedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> unsupportedActivityLoggedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> dailyTaskPanelDispatchedKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> dailyTaskDispatchInFlightKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CancellationTokenSource> heroRecruitmentRetryCancellations = new(StringComparer.Ordinal);
     private readonly HashSet<string> runtimeCheckQueuedKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> loginClaimCancellations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GameRecoveryState> gameRecoveryStates = new(StringComparer.Ordinal);
@@ -39,6 +41,7 @@ internal sealed partial class MainForm : Form
     private readonly GameRuntimeMonitor gameRuntimeMonitor = new(AdbPath);
     private readonly GameLaunchService gameLauncher = new(AdbPath);
     private readonly CocosTaskPanelOpener cocosTaskPanelOpener = new(AdbPath);
+    private readonly HeroRecruitmentTask1002Executor heroRecruitmentTask1002Executor;
     private readonly GameEventBannerService gameEventBannerService = new(AdbPath);
     private readonly GameAccountConflictService gameAccountConflictService = new(AdbPath);
     private readonly DeviceOperationCoordinator deviceOperations = new();
@@ -79,6 +82,7 @@ internal sealed partial class MainForm : Form
 
     public MainForm()
     {
+        heroRecruitmentTask1002Executor = new HeroRecruitmentTask1002Executor(cocosTaskPanelOpener);
         Text = "AutoDock 1.0.0.0";
         Size = new Size(800, 560);
         MinimumSize = new Size(640, 480);

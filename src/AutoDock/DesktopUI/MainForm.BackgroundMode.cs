@@ -48,6 +48,7 @@ internal sealed partial class MainForm
         {
             CancelAccountConflictRestart(row);
             CancelLoginClaim(row);
+            CancelHeroRecruitmentFreeRetry(row);
         }
     }
 }

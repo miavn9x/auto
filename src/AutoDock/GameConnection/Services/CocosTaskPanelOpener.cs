@@ -129,6 +129,136 @@ public sealed class CocosTaskPanelOpener(string adbPath)
         }
     }
 
+    internal async Task<string> InvokeJavascriptAndReadMarkerAsync(
+        string serial,
+        string resultMarker,
+        string javascript,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serial);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resultMarker);
+        ArgumentException.ThrowIfNullOrWhiteSpace(javascript);
+
+        var pidResult = await adb.RunAsync(
+            ["-s", serial, "shell", "pidof", AdbDeviceService.GamePackage], AdbTimeout, cancellationToken);
+        var gamePid = ExtractFirstPid(pidResult.Output);
+        if (pidResult.ExitCode != 0 || gamePid is null)
+            throw new InvalidOperationException($"Game chưa chạy trên {serial}.");
+
+        var javacPath = FindJavaTool("javac.exe");
+        var javaPath = FindJavaTool("java.exe");
+        var classDirectory = await EnsureCompiledHelperAsync(javacPath, cancellationToken);
+        int? forwardPort = null;
+        try
+        {
+            var forward = await adb.RunAsync(
+                ["-s", serial, "forward", "tcp:0", $"jdwp:{gamePid}"], AdbTimeout, cancellationToken);
+            if (forward.ExitCode != 0 ||
+                !int.TryParse(forward.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port <= 0)
+                throw new InvalidOperationException("Không kết nối được với game qua JDWP.");
+            forwardPort = port;
+
+            var helper = await RunProcessAsync(
+                javaPath,
+                ["--add-modules", "jdk.jdi", "-cp", classDirectory,
+                 "CocosGameThreadInvoke", port.ToString(CultureInfo.InvariantCulture), javascript],
+                HelperTimeout,
+                cancellationToken);
+            if (helper.ExitCode != 0)
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(helper.Error) ? "Gọi Cocos game thread thất bại." : helper.Error.Trim());
+
+            var deadline = DateTime.UtcNow + LogcatWaitTimeout;
+            while (DateTime.UtcNow < deadline)
+            {
+                var logcat = await adb.RunAsync(
+                    ["-s", serial, "logcat", "-d", "-t", "3000", "-s", "Cocos:D", "*:S"],
+                    LogcatCommandTimeout,
+                    cancellationToken);
+                var payload = FindLatestMarkerPayload(logcat.Output, resultMarker);
+                if (!string.IsNullOrWhiteSpace(payload))
+                {
+                    var pidAfterResult = await adb.RunAsync(
+                        ["-s", serial, "shell", "pidof", AdbDeviceService.GamePackage], AdbTimeout, cancellationToken);
+                    if (pidAfterResult.ExitCode != 0 ||
+                        !string.Equals(ExtractFirstPid(pidAfterResult.Output), gamePid, StringComparison.Ordinal))
+                        throw new InvalidOperationException("Game process đã đổi trong lúc chạy Chiêu Mộ.");
+                    return payload;
+                }
+                await Task.Delay(LogcatPollInterval, cancellationToken);
+            }
+            throw new TimeoutException("Game chưa trả marker kết quả trong thời gian chờ.");
+        }
+        finally
+        {
+            if (forwardPort is int activePort)
+            {
+                try
+                {
+                    await adb.RunAsync(["-s", serial, "forward", "--remove", $"tcp:{activePort}"],
+                        TimeSpan.FromSeconds(8), CancellationToken.None);
+                }
+                catch (Exception ex) when (ex is IOException or TimeoutException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+        }
+    }
+
+    internal Task TapRecruitmentResultContinueAsync(
+        string serial,
+        CancellationToken cancellationToken = default) =>
+        TapScreenFractionAsync(serial, 0.50, 0.79, cancellationToken);
+
+    internal async Task ReturnFromRecruitmentToTaskViewAsync(
+        string serial,
+        bool resultPopupOpen,
+        CancellationToken cancellationToken = default)
+    {
+        if (resultPopupOpen)
+        {
+            await TapScreenFractionAsync(serial, 0.50, 0.54, cancellationToken);
+            await Task.Delay(500, cancellationToken);
+        }
+
+        await TapScreenFractionAsync(serial, 0.06, 0.93, cancellationToken);
+    }
+
+    private async Task TapScreenFractionAsync(
+        string serial,
+        double xFraction,
+        double yFraction,
+        CancellationToken cancellationToken)
+    {
+        var sizeResult = await adb.RunAsync(
+            ["-s", serial, "shell", "wm", "size"],
+            AdbTimeout,
+            cancellationToken);
+        if (sizeResult.ExitCode != 0)
+            throw new InvalidOperationException("Không đọc được kích thước màn hình để bấm nút Chiêu Mộ.");
+
+        var sizeText = sizeResult.Output
+            .Split(new[] { (char)13, (char)10 }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line[(line.LastIndexOf(':') + 1)..].Trim())
+            .LastOrDefault(value => value.Contains('x'));
+        var dimensions = sizeText?.Split('x', StringSplitOptions.TrimEntries);
+        if (dimensions is not { Length: 2 } ||
+            !int.TryParse(dimensions[0], NumberStyles.None, CultureInfo.InvariantCulture, out var width) ||
+            !int.TryParse(dimensions[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height) ||
+            width <= 0 || height <= 0)
+        {
+            throw new InvalidOperationException("Kích thước màn hình giả lập không hợp lệ.");
+        }
+
+        var x = Math.Clamp((int)Math.Round(width * xFraction), 1, width - 1);
+        var y = Math.Clamp((int)Math.Round(height * yFraction), 1, height - 1);
+        var tapResult = await adb.RunAsync(
+            ["-s", serial, "shell", "input", "tap",
+             x.ToString(CultureInfo.InvariantCulture), y.ToString(CultureInfo.InvariantCulture)],
+            AdbTimeout,
+            cancellationToken);
+        if (tapResult.ExitCode != 0)
+            throw new InvalidOperationException("Không gửi được thao tác chạm tới màn hình Chiêu Mộ.");
+    }
+
     private static async Task<string> EnsureCompiledHelperAsync(
         string javacPath,
         CancellationToken cancellationToken)
@@ -290,7 +420,8 @@ inspectTask(Date.now() + 2000);
     if (!ui || !win || !ui.instance || typeof ui.instance.show !== 'function') throw new Error('UIManager.show unavailable');
     const manager = ui.instance;
     const taskViewType = win.TASK_VIEW;
-    manager.show(taskViewType, 1);
+    const alreadyOpen = manager._windows.some(candidate => candidate && candidate.cfg && candidate.cfg.id === taskViewType);
+    if (!alreadyOpen) manager.show(taskViewType, 1);
     const deadline = Date.now() + 10000;
     const selectDailyTab = () => {
         const entry = manager._windows.find(candidate => candidate && candidate.cfg && candidate.cfg.id === taskViewType);

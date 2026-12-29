@@ -1,6 +1,7 @@
 using AutoDock.DailyQuest.Models;
 using AutoDock.DailyQuest.Services;
 using AutoDock.DailyQuest.DesktopUI;
+using AutoDock.GameConnection.Services;
 
 namespace AutoDock.DesktopUI;
 
@@ -28,6 +29,7 @@ internal sealed partial class MainForm
                 {
                     dailyTaskPanelDispatchedKeys.Remove(activeDevice.Key);
                     CancelLoginClaim(activeDevice);
+                    CancelHeroRecruitmentFreeRetry(activeDevice);
                     ClearLoginLogs(activeDevice);
                 }
                 AddLog("Đã tắt Làm nhiệm vụ ngày.", activeDevice);
@@ -58,6 +60,9 @@ internal sealed partial class MainForm
 
     private static bool IsLoginQuestSelected(DeviceRow row) =>
         row.Profile.EnabledDailyQuestIds.Contains("login", StringComparer.Ordinal);
+
+    private static bool IsHeroRecruitQuestSelected(DeviceRow row) =>
+        row.Profile.EnabledDailyQuestIds.Contains("summon-heroes", StringComparer.Ordinal);
 
     private bool IsLoginClaimAllowed(DeviceRow row, ActivityItem item, bool requireMasterEnabled) =>
         !shuttingDown &&
@@ -130,6 +135,145 @@ internal sealed partial class MainForm
             cancellation.Dispose();
         }
     }
+
+    private bool IsHeroRecruitmentAllowed(DeviceRow row, ActivityItem item, bool requireMasterEnabled) =>
+        !shuttingDown &&
+        item.Enabled &&
+        (!requireMasterEnabled || row.Selected) &&
+        IsHeroRecruitQuestSelected(row);
+
+    private async Task<HeroRecruitmentTask1002Outcome?> RecruitHeroTask1002ForActivityAsync(
+        DeviceRow row,
+        ActivityItem item,
+        string serial,
+        bool requireMasterEnabled = false,
+        CancellationToken scheduledRetryToken = default)
+    {
+        if (!IsHeroRecruitmentAllowed(row, item, requireMasterEnabled)) return null;
+
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(scheduledRetryToken);
+        if (loginClaimCancellations.Remove(row.Key, out var previous))
+        {
+            try { previous.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+        loginClaimCancellations[row.Key] = cancellation;
+
+        try
+        {
+            var outcome = await deviceOperations.EnqueueAsync(serial, async () =>
+            {
+                if (cancellation.IsCancellationRequested ||
+                    !IsHeroRecruitmentAllowed(row, item, requireMasterEnabled))
+                    return null;
+
+                return await heroRecruitmentTask1002Executor.ExecuteAsync(
+                    serial, row.Profile.UseFreeHeroRecruitment, cancellation.Token);
+            });
+
+            if (!cancellation.IsCancellationRequested &&
+                IsHeroRecruitmentAllowed(row, item, requireMasterEnabled) &&
+                !shuttingDown && !IsDisposed && outcome is not null)
+                AddLog(outcome.Message, row);
+            return outcome;
+        }
+        catch (OperationCanceledException)
+        {
+            // Disabling the daily activity cancels the pending recruitment attempt.
+            return null;
+        }
+        catch (Exception ex)
+        {
+            if (!cancellation.IsCancellationRequested &&
+                IsHeroRecruitmentAllowed(row, item, requireMasterEnabled) &&
+                !shuttingDown && !IsDisposed)
+                AddLog($"Chiêu Mộ Anh Hùng: chưa chuyển được tới màn quay ({ex.Message}).", row);
+            return null;
+        }
+        finally
+        {
+            if (loginClaimCancellations.TryGetValue(row.Key, out var current) &&
+                ReferenceEquals(current, cancellation))
+                loginClaimCancellations.Remove(row.Key);
+            cancellation.Dispose();
+        }
+    }
+
+    private void ScheduleHeroRecruitmentFreeRetry(
+        DeviceRow row,
+        ActivityItem item,
+        string serial,
+        HeroRecruitmentTask1002Outcome outcome)
+    {
+        if (!row.Profile.UseFreeHeroRecruitment ||
+            !IsHeroRecruitmentAllowed(row, item, requireMasterEnabled: true))
+            return;
+
+        CancelHeroRecruitmentFreeRetry(row);
+        var delay = TimeSpan.FromMinutes(Random.Shared.Next(55, 66));
+        var cancellation = new CancellationTokenSource();
+        heroRecruitmentRetryCancellations[row.Key] = cancellation;
+        AddLog(
+            $"Chiêu Mộ Anh Hùng: chưa xong {FormatQuestProgress(outcome.Progress)}/{FormatQuestProgress(outcome.TargetProgress)}; lượt miễn phí chưa sẵn sàng. Hẹn kiểm tra lại sau {delay.TotalMinutes:0} phút; hàng đợi tiếp tục nhiệm vụ khác.",
+            row);
+        _ = RetryHeroRecruitmentFreeAfterDelayAsync(row, item, serial, outcome, delay, cancellation);
+    }
+
+    private async Task RetryHeroRecruitmentFreeAfterDelayAsync(
+        DeviceRow row,
+        ActivityItem item,
+        string serial,
+        HeroRecruitmentTask1002Outcome previousOutcome,
+        TimeSpan delay,
+        CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(delay, cancellation.Token);
+            if (cancellation.IsCancellationRequested ||
+                !IsHeroRecruitmentAllowed(row, item, requireMasterEnabled: true))
+                return;
+
+            var retrySerial = row.CurrentSerial;
+            if (row.State != "ONLINE" || row.CurrentSerialAmbiguous || string.IsNullOrWhiteSpace(retrySerial))
+            {
+                AddLog("Chiêu Mộ Anh Hùng: tới giờ thử lại nhưng giả lập offline/chưa có serial duy nhất; hẹn lại quanh 1 giờ.", row);
+                ScheduleHeroRecruitmentFreeRetry(row, item, serial, previousOutcome);
+                return;
+            }
+
+            AddLog("Chiêu Mộ Anh Hùng: tới giờ kiểm tra lại lượt miễn phí.", row);
+            var outcome = await RecruitHeroTask1002ForActivityAsync(
+                row,
+                item,
+                retrySerial,
+                requireMasterEnabled: true,
+                scheduledRetryToken: cancellation.Token);
+            if (outcome is { FreeRetryRequired: true })
+                ScheduleHeroRecruitmentFreeRetry(row, item, serial, outcome);
+        }
+        catch (OperationCanceledException)
+        {
+            // A disabled master/activity/quest or changed mode cancels the scheduled attempt.
+        }
+        finally
+        {
+            if (heroRecruitmentRetryCancellations.TryGetValue(row.Key, out var current) &&
+                ReferenceEquals(current, cancellation))
+                heroRecruitmentRetryCancellations.Remove(row.Key);
+            cancellation.Dispose();
+        }
+    }
+
+    private void CancelHeroRecruitmentFreeRetry(DeviceRow row)
+    {
+        if (!heroRecruitmentRetryCancellations.Remove(row.Key, out var cancellation)) return;
+        try { cancellation.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private static string FormatQuestProgress(int? progress) =>
+        progress?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?";
 
     private void OnActivitySettingsClicked(ActivityItem item)
     {
@@ -323,16 +467,26 @@ internal sealed partial class MainForm
                     DarkPalette.TextPrimary,
                     (questId, selected) =>
                     {
-                        if (questId != "login") return;
+                        if (questId is not ("login" or "summon-heroes")) return;
                         dailyTaskPanelDispatchedKeys.Remove(row.Key);
                         unsupportedAutoLoggedKeys.Remove(row.Key);
                         unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
                         if (!selected)
                         {
-                            CancelLoginClaim(row);
-                            ClearLoginLogs(row);
+                            if (questId == "summon-heroes") CancelHeroRecruitmentFreeRetry(row);
+                            if (!IsLoginQuestSelected(row) && !IsHeroRecruitQuestSelected(row))
+                                CancelLoginClaim(row);
+                            if (questId == "login") ClearLoginLogs(row);
                             return;
                         }
+                        if (row.Selected && row.State == "ONLINE")
+                            _ = DispatchEnabledActivitiesAsync(row);
+                    },
+                    modeChanged =>
+                    {
+                        CancelHeroRecruitmentFreeRetry(row);
+                        if (!dailyTaskDispatchInFlightKeys.Contains(row.Key))
+                            dailyTaskPanelDispatchedKeys.Remove(row.Key);
                         if (row.Selected && row.State == "ONLINE")
                             _ = DispatchEnabledActivitiesAsync(row);
                     }));

@@ -16,6 +16,7 @@ internal sealed partial class MainForm
     {
         CancelAccountConflictRestart(row);
         CancelLoginClaim(row);
+        CancelHeroRecruitmentFreeRetry(row);
         deviceResearchService.Remove(row.Key);
         startRequestedKeys.Remove(row.Key);
         unsupportedAutoLoggedKeys.Remove(row.Key);
@@ -103,6 +104,7 @@ internal sealed partial class MainForm
             gameRecoveryStates.Remove(row.Key);
             CancelAccountConflictRestart(row);
             CancelLoginClaim(row);
+            CancelHeroRecruitmentFreeRetry(row);
             ClearLoginLogs(row);
             row.RuntimeStatus = null;
             AddLog($"Đã tắt công tắc tự động của {row.Name}; giữ nguyên cấu hình chức năng.", row);

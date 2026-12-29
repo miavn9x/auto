@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using AutoDock.DailyQuest.Models;
+using AutoDock.DailyQuest.Services;
 using AutoDock.DeviceResearch.Models;
 using AutoDock.DeviceResearch.Persistence;
 using AutoDock.DeviceResearch.Services;
@@ -147,10 +149,27 @@ internal sealed partial class MainForm
     private async Task DispatchEnabledActivitiesAsync(DeviceRow row)
     {
         if (shuttingDown || !row.Selected) return;
+        if (!dailyTaskDispatchInFlightKeys.Add(row.Key))
+        {
+            AddLog("Làm nhiệm vụ ngày: đã có hàng đợi đang chạy; bỏ qua lần gọi trùng.", row);
+            return;
+        }
 
+        try
+        {
+            await DispatchEnabledActivitiesCoreAsync(row);
+        }
+        finally
+        {
+            dailyTaskDispatchInFlightKeys.Remove(row.Key);
+        }
+    }
+
+    private async Task DispatchEnabledActivitiesCoreAsync(DeviceRow row)
+    {
+        if (shuttingDown || !row.Selected) return;
         // Walk the visible activity order and dispatch only checked activities.
-        // Currently the daily activity performs the bounded task 1001 login
-        // reward attempt once; other activities stay unsupported.
+        // Daily activity performs bounded one-shot actions for selected tasks.
         foreach (var item in row.Activities)
         {
             if (shuttingDown || !row.Selected) return;
@@ -158,13 +177,29 @@ internal sealed partial class MainForm
 
             if (item.Title == "Làm nhiệm vụ ngày")
             {
-                if (!IsLoginQuestSelected(row))
+                if (dailyTaskPanelDispatchedKeys.Contains(row.Key)) continue;
+
+                var order = Enum.TryParse<DailyQuestExecutionOrder>(
+                    row.Profile.DailyQuestExecutionOrder,
+                    ignoreCase: true,
+                    out var parsedOrder)
+                    ? parsedOrder
+                    : DailyQuestExecutionOrder.Random;
+                var questQueue = DailyQuestExecutionQueue.Create(
+                    masterEnabled: row.Selected && item.Enabled,
+                    enabledQuestIds: row.Profile.EnabledDailyQuestIds,
+                    completedQuestIds: null,
+                    order: order);
+                if (questQueue.Count == 0)
                 {
                     dailyTaskPanelDispatchedKeys.Remove(row.Key);
                     unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
                     continue;
                 }
-                if (dailyTaskPanelDispatchedKeys.Contains(row.Key)) continue;
+
+                var enabledChildIds = string.Join(", ", row.Profile.EnabledDailyQuestIds);
+                AddLog($"Làm nhiệm vụ ngày: đã nạp {questQueue.Count} bước; checkbox con=[{enabledChildIds}], thứ tự={order}.", row);
+
                 if (row.CurrentSerialAmbiguous || row.CurrentSerial is not { Length: > 0 } serial)
                 {
                     var waitingKey = row.Key + "|daily-waiting-for-serial";
@@ -175,8 +210,41 @@ internal sealed partial class MainForm
 
                 unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
                 dailyTaskPanelDispatchedKeys.Add(row.Key);
-                AddLog("Nhiệm vụ Đăng nhập: đang kiểm tra...", row);
-                await ClaimLoginTask1001ForActivityAsync(row, item, serial, requireMasterEnabled: true);
+                while (questQueue.TryDequeue(out var flow) && flow is not null)
+                {
+                    if (shuttingDown || !row.Selected || !item.Enabled)
+                    {
+                        AddLog("Làm nhiệm vụ ngày: dừng hàng đợi vì công tắc tổng hoặc activity đã tắt.", row);
+                        return;
+                    }
+                    if (!row.Profile.EnabledDailyQuestIds.Contains(flow.QuestId, StringComparer.Ordinal))
+                    {
+                        AddLog($"Làm nhiệm vụ ngày: bỏ bước {flow.QuestId} vì checkbox con đã tắt.", row);
+                        continue;
+                    }
+
+                    switch (flow.QuestId)
+                    {
+                        case "login":
+                            AddLog("Nhiệm vụ Đăng nhập: đang kiểm tra...", row);
+                            await ClaimLoginTask1001ForActivityAsync(row, item, serial, requireMasterEnabled: true);
+                            AddLog("Nhiệm vụ Đăng nhập: lượt xử lý đã trả về; tiếp tục hàng đợi.", row);
+                            break;
+                        case "summon-heroes":
+                            var modeName = row.Profile.UseFreeHeroRecruitment ? "miễn phí" : "bằng thẻ";
+                            AddLog($"Chiêu Mộ Anh Hùng: đang kiểm tra lượt {modeName}...", row);
+                            var recruitmentOutcome = await RecruitHeroTask1002ForActivityAsync(
+                                row, item, serial, requireMasterEnabled: true);
+                            if (recruitmentOutcome is { FreeRetryRequired: true })
+                                ScheduleHeroRecruitmentFreeRetry(row, item, serial, recruitmentOutcome);
+                            break;
+                        default:
+                            var title = DailyQuestCatalog.All.FirstOrDefault(option => option.Id == flow.QuestId)?.Title
+                                ?? flow.QuestId;
+                            AddLog($"{title}: chưa được hỗ trợ; chuyển sang nhiệm vụ kế tiếp.", row);
+                            break;
+                    }
+                }
                 continue;
             }
 
