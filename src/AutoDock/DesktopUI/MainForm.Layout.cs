@@ -18,7 +18,11 @@ internal sealed partial class MainForm
             Dock = DockStyle.Fill,
             Margin = new Padding(0)
         };
-        bar.RefreshRequested += async () => await RefreshDevicesAsync();
+        bar.RefreshRequested += async () =>
+        {
+            deviceResearchService.ClearExcluded();
+            await RefreshDevicesAsync();
+        };
         bar.SaveRequested += SaveDeviceList;
         bar.MinimizeRequested += HideToBackground;
         bar.CloseRequested += ExitFromBackground;

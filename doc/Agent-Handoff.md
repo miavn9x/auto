@@ -1,4 +1,4 @@
-﻿# Sổ bàn giao Codex · OpenCode · Antigravity
+# Sổ bàn giao Codex · OpenCode · Antigravity
 
 Mỗi nền tảng ghi một mục mới sau khi xong lượt. Nêu chính xác file đã sửa và việc build/test; không ghi “xong” nếu chưa kiểm tra. Giữ lại các mục cũ để Codex đối chiếu thay đổi giữa các lượt.
 
@@ -2002,3 +2002,33 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - PowerShell parser passed. `build.cmd verify` passed: 0 warning, 0 error; test suite không chạy.
 - Lượt runtime trước đã gọi handler một lần nhưng response callback không quan sát được; không retry và không báo claim thành công.
 - Việc còn lại: điều tra/đợi server response hoặc authoritative readback trước bất kỳ lần gửi nào nữa.
+### Luật 220 - OpenCode - 2026-12-29 - Sửa AutoDock ẩn giả lập do ExcludedKeys bền vững
+
+- Nền tảng: OpenCode. Mục tiêu: sửa tool AutoDock trong `src` khi chạy lên không hiện danh sách giả lập; không sửa `tools/open-daily-task-v3.ps1`.
+- Nguyên nhân: `%LOCALAPPDATA%\AutoDock\device-research.json` lưu schema 2 có `ExcludedKeys` chứa AndroidId BlueStacks đang online `6bfab95209acc3b0` cùng các alias/serial cũ. `DeviceResearchService.ApplySuccessfulDiscovery` bỏ qua mọi observation có key trong `ExcludedKeys`, nên dù ADB thấy `127.0.0.1:5565` và `emulator-5564`, UI không có row nào.
+- Đã sửa: `src/AutoDock/DeviceResearch/Models/DeviceResearchDocument.cs` gắn `[JsonIgnore]` cho `ExcludedKeys` (exclusion chỉ có hiệu lực trong phiên, không ghi xuống JSON; file cũ có ExcludedKeys bị bỏ qua khi đọc); `src/AutoDock/DeviceResearch/Services/DeviceResearchService.cs` thêm `ClearExcluded()`; `src/AutoDock/DesktopUI/MainForm.Layout.cs` nút làm mới gọi `ClearExcluded()` trước `RefreshDevicesAsync()`; cập nhật `src/AutoDock/AGENTS.md`; cập nhật ED06 và thêm ED08 trong `tests/AutoDock.Tests/EmulatorDiscoveryTests.cs`.
+- Kiểm chứng: `build.cmd verify test` passed, 0 warning, 0 error; toàn bộ test pass `passed=116 failed=0 total=116` (gồm ED01–ED08). Build vào `bin/build-test/`; chưa chạy bản dùng thật, chưa mở GUI kiểm tra trực tiếp, chưa chạy JDWP/game action/claim.
+- Việc còn lại: chạy `build.cmd` để cập nhật bản dùng thật rồi mở AutoDock kiểm tra danh sách BlueStacks hiện lên; nếu app đang mở bản cũ thì mở lại hoặc bấm làm mới.
+
+### Luật 221 - OpenCode - 2026-12-29 - Xác minh ảnh lỗi vẫn chưa hiện BlueStacks
+
+- Nền tảng: OpenCode. Mục tiêu: kiểm tra vì sao AutoDock vẫn báo "Chưa phát hiện giả lập BlueStacks nào qua ADB".
+- Phát hiện: tiến trình AutoDock đang chạy là `bin/AutoDock.exe` (PID 28980, bật lúc 15:36:52) nhưng `bin/AutoDock.dll` timestamp 15:15:02, tức bản dùng thật cũ trước khi sửa. Bản build-test đã có bản sửa lúc 15:33:16. `device-research.json` vẫn còn ExcludedKeys cũ; bản cũ vẫn ẩn thiết bị. ADB hiện thấy `127.0.0.1:5565` và `emulator-5564` online.
+- Chưa đóng/chạm bản dùng thật theo quy ước kiểm chứng vùng riêng. Chưa chạy thêm test/build vì nhiệm vụ chỉ kiểm tra ảnh.
+- Việc còn lại: đóng AutoDock đang mở, chạy `build.cmd` để cập nhật `bin/AutoDock.exe` rồi mở lại; khi đó bản mới bỏ qua ExcludedKeys cũ và hiển thị BlueStacks.
+
+### Luật 222 - OpenCode - 2026-12-29 - Gộp alias/instance trùng, build bản thật và xác minh danh sách BlueStacks
+
+- Nền tảng: OpenCode. Mục tiêu: sửa AutoDock hiện row giả lập trùng/stale khi cùng BlueStacks đổi alias `127.0.0.1:5565` ↔ `emulator-5564` ↔ AndroidId `6bfab95209acc3b0`, sau đó build và xác minh bản dùng thật.
+- Đã sửa `src/AutoDock/DeviceResearch/Services/DeviceResearchService.cs`: gộp record trùng theo identity, serial alias chuẩn hóa (`emulator-N` ↔ `127.0.0.1:N+1`/localhost), hoặc cùng instance name cùng provider; bảo toàn cấu hình người dùng khi merge; `Remove` ẩn cả key/identity/serial aliases; `Load()` chạy `ConsolidateDuplicateRecords()`.
+- Đã thêm ED09, ED10, ED11 trong `tests/AutoDock.Tests/EmulatorDiscoveryTests.cs`.
+- `build.cmd verify test`: passed 0 warning, 0 error, 119 test pass 0 fail. Sau đó chạy `build.cmd` bản dùng thật: passed 0 warning, 0 error (`bin\AutoDock.exe`/`bin\AutoDock.dll` cập nhật).
+- Đã mở lại `bin\AutoDock.exe` và chụp màn hình lúc 15:48:38: danh sách hiển thị đúng 2 row BlueStacks `Pie64 · emulator-5554` Online 1.2.4 và `Pie64_1 · emulator-5564` Online 1.2.4; badge `2 online · 0 auto`; không còn row trùng/offline. Chưa thao tác game/claim; không sửa `tools/open-daily-task-v3.ps1`.
+
+### Luật 223 - OpenCode - 2026-12-29 - Chạy V3 task 1001 trên giả lập đuôi 5554
+
+- Nền tảng: OpenCode. Mục tiêu: dùng `tools/open-daily-task-v3.ps1` kết nối giả lập `emulator-5554`.
+- Chạy `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\open-daily-task-v3.ps1 -Serial emulator-5554`; không sửa script.
+- Kết quả: ADB online, Game PID 4167, tạo JDWP forward tcp:58156, JDI attach thành công, Cocos game-thread callback chạy, `Cocos evalString returned: 1`, đã gọi handler task 1001 một lần ở state index 1.
+- Sau 8 giây không quan sát được response callback; tool báo `trang thai nhan Unknown` và thoát mã 1; không retry, không báo đã nhận thưởng. Kiểm tra sau đó game vẫn PID 4167; forward đã được dọn.
+- Việc còn lại: điều tra vì sao response callback `row._task.rewardClaimed` không đổi hoặc xác minh server readback trước khi thử lại; không gọi lại khi chưa có xác minh.

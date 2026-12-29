@@ -162,10 +162,18 @@ internal static class EmulatorDiscoveryTests
             Check.True(service.Devices.Single().IsPresent, "previously excluded real emulator is discovered again");
 
             service.Remove("2da72e3c0b026062");
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    "2da72e3c0b026062", "AndroidId", "2da72e3c0b026062", "LDPlayer · LDPlayer · emulator-5554",
+                    EmulatorProviderClassifier.LdPlayer, ["emulator-5554"], "ONLINE", "1.2.4", null, "LDPlayer")
+            ]);
+            Check.Equal(0, service.Devices.Count, "removal hides the row for the current app session");
+
             service.Save();
             var reloaded = new DeviceResearchStore(path, Path.Combine(root, "emulators.json")).Load();
-            Check.Equal(1, reloaded.ExcludedKeys.Count, "current-schema exclusions remain persistent after explicit remove");
-            Check.True(reloaded.ExcludedKeys.Contains("2da72e3c0b026062"), "explicitly removed key stays excluded");
+            Check.Equal(0, reloaded.ExcludedKeys.Count, "removal exclusions do not persist across app reload");
+            Check.True(!reloaded.ExcludedKeys.Contains("2da72e3c0b026062"), "removed key is not permanently excluded");
         }
         finally
         {
@@ -217,6 +225,203 @@ internal static class EmulatorDiscoveryTests
             Check.Equal("LDPlayer", record.LdPlayerInstanceName, "LDPlayer instance mapping is recorded");
             Check.Sequence(["Làm nhiệm vụ ngày"], record.EnabledActivities, "user activity settings are preserved");
             Check.True(record.IsPresent, "corrected row is present online");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [TestCase("ED08")]
+    public static void ED08_PersistedSchema2ExclusionsAreIgnoredSoOnlineEmulatorAppears()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "AutoDock.Tests." + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var path = Path.Combine(root, "device-research.json");
+            File.WriteAllText(path,
+                """
+                {
+                  "SchemaVersion": 2,
+                  "Devices": [],
+                  "ExcludedKeys": ["6bfab95209acc3b0", "emulator-5564", "127.0.0.1:5565"]
+                }
+                """);
+            var store = new DeviceResearchStore(path, Path.Combine(root, "emulators.json"));
+            var loaded = store.Load();
+            Check.Equal(0, loaded.ExcludedKeys.Count, "persisted exclusion keys from older schema 2 files are ignored");
+
+            var service = new DeviceResearchService(store);
+            service.Load();
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    "6bfab95209acc3b0", "AndroidId", "6bfab95209acc3b0",
+                    "BlueStacks · Pie64_1 · emulator-5564", EmulatorProviderClassifier.BlueStacks,
+                    ["127.0.0.1:5565", "emulator-5564"], "ONLINE", "1.2.4", "Pie64_1", null)
+            ]);
+
+            var record = service.Devices.Single();
+            Check.Equal("6bfab95209acc3b0", record.Key, "online emulator row is recreated despite old exclusion keys");
+            Check.True(record.IsPresent, "online emulator is visible in the tool list");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [TestCase("ED09")]
+    public static void ED09_DiscoveryMergesAliasAndInstanceRowsIntoOneOnlineRow()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "AutoDock.Tests." + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var service = new DeviceResearchService(new DeviceResearchStore(
+                Path.Combine(root, "device-research.json"),
+                Path.Combine(root, "emulators.json")));
+            service.Load();
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    "127.0.0.1:5565", "AdbSerial", "127.0.0.1:5565",
+                    "BlueStacks · Pie64_1 · 127.0.0.1:5565",
+                    EmulatorProviderClassifier.BlueStacks, ["127.0.0.1:5565"],
+                    "OFFLINE", "Chua cai", "Pie64_1", null)
+            ]);
+            Check.Equal(1, service.Devices.Count, "offline TCP alias creates one row");
+            service.Devices[0].EnabledActivities = ["DailyTask"];
+            service.Devices[0].AutoRequested = true;
+
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    "emulator-5564", "AdbSerial", "emulator-5564",
+                    "BlueStacks · Pie64_1 · emulator-5564",
+                    EmulatorProviderClassifier.BlueStacks, ["emulator-5564"],
+                    "OFFLINE", "Chua cai", "Pie64_1", null)
+            ]);
+            Check.Equal(1, service.Devices.Count, "emulator console alias updates the same row");
+
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    "6bfab95209acc3b0", "AndroidId", "6bfab95209acc3b0",
+                    "BlueStacks · Pie64_1 · emulator-5564",
+                    EmulatorProviderClassifier.BlueStacks,
+                    ["127.0.0.1:5565", "emulator-5564"],
+                    "ONLINE", "1.2.4", "Pie64_1", null)
+            ]);
+
+            var record = service.Devices.Single();
+            Check.Equal("6bfab95209acc3b0", record.Key, "online AndroidId upgrades the merged row key");
+            Check.Equal("ONLINE", record.LastKnownState, "merged row reflects online state");
+            Check.True(record.IsPresent, "merged row is present in the tool list");
+            Check.Equal("Pie64_1", record.BlueStacksInstanceName, "BlueStacks instance mapping is retained");
+            Check.Sequence(["DailyTask"], record.EnabledActivities, "user activity settings survive alias upgrades");
+            Check.True(record.AutoRequested, "auto flag survives alias upgrades");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [TestCase("ED10")]
+    public static void ED10_RemovalHidesAliasesForSessionUntilRefresh()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "AutoDock.Tests." + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var service = new DeviceResearchService(new DeviceResearchStore(
+                Path.Combine(root, "device-research.json"),
+                Path.Combine(root, "emulators.json")));
+            service.Load();
+            var online = new DeviceResearchObservation(
+                "6bfab95209acc3b0", "AndroidId", "6bfab95209acc3b0",
+                "BlueStacks · Pie64_1 · emulator-5564",
+                EmulatorProviderClassifier.BlueStacks,
+                ["127.0.0.1:5565", "emulator-5564"],
+                "ONLINE", "1.2.4", "Pie64_1", null);
+            service.ApplySuccessfulDiscovery([online]);
+            service.Remove(service.Devices.Single().Key);
+
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    "127.0.0.1:5565", "AdbSerial", "127.0.0.1:5565",
+                    "BlueStacks · Pie64_1 · 127.0.0.1:5565",
+                    EmulatorProviderClassifier.BlueStacks, ["127.0.0.1:5565"],
+                    "OFFLINE", "Chua cai", "Pie64_1", null)
+            ]);
+            Check.Equal(0, service.Devices.Count, "removed row stays hidden under its TCP alias");
+
+            service.ApplySuccessfulDiscovery([online]);
+            Check.Equal(0, service.Devices.Count, "removed row stays hidden when AndroidId returns");
+
+            service.ClearExcluded();
+            service.ApplySuccessfulDiscovery([online]);
+            Check.Equal(1, service.Devices.Count, "refresh clears session exclusion so the emulator reappears");
+            Check.True(service.Devices.Single().IsPresent, "restored row is present");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [TestCase("ED11")]
+    public static void ED11_LoadConsolidatesPersistedDuplicateRowsForSameInstance()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "AutoDock.Tests." + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var path = Path.Combine(root, "device-research.json");
+            File.WriteAllText(path,
+                """
+                {
+                  "SchemaVersion": 2,
+                  "Devices": [
+                    {
+                      "Key": "127.0.0.1:5565",
+                      "IdentityKind": "AdbSerial",
+                      "IdentityValue": "127.0.0.1:5565",
+                      "DisplayName": "BlueStacks · Pie64_1 · 127.0.0.1:5565",
+                      "EmulatorProvider": "BlueStacks",
+                      "Serials": ["127.0.0.1:5565"],
+                      "LastKnownState": "OFFLINE",
+                      "EnabledActivities": ["DailyTask"],
+                      "BlueStacksInstanceName": "Pie64_1",
+                      "Order": 0
+                    },
+                    {
+                      "Key": "emulator-5564",
+                      "IdentityKind": "AdbSerial",
+                      "IdentityValue": "emulator-5564",
+                      "DisplayName": "BlueStacks · Pie64_1 · emulator-5564",
+                      "EmulatorProvider": "BlueStacks",
+                      "Serials": ["emulator-5564"],
+                      "LastKnownState": "ONLINE",
+                      "CloseEventBanner": true,
+                      "BlueStacksInstanceName": "Pie64_1",
+                      "Order": 1
+                    }
+                  ],
+                  "ExcludedKeys": []
+                }
+                """);
+            var service = new DeviceResearchService(new DeviceResearchStore(
+                path, Path.Combine(root, "emulators.json")));
+            service.Load();
+
+            var record = service.Devices.Single();
+            Check.Equal("Pie64_1", record.BlueStacksInstanceName, "duplicate same-instance rows are merged on load");
+            Check.Sequence(["DailyTask"], record.EnabledActivities, "activity settings from first duplicate are retained");
+            Check.True(record.CloseEventBanner, "settings from second duplicate are retained");
         }
         finally
         {

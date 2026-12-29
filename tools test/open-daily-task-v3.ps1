@@ -1,4 +1,6 @@
-﻿param(
+﻿# // không sửa code
+
+param(
     [string]$Serial = '',
     [string]$Package = 'com.thegioinuoc.vn',
     [switch]$OpenOnly,
