@@ -36,14 +36,14 @@ public sealed class GameRuntimeMonitor(string adbPath)
         {
             if (!gameInstalled)
                 return Snapshot(GameRuntimeState.NotInstalled, serial, null, false,
-                    $"Không tìm thấy game {AdbDeviceService.GamePackage} trên {serial}.");
+                    $"Chưa cài game trên {serial}.");
 
             var process = await adb.RunAsync(
                 ["-s", serial, "shell", "pidof", AdbDeviceService.GamePackage],
                 TimeSpan.FromSeconds(5), cancellationToken);
             if (IsDeviceTransportError(process))
                 return Snapshot(GameRuntimeState.Disconnected, serial, null, false,
-                    $"Mất kết nối ADB với {serial}: {process.Error.Trim()}");
+                    $"Mất kết nối ADB tới {serial}: {process.Error.Trim()}");
             var processId = process.Output.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(value => value.All(char.IsDigit));
             if (string.IsNullOrWhiteSpace(processId))
@@ -55,7 +55,7 @@ public sealed class GameRuntimeMonitor(string adbPath)
                 TimeSpan.FromSeconds(8), cancellationToken);
             if (IsDeviceTransportError(activity))
                 return Snapshot(GameRuntimeState.Disconnected, serial, processId, false,
-                    $"Mất kết nối ADB với {serial}: {activity.Error.Trim()}");
+                    $"Mất kết nối ADB tới {serial}: {activity.Error.Trim()}");
             var resumedLine = activity.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(line => line.Contains("mResumedActivity:", StringComparison.Ordinal));
             var isForeground = resumedLine?.Contains(AdbDeviceService.GamePackage, StringComparison.OrdinalIgnoreCase) == true;
@@ -72,20 +72,20 @@ public sealed class GameRuntimeMonitor(string adbPath)
                               anrPid == processId;
             if (matchingAnr)
                 return Snapshot(GameRuntimeState.AnrRecorded, serial, processId, isForeground,
-                    $"Android đã ghi nhận ANR cho tiến trình game PID {processId} trên {serial}.");
+                    $"Game bị treo (ANR) trên {serial}.");
 
-            var foreground = isForeground ? "đang ở trước" : "còn tiến trình nhưng đang nền";
+            var foreground = isForeground ? "đang chạy" : "đang chạy nền";
             return Snapshot(GameRuntimeState.Running, serial, processId, isForeground,
-                $"Game {foreground} trên {serial} (PID {processId}).");
+                $"Game {foreground} trên {serial}.");
         }
         catch (TimeoutException ex)
         {
             return Snapshot(GameRuntimeState.AdbUnresponsive, null, null, false,
-                "ADB không phản hồi; emulator có thể đang treo: " + ex.Message);
+                "ADB không phản hồi; giả lập có thể đang treo: " + ex.Message);
         }
         catch (FileNotFoundException)
         {
-            return Snapshot(GameRuntimeState.Unknown, null, null, false, "Không tìm thấy HD-Adb.exe.");
+            return Snapshot(GameRuntimeState.Unknown, null, null, false, "Không tìm thấy ADB của BlueStacks.");
         }
         catch (IOException ex)
         {
@@ -93,7 +93,7 @@ public sealed class GameRuntimeMonitor(string adbPath)
         }
         catch (Win32Exception ex)
         {
-            return Snapshot(GameRuntimeState.Unknown, null, null, false, "Không chạy được HD-Adb.exe: " + ex.Message);
+            return Snapshot(GameRuntimeState.Unknown, null, null, false, "Không chạy được ADB: " + ex.Message);
         }
     }
 

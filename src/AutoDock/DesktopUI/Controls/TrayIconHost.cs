@@ -40,8 +40,8 @@ internal sealed class TrayIconHost : IDisposable
         hintShown = true;
         trayIcon.ShowBalloonTip(
             2500,
-            "AutoDock vẫn chạy ngầm",
-            "ADB vẫn được quét và auto vẫn chạy. Bấm đúp biểu tượng ở khay để mở lại; chuột phải để thoát hẳn.",
+            "AutoDock đang chạy nền",
+            "ADB vẫn được quét và auto vẫn chạy. Bấm đúp biểu tượng để mở lại.",
             ToolTipIcon.Info);
     }
 

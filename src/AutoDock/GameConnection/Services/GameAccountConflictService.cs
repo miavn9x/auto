@@ -34,7 +34,7 @@ public sealed class GameAccountConflictService(string adbPath)
         {
             using var screen = await CaptureAsync(serial, cancellationToken);
             if (!IsConflictDialog(screen))
-                return new(AccountConflictStatus.NotFound, "Không thấy đúng thông báo đăng nhập ở thiết bị khác và nút Khởi Động Lại.");
+                return new(AccountConflictStatus.NotFound, "Không thấy thông báo tài khoản đăng nhập nơi khác.");
 
             var x = (int)Math.Round(540 * screen.Width / (double)ReferenceWidth);
             var y = (int)Math.Round(1275 * screen.Height / (double)ReferenceHeight);
@@ -45,15 +45,15 @@ public sealed class GameAccountConflictService(string adbPath)
                 return new(AccountConflictStatus.Failed, "ADB không bấm được nút Khởi Động Lại: " + result.Error.Trim());
 
             return new(AccountConflictStatus.RestartPressed,
-                $"Đã bấm nút Khởi Động Lại sau khi nhận diện thông báo tài khoản đăng nhập ở thiết bị khác trên {serial}.");
+                $"Đã bấm Khởi Động Lại sau thông báo tài khoản đăng nhập nơi khác trên {serial}.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return new(AccountConflictStatus.Failed, "Đã hủy thao tác restart sau thông báo đăng nhập thiết bị khác.");
+            return new(AccountConflictStatus.Failed, "Đã hủy khởi động lại sau thông báo đăng nhập nơi khác.");
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            return new(AccountConflictStatus.Failed, "Không xử lý được thông báo đăng nhập ở thiết bị khác: " + ex.Message);
+            return new(AccountConflictStatus.Failed, "Không xử lý được thông báo đăng nhập nơi khác: " + ex.Message);
         }
     }
 
@@ -128,12 +128,12 @@ public sealed class GameAccountConflictService(string adbPath)
         }
 
         var error = await errorTask;
-        if (process.ExitCode != 0) throw new IOException("ADB screencap lỗi: " + error.Trim());
+        if (process.ExitCode != 0) throw new IOException("ADB không chụp được màn hình: " + error.Trim());
         using var imageStream = new MemoryStream(output.ToArray());
         using var decoded = new Bitmap(imageStream);
         if (decoded.Width < 1 || decoded.Height < 1 ||
             Math.Abs(decoded.Width / (double)decoded.Height - 9.0 / 16) > 0.01)
-            throw new InvalidOperationException("Popup chỉ được dò trên màn hình game dọc 9:16.");
+            throw new InvalidOperationException("Thông báo chỉ hỗ trợ màn hình dọc 9:16.");
         return new Bitmap(decoded);
     }
 

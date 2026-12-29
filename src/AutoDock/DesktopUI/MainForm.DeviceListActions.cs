@@ -25,7 +25,7 @@ internal sealed partial class MainForm
         deviceListPanel.ClearHover();
         deviceListPanel.Invalidate();
         UpdateCount();
-        AddLog($"Đã xóa khỏi danh sách: {row.Name}");
+        AddLog($"Đã xóa giả lập: {row.Name}");
     }
 
     private void SaveDeviceList()
@@ -40,12 +40,12 @@ internal sealed partial class MainForm
             deviceResearchService.Save();
             listDirty = false;
             UpdateSaveButton();
-            AddLog($"Đã lưu {rows.Count} giả lập theo thứ tự hiện tại.");
+            AddLog($"Đã lưu {rows.Count} giả lập.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             AddLog("Không lưu được danh sách giả lập: " + ex.Message);
-            MessageBox.Show(this, "Không lưu được danh sách giả lập. File trước đó vẫn được giữ.\n\n" + ex.Message,
+            MessageBox.Show(this, "Không lưu được danh sách giả lập. File cũ vẫn được giữ.\n\n" + ex.Message,
                 "AutoDock", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -100,14 +100,14 @@ internal sealed partial class MainForm
             gameRecoveryStates.Remove(row.Key);
             CancelAccountConflictRestart(row);
             row.RuntimeStatus = null;
-            AddLog($"Đã tắt công tắc tổng cho {row.Name}; toàn bộ auto dừng, cấu hình checkbox con được giữ lại.", row);
+            AddLog($"Đã tắt công tắc tự động của {row.Name}; giữ nguyên cấu hình chức năng.", row);
             return;
         }
 
         // A new explicit auto request overrides a previous manual-stop intent.
         // Otherwise EnsureRequestedEmulatorStartedAsync returns before issuing Start.
         row.UserStopIntent = false;
-        AddLog($"Đã bật công tắc tổng cho {row.Name}; chỉ các chức năng con đang bật mới được phép chạy.", row);
+        AddLog($"Đã bật công tắc tự động của {row.Name}.", row);
         if (row.State == "ONLINE")
         {
             await QueueRuntimeCheckAsync(row);
@@ -119,7 +119,7 @@ internal sealed partial class MainForm
             await EnsureRequestedEmulatorStartedAsync(row);
             return;
         }
-        AddLog($"ADB chưa xác nhận trạng thái {row.State}; chưa gửi lệnh mở để tránh gọi nhầm instance.", row);
+        AddLog($"Chưa xác định được trạng thái giả lập ({row.State}); chưa mở để tránh nhầm máy.", row);
     }
 
     private void OpenDeviceMenu(DeviceRow row, Point screenLocation)

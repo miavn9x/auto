@@ -25,15 +25,15 @@ internal sealed partial class MainForm
             if (!item.Enabled)
             {
                 if (activeDevice is not null) dailyTaskPanelDispatchedKeys.Remove(activeDevice.Key);
-                AddLog("Đã tắt Làm nhiệm vụ ngày; chức năng này sẽ không được chạy.", activeDevice);
+                AddLog("Đã tắt Làm nhiệm vụ ngày.", activeDevice);
             }
             else if (activeDevice is null)
             {
-                AddLog("Đã lưu cấu hình Làm nhiệm vụ ngày; chọn giả lập và bật công tắc tổng để chạy.");
+                AddLog("Đã bật Làm nhiệm vụ ngày. Chọn giả lập và bật công tắc tự động để chạy.");
             }
             else if (!activeDevice.Selected)
             {
-                AddLog("Đã lưu cấu hình Làm nhiệm vụ ngày; chờ bật công tắc tổng trên danh sách giả lập.", activeDevice);
+                AddLog("Đã bật Làm nhiệm vụ ngày. Bật công tắc tự động của giả lập để chạy.", activeDevice);
             }
             else
             {
@@ -44,10 +44,10 @@ internal sealed partial class MainForm
         }
 
         var logMessage = !item.Enabled
-            ? $"Đã tắt chức năng: {item.Title}"
+            ? $"Đã tắt {item.Title}."
             : activeDevice is null || !activeDevice.Selected
-                ? $"Đã bật cấu hình con: {item.Title}. CHƯA CHẠY — công tắc tổng giả lập đang OFF."
-                : $"Đã bật cấu hình con: {item.Title}; công tắc tổng đang ON. Chức năng này chưa được hỗ trợ.";
+                ? $"Đã bật {item.Title}. Bật công tắc tự động của giả lập để chạy."
+                : $"{item.Title}: chưa được hỗ trợ.";
         AddLog(logMessage, activeDevice);
     }
 
@@ -62,17 +62,17 @@ internal sealed partial class MainForm
             var message = await deviceOperations.EnqueueAsync(serial, async () =>
             {
                 if (shuttingDown || !item.Enabled || (requireMasterEnabled && !row.Selected))
-                    return "Bỏ qua nhận thưởng Nhiệm vụ Đăng nhập vì chức năng hoặc công tắc tổng đã tắt, hoặc AutoDock đang thoát.";
+                    return "Nhiệm vụ Đăng nhập: chưa nhận được.";
 
                 return await cocosTaskPanelOpener.ClaimLoginTask1001Async(serial);
             });
 
             if (!shuttingDown && !IsDisposed) AddLog(message, row);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             if (!shuttingDown && !IsDisposed)
-                AddLog($"Không nhận được thưởng Nhiệm vụ Đăng nhập trên {serial}: {ex.Message}", row);
+                AddLog("Nhiệm vụ Đăng nhập: chưa nhận được.", row);
         }
     }
 
@@ -148,8 +148,8 @@ internal sealed partial class MainForm
                 MarkListDirty();
                 SaveDeviceList();
                 AddLog(closeEvent.Checked
-                    ? "Đã bật xử lý banner sự kiện khi vào game. Nhấn Lưu để ghi cấu hình riêng của giả lập."
-                    : "Đã tắt xử lý banner sự kiện; lần vào game tiếp theo sẽ bỏ qua.", row);
+                    ? "Đã bật đóng banner sự kiện khi vào game."
+                    : "Đã tắt đóng banner sự kiện.", row);
             };
             body.Controls.Add(closeEvent);
 
@@ -203,8 +203,8 @@ internal sealed partial class MainForm
                 MarkListDirty();
                 SaveDeviceList();
                 AddLog(restartOnConflict.Checked
-                    ? $"Đã bật restart khi phát hiện tài khoản đăng nhập ở thiết bị khác; chờ {delayMinutes.Value} phút. Nhấn Lưu để lưu cấu hình."
-                    : "Đã tắt restart khi phát hiện tài khoản đăng nhập ở thiết bị khác.", row);
+                    ? $"Đã bật tự khởi động lại khi tài khoản đăng nhập nơi khác; chờ {delayMinutes.Value} phút."
+                    : "Đã tắt tự khởi động lại khi tài khoản đăng nhập nơi khác.", row);
             };
             delayMinutes.ValueChanged += (_, _) =>
             {

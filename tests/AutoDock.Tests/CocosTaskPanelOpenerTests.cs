@@ -45,7 +45,7 @@ internal static class CocosTaskPanelOpenerTests
     }
 
     [TestCase("CL03")]
-    public static void CL03_ParseAndValidateSuccessfulClaimMarkerStillMarksServerReadbackUnverified()
+    public static void CL03_ValidateSuccessfulClaimMarkerReportsReceivedConcisely()
     {
         const string json =
             "{\"dailyAvailable\":true,\"selectedIndex\":1,\"taskId\":1001,\"taskRowFound\":true," +
@@ -64,18 +64,11 @@ internal static class CocosTaskPanelOpenerTests
         Check.True(marker.ResponseCallbackObserved, "client callback observed");
         Check.True(marker.RewardClaimedObserved, "rewardClaimed=true observed after claim");
         Check.Equal<bool?>(true, marker.ProgressComplete, "progress complete recorded separately from claimed flag");
-        Check.True(message.Contains("emulator-5554", StringComparison.Ordinal), "message names serial");
-        Check.True(message.Contains("Nhiệm vụ Đăng nhập", StringComparison.Ordinal), "message uses the daily task name");
-        Check.True(message.Contains("game đã báo đã nhận thưởng", StringComparison.Ordinal), "message reports observed game confirmation");
-        Check.True(message.Contains("chưa kiểm tra lại từ máy chủ", StringComparison.Ordinal), "message avoids claiming server confirmation");
-        Check.True(!message.Contains("rewardClaimed", StringComparison.Ordinal) &&
-                   !message.Contains("handler", StringComparison.Ordinal) &&
-                   !message.Contains("1001", StringComparison.Ordinal),
-            "message avoids internal field names and task id");
+        Check.Equal("Nhiệm vụ Đăng nhập: đã nhận.", message, "success log is concise");
     }
 
     [TestCase("CL04")]
-    public static void CL04_ValidateMarkerTreatsMissingResponseCallbackAsUnknown()
+    public static void CL04_ValidateMarkerReportsMissingResponseCallbackConcisely()
     {
         var marker = new CocosTaskClaimMarker(
             true, 1, true, 1, true, ResponseCallbackObserved: false,
@@ -83,25 +76,19 @@ internal static class CocosTaskPanelOpenerTests
 
         var exception = Check.Throws<InvalidOperationException>(
             () => CocosTaskPanelOpener.ValidateClaimMarker(marker, "emulator-5554"),
-            "missing callback must fail as unknown");
+            "missing callback must fail as not received");
 
-        Check.True(exception.Message.Contains("Chưa xác định", StringComparison.Ordinal), "unknown status is reported in Vietnamese");
-        Check.True(exception.Message.Contains("Không tự động thử lại", StringComparison.Ordinal), "does not retry");
-        Check.True(!exception.Message.Contains("rewardClaimed", StringComparison.Ordinal) &&
-                   !exception.Message.Contains("handler", StringComparison.Ordinal),
-            "error avoids internal field names");
+        Check.Equal("Nhiệm vụ Đăng nhập: chưa nhận được.", exception.Message, "failure log is concise");
     }
 
     [TestCase("CL05")]
-    public static void CL05_ValidateMarkerSkipsIncompleteTaskAndRejectsMissingRow()
+    public static void CL05_ValidateMarkerReportsIncompleteTaskAndMissingRowConcisely()
     {
         var notReady = new CocosTaskClaimMarker(
             true, 1, true, 0, ClaimInvoked: false, ResponseCallbackObserved: false,
             AlreadyClaimed: false, RewardClaimedObserved: false, ProgressComplete: false, null);
         var notReadyMessage = CocosTaskPanelOpener.ValidateClaimMarker(notReady, "emulator-5554");
-        Check.True(notReadyMessage.Contains("Nhiệm vụ Đăng nhập chưa hoàn thành", StringComparison.Ordinal), "incomplete task is skipped");
-        Check.True(notReadyMessage.Contains("bỏ qua", StringComparison.Ordinal), "incomplete task skip is explicit");
-        Check.True(!notReadyMessage.Contains("handler", StringComparison.Ordinal), "skip message avoids internal handler term");
+        Check.Equal("Nhiệm vụ Đăng nhập: chưa nhận được.", notReadyMessage, "incomplete task reports not received concisely");
         Check.True(!notReady.ClaimInvoked, "state 0 must not invoke claim");
 
         var missingRow = new CocosTaskClaimMarker(
@@ -111,14 +98,11 @@ internal static class CocosTaskPanelOpenerTests
         var missingRowError = Check.Throws<InvalidOperationException>(
             () => CocosTaskPanelOpener.ValidateClaimMarker(missingRow, "emulator-5554"),
             "missing row fails validation");
-        Check.True(missingRowError.Message.Contains("Không tìm thấy Nhiệm vụ Đăng nhập", StringComparison.Ordinal), "task name is reported");
-        Check.True(!missingRowError.Message.Contains("1001", StringComparison.Ordinal) &&
-                   !missingRowError.Message.Contains("row", StringComparison.Ordinal),
-            "missing row error avoids internal task id and row term");
+        Check.Equal("Nhiệm vụ Đăng nhập: chưa nhận được.", missingRowError.Message, "missing row reports not received concisely");
     }
 
     [TestCase("CL06")]
-    public static void CL06_ValidateMarkerSkipsAlreadyClaimedTaskEvenWhenRowIsHidden()
+    public static void CL06_ValidateMarkerReportsAlreadyClaimedTaskAsDoneConcisely()
     {
         const string json =
             "{\"dailyAvailable\":true,\"selectedIndex\":1,\"taskId\":1001,\"taskRowFound\":false," +
@@ -130,11 +114,7 @@ internal static class CocosTaskPanelOpenerTests
 
         Check.True(marker.AlreadyClaimed, "already claimed flag is parsed");
         Check.True(!marker.ClaimInvoked, "already claimed task does not invoke handler again");
-        Check.True(message.Contains("Nhiệm vụ Đăng nhập đã được nhận thưởng trước đó", StringComparison.Ordinal), "skip reason is explicit");
-        Check.True(message.Contains("bỏ qua", StringComparison.Ordinal), "already claimed task is skipped");
-        Check.True(!message.Contains("rewardClaimed", StringComparison.Ordinal) &&
-                   !message.Contains("1001", StringComparison.Ordinal),
-            "already-claimed message avoids internal field names and task id");
+        Check.Equal("Nhiệm vụ Đăng nhập: đã xong.", message, "already claimed task reports done concisely");
     }
 
     private static int Count(string text, string value)

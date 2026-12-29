@@ -29,7 +29,7 @@ public sealed class GameEventBannerService(string adbPath)
             await Task.Delay(TimeSpan.FromMilliseconds(700), cancellationToken);
             using var initial = await CaptureAsync(serial, cancellationToken);
             if (!IsBanner(initial))
-                return new(EventBannerStatus.NotFound, "Không thấy banner sự kiện trên màn hình hiện tại.");
+                return new(EventBannerStatus.NotFound, "Không thấy banner sự kiện.");
 
             if (!IsNoShowChecked(initial))
             {
@@ -43,7 +43,7 @@ public sealed class GameEventBannerService(string adbPath)
             using var eventPage = await CaptureAsync(serial, cancellationToken);
             if (!MatchesAtReferencePosition(eventPage, EventBackTemplate, 0, 1712, EventTemplateMask.RedOrBright))
                 return new(EventBannerStatus.CouldNotConfirm,
-                    "Đã chọn không hiện hôm nay và bấm Đi Đến Sự Kiện, nhưng chưa nhận diện được nút quay lại; dừng để tránh chạm nhầm.");
+                    "Đã chọn không hiện hôm nay và bấm Đi Đến Sự Kiện nhưng không thấy nút quay lại; dừng để tránh chạm nhầm.");
 
             await TapAsync(serial, eventPage, 77, 1790, cancellationToken);
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
@@ -51,16 +51,16 @@ public sealed class GameEventBannerService(string adbPath)
             using var returned = await CaptureAsync(serial, cancellationToken);
             return IsBanner(returned) || MatchesAtReferencePosition(
                 returned, EventBackTemplate, 0, 1712, EventTemplateMask.RedOrBright)
-                ? new(EventBannerStatus.CouldNotConfirm, "Đã bấm quay lại nhưng màn hình game chưa được xác nhận.")
-                : new(EventBannerStatus.Closed, "Đã đánh dấu không hiện hôm nay, vào trang sự kiện rồi quay lại game.");
+                ? new(EventBannerStatus.CouldNotConfirm, "Đã bấm quay lại nhưng chưa xác nhận được màn hình game.")
+                : new(EventBannerStatus.Closed, "Đã đóng banner sự kiện và quay lại game.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return new(EventBannerStatus.Failed, "Đã hủy xử lý banner sự kiện.");
+            return new(EventBannerStatus.Failed, "Đã hủy đóng banner sự kiện.");
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            return new(EventBannerStatus.Failed, "Không xử lý được banner sự kiện: " + ex.Message);
+            return new(EventBannerStatus.Failed, "Không đóng được banner sự kiện: " + ex.Message);
         }
     }
 
@@ -96,13 +96,13 @@ public sealed class GameEventBannerService(string adbPath)
         }
 
         var error = await errorTask;
-        if (process.ExitCode != 0) throw new IOException("ADB screencap lỗi: " + error.Trim());
+        if (process.ExitCode != 0) throw new IOException("ADB không chụp được màn hình: " + error.Trim());
 
         using var imageStream = new MemoryStream(output.ToArray());
         using var decoded = new Bitmap(imageStream);
         if (decoded.Width < 1 || decoded.Height < 1 ||
             Math.Abs(decoded.Width / (double)decoded.Height - 9.0 / 16) > 0.01)
-            throw new InvalidOperationException("Banner chỉ được dò trên màn hình game dọc 9:16.");
+            throw new InvalidOperationException("Banner chỉ hỗ trợ màn hình dọc 9:16.");
         return new Bitmap(decoded);
     }
 

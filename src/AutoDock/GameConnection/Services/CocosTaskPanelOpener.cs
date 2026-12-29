@@ -296,29 +296,27 @@ inspectTask(Date.now() + 2000);
 
     internal static string ValidateClaimMarker(CocosTaskClaimMarker marker, string serial)
     {
-        if (!marker.DailyAvailable)
-            throw new InvalidOperationException(
-                "Không mở được mục Nhiệm vụ Hàng ngày; chưa thể nhận thưởng.");
-        if (marker.SelectedIndex != 1)
-            throw new InvalidOperationException(
-                "Không chọn được thẻ Nhiệm vụ Hàng ngày; chưa thể nhận thưởng.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(serial);
+
+        const string notReceived = "Nhiệm vụ Đăng nhập: chưa nhận được.";
+        if (!marker.DailyAvailable ||
+            marker.SelectedIndex != 1 ||
+            (!marker.AlreadyClaimed && !marker.TaskRowFound))
+        {
+            throw new InvalidOperationException(notReceived);
+        }
         if (marker.AlreadyClaimed)
-            return $"Nhiệm vụ Đăng nhập đã được nhận thưởng trước đó trên {serial}; bỏ qua, không nhận lại.";
-        if (!marker.TaskRowFound)
-            throw new InvalidOperationException(
-                "Không tìm thấy Nhiệm vụ Đăng nhập trong bảng nhiệm vụ ngày; chưa thể nhận thưởng.");
+            return "Nhiệm vụ Đăng nhập: đã xong.";
         if (!marker.ClaimInvoked)
         {
             if (marker.ProgressComplete == false)
-                return $"Nhiệm vụ Đăng nhập chưa hoàn thành trên {serial}; bỏ qua, không bấm nhận thưởng.";
-            throw new InvalidOperationException(
-                "Nhiệm vụ Đăng nhập chưa ở trạng thái có thể nhận thưởng; chưa bấm nhận.");
+                return notReceived;
+            throw new InvalidOperationException(notReceived);
         }
         if (!marker.ResponseCallbackObserved || !marker.RewardClaimedObserved)
-            throw new InvalidOperationException(
-                "Đã bấm nhận thưởng Nhiệm vụ Đăng nhập nhưng chưa thấy game xác nhận trong thời hạn; trạng thái nhận thưởng: Chưa xác định. Không tự động thử lại.");
+            throw new InvalidOperationException(notReceived);
 
-        return $"Đã bấm nhận thưởng Nhiệm vụ Đăng nhập trên {serial} một lần; game đã báo đã nhận thưởng nhưng chưa kiểm tra lại từ máy chủ.";
+        return "Nhiệm vụ Đăng nhập: đã nhận.";
     }
 
     private async Task<CocosTaskClaimMarker?> WaitForMarkerAsync(

@@ -43,22 +43,22 @@ public sealed class GameLaunchService(string adbPath)
                 TimeSpan.FromSeconds(5), cancellationToken);
             var currentPid = current.Output.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             if (currentPid != expectedProcessId)
-                return Failed($"Game PID đã đổi trên {serial}; bỏ qua khởi động lại để tránh dừng tiến trình mới.", serial);
+                return Failed($"Game trên {serial} đã thay đổi; bỏ qua khởi động lại để tránh dừng nhầm.", serial);
 
             var stop = await adb.RunAsync(
                 ["-s", serial, "shell", "am", "force-stop", AdbDeviceService.GamePackage],
                 TimeSpan.FromSeconds(6), cancellationToken);
             if (stop.ExitCode != 0)
-                return Failed($"Android không dừng được game đang ANR trên {serial}: {stop.Error.Trim()}", serial);
+                return Failed($"Không dừng được game đang treo trên {serial}: {stop.Error.Trim()}", serial);
 
             var result = await StartComponentAsync(serial, cancellationToken);
             return result.Succeeded
-                ? result with { Message = $"Đã khởi động lại game sau ANR trên {serial}." }
+                ? result with { Message = $"Đã khởi động lại game bị treo trên {serial}." }
                 : result;
         }
         catch (Exception ex) when (ex is FileNotFoundException or TimeoutException or IOException or Win32Exception)
         {
-            return Failed("ADB không phục hồi được game bị ANR: " + ex.Message, null);
+            return Failed("ADB không phục hồi được game bị treo: " + ex.Message, null);
         }
     }
 
@@ -72,9 +72,9 @@ public sealed class GameLaunchService(string adbPath)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (online.Length == 0)
-            return (null, "ADB chưa xác nhận serial online thuộc giả lập đã lưu; chưa mở game.");
+            return (null, "Chưa kết nối được giả lập đã lưu; chưa mở game.");
         if (online.Length > 1)
-            return (null, "Có nhiều serial online khớp giả lập đã lưu; chưa mở để tránh nhầm instance.");
+            return (null, "Nhiều giả lập đã kết nối trùng hồ sơ; chưa mở để tránh nhầm máy.");
 
         var serial = online[0];
         var package = await adb.RunAsync(
@@ -83,7 +83,7 @@ public sealed class GameLaunchService(string adbPath)
         if (package.ExitCode != 0 || !package.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .Any(line => line.TrimStart().StartsWith("package:", StringComparison.OrdinalIgnoreCase)))
         {
-            return (serial, $"Không tìm thấy game ({AdbDeviceService.GamePackage}) trên {serial}.");
+            return (serial, $"Không tìm thấy game trên {serial}.");
         }
 
         return (serial, null);
@@ -101,10 +101,10 @@ public sealed class GameLaunchService(string adbPath)
         {
             var details = string.Join(" ", new[] { launch.Output.Trim(), launch.Error.Trim() }
                 .Where(value => value.Length > 0));
-            return Failed($"Android chưa xác nhận mở {component} trên {serial}. {details}".Trim(), serial);
+            return Failed($"Chưa xác nhận được mở game trên {serial}. {details}".Trim(), serial);
         }
 
-        return new GameLaunchResult(true, $"Đã mở game trên {serial} ({GameActivity}).", serial);
+        return new GameLaunchResult(true, $"Đã mở game trên {serial}.", serial);
     }
 
     private static GameLaunchResult Failed(string message, string? serial) => new(false, message, serial);

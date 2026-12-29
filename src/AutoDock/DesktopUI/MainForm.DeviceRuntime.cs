@@ -66,7 +66,7 @@ internal sealed partial class MainForm
         {
             var instanceName = await ResolveLdPlayerInstanceNameAsync(row);
             if (instanceName is null)
-                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance LDPlayer; chưa gửi lệnh mở.");
+                return EmulatorCommandResult.Unsupported("Không xác định được giả lập LDPlayer; chưa mở.");
             return await EnqueueEmulatorOperationAsync(row,
                 () => ldPlayerInstances.StartAsync(instanceName, row.Profile.Serials));
         }
@@ -75,12 +75,12 @@ internal sealed partial class MainForm
         {
             var blueStacksName = ResolveBlueStacksInstanceName(row);
             if (blueStacksName is null)
-                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh mở.");
+                return EmulatorCommandResult.Unsupported("Không xác định được giả lập BlueStacks; chưa mở.");
             return await EnqueueEmulatorOperationAsync(row,
                 () => Task.FromResult(blueStacksInstances.Start(blueStacksName)));
         }
 
-        return EmulatorCommandResult.Unsupported("Chưa xác định được hãng giả lập cho dòng này; chưa gửi lệnh mở.");
+        return EmulatorCommandResult.Unsupported("Không xác định được hãng giả lập; chưa mở.");
     }
 
     private async Task<EmulatorCommandResult> StopEmulatorInstanceAsync(DeviceRow row)
@@ -89,7 +89,7 @@ internal sealed partial class MainForm
         {
             var instanceName = await ResolveLdPlayerInstanceNameAsync(row);
             if (instanceName is null)
-                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance LDPlayer; chưa gửi lệnh tắt.");
+                return EmulatorCommandResult.Unsupported("Không xác định được giả lập LDPlayer; chưa tắt.");
             return await EnqueueEmulatorOperationAsync(row,
                 () => ldPlayerInstances.StopAsync(instanceName, row.Profile.Serials));
         }
@@ -98,12 +98,12 @@ internal sealed partial class MainForm
         {
             var blueStacksName = ResolveBlueStacksInstanceName(row);
             if (blueStacksName is null)
-                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh tắt.");
+                return EmulatorCommandResult.Unsupported("Không xác định được giả lập BlueStacks; chưa tắt.");
             return await EnqueueEmulatorOperationAsync(row,
                 () => blueStacksInstances.StopAsync(blueStacksName, row.Profile.Serials));
         }
 
-        return EmulatorCommandResult.Unsupported("Chưa xác định được hãng giả lập cho dòng này; chưa gửi lệnh tắt.");
+        return EmulatorCommandResult.Unsupported("Không xác định được hãng giả lập; chưa tắt.");
     }
 
     private async Task<EmulatorCommandResult> RestartEmulatorInstanceAsync(DeviceRow row)
@@ -112,7 +112,7 @@ internal sealed partial class MainForm
         {
             var instanceName = await ResolveLdPlayerInstanceNameAsync(row);
             if (instanceName is null)
-                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance LDPlayer; chưa gửi lệnh khởi động lại.");
+                return EmulatorCommandResult.Unsupported("Không xác định được giả lập LDPlayer; chưa khởi động lại.");
             return await EnqueueEmulatorOperationAsync(row,
                 () => ldPlayerInstances.RestartAsync(instanceName, row.Profile.Serials));
         }
@@ -121,12 +121,12 @@ internal sealed partial class MainForm
         {
             var blueStacksName = ResolveBlueStacksInstanceName(row);
             if (blueStacksName is null)
-                return EmulatorCommandResult.Unsupported("Chưa ánh xạ được serial này tới đúng một instance BlueStacks; chưa gửi lệnh khởi động lại.");
+                return EmulatorCommandResult.Unsupported("Không xác định được giả lập BlueStacks; chưa khởi động lại.");
             return await EnqueueEmulatorOperationAsync(row,
                 () => blueStacksInstances.RestartAsync(blueStacksName, row.Profile.Serials));
         }
 
-        return EmulatorCommandResult.Unsupported("Chưa xác định được hãng giả lập cho dòng này; chưa gửi lệnh khởi động lại.");
+        return EmulatorCommandResult.Unsupported("Không xác định được hãng giả lập; chưa khởi động lại.");
     }
 
     private Task<T> EnqueueEmulatorOperationAsync<T>(DeviceRow row, Func<Task<T>> operation) =>
@@ -140,7 +140,7 @@ internal sealed partial class MainForm
         var dailyQuestEnabled = row.Activities.Any(activity =>
             activity.Title == "Làm nhiệm vụ ngày" && activity.Enabled);
         AddLog(dailyQuestEnabled
-            ? "Làm nhiệm vụ ngày sẽ thử nhận thưởng Nhiệm vụ Đăng nhập một lần; không đọc tiến độ hay nhận các nhiệm vụ khác."
+            ? "Nhiệm vụ Đăng nhập: đang kiểm tra..."
             : "Chức năng đã chọn chưa được hỗ trợ.", row);
     }
 
@@ -163,20 +163,20 @@ internal sealed partial class MainForm
                 {
                     var waitingKey = row.Key + "|daily-waiting-for-serial";
                     if (unsupportedActivityLoggedKeys.Add(waitingKey))
-                        AddLog("Làm nhiệm vụ ngày đang chờ xác định giả lập qua ADB; chưa thử nhận thưởng Nhiệm vụ Đăng nhập.", row);
+                        AddLog("Nhiệm vụ Đăng nhập: đang chờ giả lập.", row);
                     continue;
                 }
 
                 unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
                 dailyTaskPanelDispatchedKeys.Add(row.Key);
-                AddLog($"Bắt đầu Làm nhiệm vụ ngày theo thứ tự; thử nhận thưởng Nhiệm vụ Đăng nhập một lần trên {serial}.", row);
+                AddLog("Nhiệm vụ Đăng nhập: đang kiểm tra...", row);
                 await ClaimLoginTask1001ForActivityAsync(row, item, serial, requireMasterEnabled: true);
                 continue;
             }
 
             var unsupportedKey = row.Key + "|" + item.Title;
             if (unsupportedActivityLoggedKeys.Add(unsupportedKey))
-                AddLog($"Đã bật {item.Title}, nhưng chức năng này chưa được hỗ trợ; chưa báo hoàn tất.", row);
+                AddLog($"{item.Title}: chưa được hỗ trợ.", row);
         }
     }
 
@@ -211,10 +211,10 @@ internal sealed partial class MainForm
 
         var snapshot = row.CurrentSerialAmbiguous
             ? new GameRuntimeSnapshot(GameRuntimeState.AmbiguousSerial, null, null, false,
-                "Có nhiều serial đang khớp hồ sơ này; bỏ qua để tránh kiểm tra nhầm giả lập.")
+                "Nhiều giả lập trùng hồ sơ; bỏ qua để tránh nhầm máy.")
             : row.CurrentSerial is null
                 ? new GameRuntimeSnapshot(GameRuntimeState.Disconnected, null, null, false,
-                    "Không có serial ADB hiện tại cho hồ sơ giả lập này.")
+                    "Chưa có kết nối ADB cho giả lập này.")
                 : await gameRuntimeMonitor.CheckAsync(row.CurrentSerial, row.GameInstalled);
         if (shuttingDown) return;
         var recovery = row.Selected ? GetGameRecoveryState(row.Key) : null;
@@ -226,7 +226,7 @@ internal sealed partial class MainForm
             snapshot = snapshot with
             {
                 State = GameRuntimeState.Launching,
-                Message = "Android đã nhận lệnh mở game; đang chờ tiến trình khởi động."
+                Message = "Đã gửi lệnh mở game; đang chờ game khởi động."
             };
         }
         if (recovery is { ForegroundRequestAccepted: true } &&
@@ -236,7 +236,7 @@ internal sealed partial class MainForm
             snapshot = snapshot with
             {
                 State = GameRuntimeState.Launching,
-                Message = "Android đã nhận lệnh đưa game lên trước; đang chờ activity game."
+                Message = "Đã gửi lệnh đưa game lên trước; đang chờ game hiện lên."
             };
         }
 
@@ -331,12 +331,12 @@ internal sealed partial class MainForm
             row.AccountConflictRestartCancellation = cancellation;
             row.AccountConflictPendingProcessId = snapshot.ProcessId;
             var delayMinutes = Math.Clamp(row.Profile.OtherDeviceLoginRestartDelayMinutes, 1, 120);
-            AddLog($"Đã nhận diện đúng popup tài khoản đăng nhập ở thiết bị khác; sẽ bấm Khởi Động Lại sau {delayMinutes} phút nếu popup và PID vẫn còn.", row);
+            AddLog($"Phát hiện tài khoản đăng nhập nơi khác; sẽ bấm Khởi Động Lại sau {delayMinutes} phút nếu thông báo còn.", row);
             _ = RunAccountConflictRestartAsync(row, snapshot.Serial, snapshot.ProcessId, delayMinutes, cancellation);
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            AddLog("Không quét được popup đăng nhập thiết bị khác: " + ex.Message, row);
+            AddLog("Không kiểm tra được thông báo đăng nhập nơi khác: " + ex.Message, row);
         }
     }
 
@@ -363,7 +363,7 @@ internal sealed partial class MainForm
                 var current = await gameRuntimeMonitor.CheckAsync(serial, row.GameInstalled, cancellation.Token);
                 if (current.State != GameRuntimeState.Running || !current.IsForeground || current.ProcessId != processId)
                 {
-                    AddLog("Bỏ qua restart: tiến trình game hoặc màn hình đã đổi trước khi hết thời gian chờ.", row);
+                    AddLog("Bỏ qua khởi động lại: game hoặc màn hình đã thay đổi.", row);
                     return;
                 }
 
@@ -371,7 +371,7 @@ internal sealed partial class MainForm
                 if (result.Status == AccountConflictStatus.RestartPressed)
                     row.AccountConflictHandledProcessId = processId;
                 if (result.Status == AccountConflictStatus.NotFound)
-                    AddLog("Bỏ qua restart: popup tài khoản khác đã biến mất hoặc không còn khớp mẫu.", row);
+                    AddLog("Bỏ qua khởi động lại: thông báo đăng nhập nơi khác đã biến mất.", row);
                 else
                     AddLog(result.Message, row);
             }, cancellation.Token);
@@ -382,7 +382,7 @@ internal sealed partial class MainForm
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            AddLog("Không hoàn tất được restart sau popup tài khoản khác: " + ex.Message, row);
+            AddLog("Không hoàn tất được khởi động lại sau thông báo đăng nhập nơi khác: " + ex.Message, row);
         }
         finally
         {
@@ -412,7 +412,7 @@ internal sealed partial class MainForm
         if (recovery.ForegroundAttempts >= 3)
         {
             recovery.ForegroundExhausted = true;
-            AddLog("Game còn chạy nền nhưng chưa lên trước sau 3 lệnh; giữ nguyên process và dừng thử đưa lên.", row);
+            AddLog("Game vẫn chạy nền sau 3 lần đưa lên trước; dừng thử.", row);
             return;
         }
 
@@ -435,7 +435,7 @@ internal sealed partial class MainForm
             if (recovery.ForegroundAttempts >= 3)
             {
                 recovery.ForegroundExhausted = true;
-                AddLog("Không đưa được game lên trước sau 3 lần; giữ nguyên process.", row);
+                AddLog("Không đưa được game lên trước sau 3 lần; dừng thử.", row);
             }
         }
         deviceListPanel.Invalidate();
@@ -453,7 +453,7 @@ internal sealed partial class MainForm
         if (recovery.LaunchAttempts >= 3)
         {
             recovery.Exhausted = true;
-            row.RuntimeStatus = snapshot with { Message = "Game vẫn tắt sau 3 lần mở lại; auto dừng thử để tránh vòng lặp." };
+            row.RuntimeStatus = snapshot with { Message = "Game vẫn tắt sau 3 lần mở lại; dừng tự thử." };
             deviceListPanel.Invalidate();
             AddLog(row.RuntimeStatus.Message, row);
             return;
@@ -486,11 +486,11 @@ internal sealed partial class MainForm
             if (recovery.LaunchAttempts >= 3)
             {
                 recovery.Exhausted = true;
-                AddLog("Đã thử mở game 3 lần nhưng chưa được; dừng tự thử lại.", row);
+                AddLog("Đã thử mở game 3 lần nhưng chưa được; dừng tự thử.", row);
             }
             else
             {
-                AddLog($"Sẽ kiểm tra và thử lại sau {retryDelay.TotalSeconds:0} giây.", row);
+                AddLog($"Sẽ thử lại sau {retryDelay.TotalSeconds:0} giây.", row);
             }
         }
         deviceListPanel.Invalidate();
@@ -513,7 +513,7 @@ internal sealed partial class MainForm
             row.RuntimeStatus = snapshot with
             {
                 State = GameRuntimeState.Launching,
-                Message = "Đã phục hồi game sau ANR; đang chờ tiến trình khởi động."
+                Message = "Đã khởi động lại game sau ANR; đang chờ game khởi động."
             };
             deviceListPanel.Invalidate();
         }
@@ -553,7 +553,7 @@ internal sealed partial class MainForm
                 foreach (var activity in activities) activity.Enabled = enabledActivities.Contains(activity.Title);
                 row = new DeviceRow(profile, activities);
                 if (profile.IsPresent)
-                    row.Logs.Add($"[{DateTime.Now:HH:mm:ss}] {row.Name} · {row.State} ({row.Game})");
+                    row.Logs.Add($"[{DateTime.Now:HH:mm:ss}] {row.Name} · {row.State} · {row.Game}");
             }
             rows.Add(row);
         }
@@ -649,19 +649,19 @@ internal sealed partial class MainForm
                 else if (row.State == "OFFLINE")
                 {
                     SetRuntimeStatus(row, new GameRuntimeSnapshot(
-                        GameRuntimeState.Disconnected, null, null, false, "Giả lập đang offline hoặc mất ADB."));
+                        GameRuntimeState.Disconnected, null, null, false, "Giả lập mất kết nối ADB."));
                     await EnsureRequestedEmulatorStartedAsync(row);
                 }
                 else if (row.State == "UNRESPONSIVE")
                 {
                     SetRuntimeStatus(row, new GameRuntimeSnapshot(
                         GameRuntimeState.AdbUnresponsive, null, null, false,
-                        "ADB không phản hồi; giả lập có thể đang treo. Tạm dừng lệnh game."));
+                        "ADB không phản hồi; tạm dừng thao tác game."));
                 }
                 else
                 {
                     SetRuntimeStatus(row, new GameRuntimeSnapshot(
-                        GameRuntimeState.Disconnected, null, null, false, $"ADB chưa sẵn sàng: {row.State}."));
+                        GameRuntimeState.Disconnected, null, null, false, $"ADB chưa sẵn sàng ({row.State})."));
                 }
             }).ToArray();
             await Task.WhenAll(checks);
@@ -691,8 +691,8 @@ internal sealed partial class MainForm
             var onlineCount = rows.Count(row => row.State == "ONLINE");
             var unresponsiveCount = rows.Count(row => row.State == "UNRESPONSIVE");
             var summary = unresponsiveCount == 0
-                ? $"{onlineCount} instance online."
-                : $"{onlineCount} online · {unresponsiveCount} không phản hồi.";
+                ? $"đã kết nối {onlineCount} giả lập."
+                : $"đã kết nối {onlineCount} giả lập · {unresponsiveCount} không phản hồi.";
             if (summary != lastDeviceSummary)
             {
                 AddLog("ADB: " + summary);

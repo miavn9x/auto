@@ -89,7 +89,7 @@ public sealed class EmulatorStartupQueue
                         null,
                         null,
                         position,
-                        $"Thiết bị {existing.DeviceKey} đã có trong hàng đợi/đang xử lý; dùng chung tiến trình (không xếp trùng). {QueueStateTextLocked()}");
+                        $"Giả lập {existing.DeviceKey} đã có trong hàng đợi hoặc đang xử lý; dùng chung tiến trình. {QueueStateTextLocked()}");
                 }
                 else
                 {
@@ -108,15 +108,15 @@ public sealed class EmulatorStartupQueue
                 activeJobs[key] = job;
                 pending.Enqueue(job);
                 var waitingText = position == 1
-                    ? $"vị trí 1 (bắt đầu khi worker rảnh). {QueueStateTextLocked()}"
-                    : $"vị trí chờ thứ {position} (còn {ahead} job phía trước). {QueueStateTextLocked()}";
+                    ? $"vị trí 1 (bắt đầu khi hàng đợi rảnh). {QueueStateTextLocked()}"
+                    : $"vị trí {position} (còn {ahead} mục phía trước). {QueueStateTextLocked()}";
                 logEntry = CreateLogLocked(
                     key,
                     EmulatorStartupEventKind.Queued,
                     null,
                     null,
                     position,
-                    $"Xếp hàng khởi động {key}: {waitingText}");
+                    $"Đã xếp hàng mở {key}: {waitingText}");
             }
         }
 
@@ -239,7 +239,7 @@ public sealed class EmulatorStartupQueue
                     EmulatorStartupEventKind.StageStarted,
                     EmulatorStartupStage.StartEmulator,
                     spacingWaited > TimeSpan.Zero ? spacingWaited : null,
-                    $"Bắt đầu mở giả lập {job.DeviceKey} (đã chờ trong hàng đợi {FormatDuration(queuedWaited)})."));
+                    $"Bắt đầu mở giả lập {job.DeviceKey} (chờ hàng đợi {FormatDuration(queuedWaited)})."));
 
                 var emulatorStartedAt = timeProvider.GetTimestamp();
                 var emulatorStep = await InvokeStepAsync(request.StartEmulatorAsync, options.StartEmulatorTimeout, token).ConfigureAwait(false);
@@ -282,7 +282,7 @@ public sealed class EmulatorStartupQueue
                     EmulatorStartupEventKind.Waiting,
                     EmulatorStartupStage.WaitForAdbOnline,
                     options.AdbOnlineTimeout,
-                    $"Đang chờ ADB online cho {job.DeviceKey}: tối đa {FormatDuration(options.AdbOnlineTimeout)}, kiểm tra mỗi {FormatDuration(options.AdbPollInterval)}."));
+                    $"Đang chờ ADB kết nối cho {job.DeviceKey}: tối đa {FormatDuration(options.AdbOnlineTimeout)}, kiểm tra mỗi {FormatDuration(options.AdbPollInterval)}."));
 
                 var online = await WaitForAdbOnlineAsync(request.IsAdbOnlineAsync!, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
@@ -294,7 +294,7 @@ public sealed class EmulatorStartupQueue
                         job.DeviceKey,
                         EmulatorStartupOutcome.TimedOut,
                         EmulatorStartupStage.WaitForAdbOnline,
-                        $"ADB không online trong {seconds} giây; hủy bước mở game cho thiết bị này."));
+                        $"ADB chưa kết nối trong {seconds} giây; hủy mở game cho thiết bị này."));
                     return;
                 }
 
@@ -303,7 +303,7 @@ public sealed class EmulatorStartupQueue
                     EmulatorStartupEventKind.StageCompleted,
                     EmulatorStartupStage.WaitForAdbOnline,
                     adbElapsed,
-                    $"ADB online cho {job.DeviceKey} sau {FormatDuration(adbElapsed)}."));
+                    $"ADB đã kết nối cho {job.DeviceKey} sau {FormatDuration(adbElapsed)}."));
 
                 stage = EmulatorStartupStage.StartGame;
                 if (options.GameStartDelayAfterAdbOnline > TimeSpan.Zero)
@@ -313,7 +313,7 @@ public sealed class EmulatorStartupQueue
                         EmulatorStartupEventKind.Waiting,
                         EmulatorStartupStage.StartGame,
                         options.GameStartDelayAfterAdbOnline,
-                        $"ADB đã online cho {job.DeviceKey}; chờ thêm {FormatDuration(options.GameStartDelayAfterAdbOnline)} trước khi mở game."));
+                        $"ADB đã kết nối cho {job.DeviceKey}; chờ thêm {FormatDuration(options.GameStartDelayAfterAdbOnline)} trước khi mở game."));
                     var warmupStart = timeProvider.GetTimestamp();
                     await delayAsync(options.GameStartDelayAfterAdbOnline, token).ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
@@ -323,7 +323,7 @@ public sealed class EmulatorStartupQueue
                         EmulatorStartupEventKind.StageStarted,
                         EmulatorStartupStage.StartGame,
                         warmupElapsed,
-                        $"Bắt đầu mở game {job.DeviceKey} sau warm-up {FormatDuration(warmupElapsed)} (đã chờ tổng {FormatDuration(timeProvider.GetElapsedTime(job.EnqueuedTimestamp))})."));
+                        $"Bắt đầu mở game {job.DeviceKey} sau {FormatDuration(warmupElapsed)} chờ (tổng cộng {FormatDuration(timeProvider.GetElapsedTime(job.EnqueuedTimestamp))})."));
                 }
                 else
                 {
@@ -383,7 +383,7 @@ public sealed class EmulatorStartupQueue
                 job.DeviceKey,
                 EmulatorStartupOutcome.TimedOut,
                 stage,
-                $"Bước {StageName(stage)} quá hạn {FormatDuration(limit)}; nhả hàng đợi cho tiến trình kế tiếp."));
+                $"Bước {StageName(stage)} quá thời gian {FormatDuration(limit)}; nhả hàng đợi cho tiến trình kế tiếp."));
         }
         catch (Exception ex)
         {
@@ -414,7 +414,7 @@ public sealed class EmulatorStartupQueue
             EmulatorStartupEventKind.Waiting,
             EmulatorStartupStage.StartEmulator,
             remaining,
-            $"Đang chờ {FormatDuration(remaining)} để giữ khoảng cách {FormatDuration(options.EmulatorSpacing)} giữa các lần bắt đầu mở giả lập trước khi mở {job.DeviceKey}."));
+            $"Đang chờ {FormatDuration(remaining)} để giữ khoảng cách {FormatDuration(options.EmulatorSpacing)} giữa các lần mở giả lập trước khi mở {job.DeviceKey}."));
         await delayAsync(remaining, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
     }
@@ -463,7 +463,7 @@ public sealed class EmulatorStartupQueue
     private static string StageName(EmulatorStartupStage stage) => stage switch
     {
         EmulatorStartupStage.StartEmulator => "mở giả lập",
-        EmulatorStartupStage.WaitForAdbOnline => "chờ ADB online",
+        EmulatorStartupStage.WaitForAdbOnline => "chờ ADB kết nối",
         EmulatorStartupStage.StartGame => "mở game",
         _ => stage.ToString()
     };
@@ -510,9 +510,9 @@ public sealed class EmulatorStartupQueue
             var running = currentJob is not null && !currentJob.Completed ? currentJob : null;
             idle = running is null && remainingWaiting == 0;
             queueStatus = running is not null
-                ? $"Đang xử lý: {running.DeviceKey}; còn {remainingWaiting} job đang chờ."
+                ? $"Đang xử lý: {running.DeviceKey}; còn {remainingWaiting} mục đang chờ."
                 : remainingWaiting > 0
-                    ? $"Còn {remainingWaiting} job đang chờ."
+                    ? $"Còn {remainingWaiting} mục đang chờ."
                     : "Hàng đợi trống, tiến trình kế tiếp có thể chạy.";
         }
 
@@ -532,7 +532,7 @@ public sealed class EmulatorStartupQueue
             kind,
             result.FailedStage,
             elapsed,
-            $"{result.Message} (tổng thời gian từ lúc xếp hàng: {FormatDuration(elapsed)}; {queueStatus})"));
+            $"{result.Message} (tổng thời gian chờ: {FormatDuration(elapsed)}; {queueStatus})"));
 
         if (idle)
         {
@@ -637,9 +637,9 @@ public sealed class EmulatorStartupQueue
         var waiting = CountPendingLocked();
         if (currentJob is not null && !currentJob.Completed)
         {
-            return $"Đang xử lý: {currentJob.DeviceKey}; còn {waiting} job đang chờ.";
+            return $"Đang xử lý: {currentJob.DeviceKey}; còn {waiting} mục đang chờ.";
         }
-        return waiting > 0 ? $"Còn {waiting} job đang chờ." : "Hàng đợi trống.";
+        return waiting > 0 ? $"Còn {waiting} mục đang chờ." : "Hàng đợi trống.";
     }
 
     private static string FormatDuration(TimeSpan duration)

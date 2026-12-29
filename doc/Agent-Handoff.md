@@ -2064,3 +2064,25 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Đã cập nhật `tests/AutoDock.Tests/CocosTaskPanelOpenerTests.cs` (CL03-CL06) theo lời mới và kiểm tra log người dùng không còn lộ thuật ngữ nội bộ.
 - Kiểm chứng: `build.cmd verify test` thành công, 0 warning, 0 error; 125/125 test pass. Chưa chạy live lại trên giả lập; chưa chạy `build.cmd` nên `bin/AutoDock.exe` chưa cập nhật.
 - Việc còn lại: build bản dùng thật khi đóng AutoDock đang mở; có thể chạy thử live để xem log mới trên giả lập; muốn xác nhận nhận thưởng tuyệt đối vẫn cần readback server độc lập. Các task khác ngoài task 1001 vẫn `Unsupported`.
+### Luật 228 - OpenCode - 2026-12-29 - Rút gọn log hiển thị task 1001 còn ba trạng thái
+
+- Nền tảng: OpenCode. Mục tiêu: theo yêu cầu trực tiếp, rút gọn log hiển thị thành `Nhiệm vụ Đăng nhập: đã nhận.`, `Nhiệm vụ Đăng nhập: chưa nhận được.` hoặc `Nhiệm vụ Đăng nhập: đã xong.`.
+- Đã sửa `src/AutoDock/GameConnection/Services/CocosTaskPanelOpener.cs`: `ValidateClaimMarker` trả đúng ba câu ngắn theo trạng thái đã nhận/đã xong/chưa nhận được; không còn đưa serial, `stateIndex`, `rewardClaimed=true`, `handler`, `row` hay `Unknown` vào câu hiển thị.
+- Đã sửa `src/AutoDock/DesktopUI/MainForm.ActivityPanel.cs` và `src/AutoDock/DesktopUI/MainForm.DeviceRuntime.cs`: log thử nhận dùng câu ngắn `Nhiệm vụ Đăng nhập: đang kiểm tra...`, `Nhiệm vụ Đăng nhập: đang chờ giả lập.`, khi lỗi/bỏ qua hiển thị `Nhiệm vụ Đăng nhập: chưa nhận được.`; cấu hình chưa hỗ trợ hiển thị `{tên}: chưa được hỗ trợ.`.
+- Đã cập nhật `tests/AutoDock.Tests/CocosTaskPanelOpenerTests.cs` (CL03-CL06) kiểm tra chính xác ba câu log ngắn.
+- Kiểm chứng: `build.cmd verify test` thành công, 0 warning, 0 error; 125/125 test pass. Chưa chạy live lần nữa trên giả lập; chưa chạy `build.cmd` nên `bin/AutoDock.exe` chưa cập nhật.
+- Việc còn lại: build bản dùng thật khi đóng AutoDock đang mở; chạy thử live nếu muốn xem log mới trên giả lập; `đã nhận` hiện dựa trên xác nhận phía game, chưa có readback server độc lập. Các task ngoài task 1001 vẫn `Unsupported`.
+### Luật 229 - OpenCode - 2026-12-29 - Viết lại toàn bộ log hiển thị trong AutoDock cho gọn và thống nhất
+
+- Nền tảng: OpenCode. Mục tiêu: theo yêu cầu trực tiếp, sửa lại toàn bộ log hiển thị trong `src/AutoDock` cho gọn, rõ nghĩa, thống nhất tiếng Việt; giữ nguyên logic và layout UI.
+- Đã sửa log khởi động, bật/tắt chức năng, công tắc tự động, lưu/xóa giả lập, banner sự kiện, tài khoản đăng nhập nơi khác và thông báo khay tại `DesktopUI/MainForm.cs`, `DesktopUI/MainForm.ActivityPanel.cs`, `DesktopUI/MainForm.DeviceListActions.cs`, `DesktopUI/MainForm.DeviceRuntime.cs`, `DesktopUI/Controls/ActivityConfigurationPanel.cs`, `DesktopUI/Controls/TrayIconHost.cs`. Log nhiệm vụ 1001 vẫn giữ ba câu ngắn `Nhiệm vụ Đăng nhập: đã nhận.`, `Nhiệm vụ Đăng nhập: chưa nhận được.`, `Nhiệm vụ Đăng nhập: đã xong.` cùng các dòng tiến trình ngắn.
+- Đã sửa thông báo kết quả/log từ dịch vụ tại `EmulatorControl/Services/BlueStacksInstanceService.cs`, `EmulatorControl/Services/LdPlayerInstanceService.cs`, `EmulatorControl/Services/EmulatorStartupQueue.cs`, `GameConnection/Services/GameRuntimeMonitor.cs`, `GameConnection/Services/GameLaunchService.cs`, `GameConnection/Services/GameEventBannerService.cs`, `GameConnection/Services/GameAccountConflictService.cs`: bỏ thuật ngữ nội bộ thừa như PID, instance, popup, restart, process, job, callback, worker, warm-up; giữ tên giả lập và nguyên nhân cần thiết.
+- Đã cập nhật `tests/AutoDock.Tests/BlueStacksInstanceServiceTests.cs` theo câu thông báo mới; logic kiểm thử không đổi.
+- Kiểm chứng: `build.cmd verify test` thành công, 0 warning, 0 error; 125/125 test pass. Chưa chạy live trên giả lập; chưa chạy `build.cmd` nên `bin/AutoDock.exe` chưa cập nhật.
+- Việc còn lại: build bản dùng thật khi đóng AutoDock đang mở; chạy thử live nếu muốn xem toàn bộ log mới trên giả lập.
+### Luật 230 - OpenCode - 2026-12-29 - Xóa log cũ mở bảng JavaScript và build lại bản dùng thật
+
+- Nền tảng: OpenCode. Mục tiêu: theo yêu cầu trực tiếp, xóa log cũ `Đã gửi yêu cầu JavaScript mở bảng Nhiệm Vụ Hàng Ngày...` khỏi giao diện AutoDock.
+- Nguyên nhân: câu này chỉ còn trong bản `bin/AutoDock.exe` cũ lúc 15:48; source hiện hành đã bỏ từ luồng claim native và đã đổi toàn bộ log hiển thị sang câu ngắn. Đã build lại bản dùng thật bằng `build.cmd test`; script đã đóng tiến trình AutoDock cũ đang chạy.
+- Kiểm chứng: build thành công 0 warning, 0 error; 125/125 test pass. Kiểm tra `bin/AutoDock.dll` mới: không còn chuỗi log cũ, có chuỗi `Nhiệm vụ Đăng nhập: chưa nhận được.`. `bin/AutoDock.exe` đã cập nhật lúc 19:18.
+- Việc còn lại: mở lại `bin/AutoDock.exe` để dùng bản mới; chưa chạy live trên giả lập.

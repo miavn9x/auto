@@ -17,7 +17,7 @@ internal static class BlueStacksInstanceServiceTests
             AdbProbeResult.TimedOut("ADB không phản hồi trong 5 giây."));
 
         Check.Equal(StopAction.RejectAmbiguousProcesses, decision.Action, "multiple matching processes must not choose one");
-        Check.True(decision.Message.Contains("nhiều tiến trình", StringComparison.Ordinal), "diagnostic mentions multiple processes");
+        Check.True(decision.Message.Contains("nhiều BlueStacks", StringComparison.Ordinal), "diagnostic mentions multiple processes");
     }
 
     [TestCase("B02")]
@@ -81,7 +81,7 @@ internal static class BlueStacksInstanceServiceTests
             deadlineExpired: true);
 
         Check.Equal(StopConfirmationOutcome.ConfirmedStopped, result.Outcome, "serial absent confirms stop");
-        Check.True(result.Message.Contains("PID 4321", StringComparison.Ordinal), "success message reports verified PID");
+        Check.True(result.Message.Contains("BlueStacks Pie64", StringComparison.Ordinal), "success message names the stopped instance");
     }
 
     [TestCase("B07")]
@@ -95,7 +95,7 @@ internal static class BlueStacksInstanceServiceTests
             deadlineExpired: true);
 
         Check.Equal(StopConfirmationOutcome.FailedAdbUnavailable, result.Outcome, "ADB timeout after kill is not success");
-        Check.True(result.Message.Contains("PID 4321", StringComparison.Ordinal), "diagnostic reports stopped PID");
+        Check.True(result.Message.Contains("BlueStacks Pie64", StringComparison.Ordinal), "diagnostic names the stopped instance");
         Check.True(result.Message.Contains("ADB không phản hồi trong 5 giây.", StringComparison.Ordinal), "diagnostic preserves timeout cause");
     }
 
@@ -140,7 +140,7 @@ internal static class BlueStacksInstanceServiceTests
         Check.True(result.Succeeded, "stop succeeds once ADB confirms serial disappeared");
         Check.Sequence([4321], terminated, "exact verified PID is terminated once");
         Check.True(probes >= 2, "ADB is probed again after termination");
-        Check.True(result.Message.Contains("PID 4321", StringComparison.Ordinal), "success message names the plausible stopped PID");
+        Check.True(result.Message.Contains("BlueStacks Pie64", StringComparison.Ordinal), "success message names the stopped instance");
     }
 
     [TestCase("B10")]
@@ -162,7 +162,7 @@ internal static class BlueStacksInstanceServiceTests
 
         Check.True(!result.Succeeded, "stop must not claim success when ADB cannot confirm");
         Check.Sequence([4321], terminated, "verified PID was terminated exactly once");
-        Check.True(result.Message.Contains("PID 4321", StringComparison.Ordinal), "failure names stopped PID");
+        Check.True(result.Message.Contains("BlueStacks Pie64", StringComparison.Ordinal), "failure names the stopped instance");
         Check.True(result.Message.Contains("không phản hồi", StringComparison.Ordinal), "failure preserves ADB diagnostic");
     }
 
@@ -233,7 +233,7 @@ internal static class BlueStacksInstanceServiceTests
 
         Check.True(!result.Succeeded, "cancellation after kill must not claim confirmed success");
         Check.Sequence([4321], terminated, "verified PID was stopped once");
-        Check.True(result.Message.Contains("PID 4321", StringComparison.Ordinal), "failure names stopped PID");
+        Check.True(result.Message.Contains("BlueStacks Pie64", StringComparison.Ordinal), "failure names the stopped instance");
         Check.True(result.Message.Contains("hủy", StringComparison.Ordinal), "failure says confirmation was canceled");
     }
 
@@ -256,7 +256,7 @@ internal static class BlueStacksInstanceServiceTests
 
         Check.True(!result.Succeeded, "serial not mapping to instance is rejected");
         Check.Equal(0, terminated.Count, "unmapped serial never kills a process");
-        Check.True(result.Message.Contains("không ánh xạ", StringComparison.Ordinal), "diagnostic explains mapping rejection");
+        Check.True(result.Message.Contains("Không xác định được", StringComparison.Ordinal), "diagnostic explains mapping rejection");
     }
 
     [TestCase("B15")]

@@ -73,14 +73,14 @@ public sealed class BlueStacksInstanceService
     public EmulatorCommandResult Start(string? instanceName)
     {
         if (string.IsNullOrWhiteSpace(instanceName))
-            return EmulatorCommandResult.Unsupported("Không ánh xạ được serial đã lưu tới một instance BlueStacks duy nhất.");
+            return EmulatorCommandResult.Unsupported("Không xác định được giả lập BlueStacks; chưa mở.");
 
         try
         {
             if (!File.Exists(playerPath))
-                return EmulatorCommandResult.Unsupported("Không tìm thấy HD-Player.exe trong thư mục BlueStacks.");
+                return EmulatorCommandResult.Unsupported("Không tìm thấy chương trình BlueStacks.");
             if (!ReadInstances().Any(instance => instance.Name.Equals(instanceName, StringComparison.OrdinalIgnoreCase)))
-                return EmulatorCommandResult.Unsupported("Instance không còn trong bluestacks.conf; chưa gửi lệnh mở.");
+                return EmulatorCommandResult.Unsupported("Giả lập không còn trong cấu hình BlueStacks; chưa mở.");
 
             var startInfo = new ProcessStartInfo(playerPath)
             {
@@ -90,12 +90,12 @@ public sealed class BlueStacksInstanceService
             startInfo.ArgumentList.Add("--instance");
             startInfo.ArgumentList.Add(instanceName);
             using var process = Process.Start(startInfo);
-            if (process is null) return EmulatorCommandResult.Failed("BlueStacks không nhận lệnh mở instance.");
-            return EmulatorCommandResult.Success($"Đã gửi lệnh mở instance {instanceName}; đang chờ ADB nhận thiết bị.");
+            if (process is null) return EmulatorCommandResult.Failed("BlueStacks không nhận lệnh mở.");
+            return EmulatorCommandResult.Success($"Đã gửi lệnh mở BlueStacks {instanceName}; đang chờ kết nối.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
         {
-            return EmulatorCommandResult.Failed("Không mở được instance BlueStacks: " + ex.Message);
+            return EmulatorCommandResult.Failed("Không mở được BlueStacks: " + ex.Message);
         }
     }
 
@@ -105,24 +105,24 @@ public sealed class BlueStacksInstanceService
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(instanceName))
-            return EmulatorCommandResult.Unsupported("Không ánh xạ được dòng này tới một instance BlueStacks duy nhất.");
+            return EmulatorCommandResult.Unsupported("Không xác định được giả lập BlueStacks; chưa tắt.");
 
         var targetSerials = serials.Where(serial => !string.IsNullOrWhiteSpace(serial))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (targetSerials.Count == 0)
-            return EmulatorCommandResult.Unsupported("Dòng này chưa có serial ADB để xác nhận đúng instance.");
+            return EmulatorCommandResult.Unsupported("Chưa có kết nối ADB để xác nhận đúng giả lập.");
 
         int? targetedProcessId = null;
         int? terminatedProcessId = null;
         try
         {
             if (!File.Exists(playerPath))
-                return EmulatorCommandResult.Unsupported("Không tìm thấy HD-Player.exe trong thư mục BlueStacks.");
+                return EmulatorCommandResult.Unsupported("Không tìm thấy chương trình BlueStacks.");
             var instances = ReadInstances();
             var instance = instances.SingleOrDefault(candidate =>
                 candidate.Name.Equals(instanceName, StringComparison.OrdinalIgnoreCase));
             if (instance is null)
-                return EmulatorCommandResult.Unsupported("Instance không còn trong bluestacks.conf; chưa gửi lệnh tắt.");
+                return EmulatorCommandResult.Unsupported("Giả lập không còn trong cấu hình BlueStacks; chưa tắt.");
 
             var mappedSerials = targetSerials.Where(serial =>
             {
@@ -130,7 +130,7 @@ public sealed class BlueStacksInstanceService
                 return mapped.Length == 1 && mapped[0].Name.Equals(instanceName, StringComparison.OrdinalIgnoreCase);
             }).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (mappedSerials.Count == 0)
-                return EmulatorCommandResult.Unsupported("Serial đã lưu không ánh xạ duy nhất tới instance này; chưa gửi lệnh tắt.");
+                return EmulatorCommandResult.Unsupported("Không xác định được đúng giả lập BlueStacks; chưa tắt.");
 
             cancellationToken.ThrowIfCancellationRequested();
             var processIds = findRunningPlayerProcessIds(instanceName).Distinct().ToArray();
@@ -147,7 +147,7 @@ public sealed class BlueStacksInstanceService
                 case StopAction.TerminateVerifiedProcess:
                     break;
                 default:
-                    return EmulatorCommandResult.Failed("Không xác định được hành động tắt giả lập an toàn.");
+                    return EmulatorCommandResult.Failed("Không xác định được cách tắt giả lập an toàn.");
             }
 
             targetedProcessId = decision.ProcessId;
@@ -177,12 +177,12 @@ public sealed class BlueStacksInstanceService
             if (terminatedProcessId is int terminatedId)
             {
                 return EmulatorCommandResult.Failed(
-                    $"Đã dừng tiến trình HD-Player của {instanceName} (PID {terminatedId}) nhưng đã hủy trước khi ADB xác nhận serial đã ngắt.");
+                    $"Đã dừng BlueStacks {instanceName} nhưng đã hủy trước khi xác nhận ngắt kết nối.");
             }
             if (targetedProcessId is int targetedId)
             {
                 return EmulatorCommandResult.Failed(
-                    $"Đã hủy khi đang dừng tiến trình HD-Player của {instanceName} (PID {targetedId}); chưa xác nhận serial đã ngắt.");
+                    $"Đã hủy khi đang dừng BlueStacks {instanceName}; chưa xác nhận ngắt kết nối.");
             }
             return EmulatorCommandResult.Failed("Đã hủy chờ xác nhận trạng thái giả lập.");
         }
@@ -191,14 +191,14 @@ public sealed class BlueStacksInstanceService
             if (terminatedProcessId is int terminatedId)
             {
                 return EmulatorCommandResult.Failed(
-                    $"Đã dừng tiến trình HD-Player của {instanceName} (PID {terminatedId}) nhưng chưa xác nhận được serial đã ngắt: {ex.Message}");
+                    $"Đã dừng BlueStacks {instanceName} nhưng chưa xác nhận được ngắt kết nối: {ex.Message}");
             }
             if (targetedProcessId is int targetedId)
             {
                 return EmulatorCommandResult.Failed(
-                    $"Không tắt được tiến trình HD-Player của {instanceName} (PID {targetedId}): {ex.Message}");
+                    $"Không tắt được BlueStacks {instanceName}: {ex.Message}");
             }
-            return EmulatorCommandResult.Failed("Không tắt được instance BlueStacks: " + ex.Message);
+            return EmulatorCommandResult.Failed("Không tắt được BlueStacks: " + ex.Message);
         }
     }
 
@@ -212,7 +212,7 @@ public sealed class BlueStacksInstanceService
 
         var started = Start(instanceName);
         return started.Succeeded
-            ? EmulatorCommandResult.Success($"Đã gửi lệnh khởi động lại {instanceName}; đang chờ ADB nhận thiết bị.")
+            ? EmulatorCommandResult.Success($"Đã gửi lệnh khởi động lại BlueStacks {instanceName}; đang chờ kết nối.")
             : started;
     }
 
@@ -249,7 +249,7 @@ public sealed class BlueStacksInstanceService
                 var output = await stdout;
                 var error = await stderr;
                 if (process.ExitCode != 0)
-                    return AdbProbeResult.Failed("ADB devices lỗi: " + error.Trim());
+                    return AdbProbeResult.Failed("ADB không đọc được danh sách giả lập: " + error.Trim());
                 return AdbProbeResult.Success(ParseAdbStates(output));
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -575,7 +575,7 @@ internal static class BlueStacksStopPolicy
             return new StopDecision(
                 StopAction.RejectAmbiguousProcesses,
                 0,
-                $"Tìm thấy nhiều tiến trình HD-Player cho {instanceName}; không tắt để tránh nhầm instance.");
+                $"Có nhiều BlueStacks {instanceName} đang chạy; không tắt để tránh nhầm giả lập.");
         }
 
         if (matchingProcessIds.Count == 1)
@@ -584,7 +584,7 @@ internal static class BlueStacksStopPolicy
             return new StopDecision(
                 StopAction.TerminateVerifiedProcess,
                 processId,
-                $"Xác minh được duy nhất tiến trình HD-Player của {instanceName} (PID {processId}); tiến hành dừng.");
+                $"Đã xác định đúng BlueStacks {instanceName}; tiến hành tắt.");
         }
 
         if (!adbProbe.Succeeded)
@@ -592,7 +592,7 @@ internal static class BlueStacksStopPolicy
             return new StopDecision(
                 StopAction.RejectNoProcessAdbUnavailable,
                 0,
-                $"Không tìm thấy tiến trình HD-Player khớp chính xác cho {instanceName} và ADB chưa xác nhận được trạng thái ({adbProbe.Diagnostic}); chưa tắt.");
+                $"Không tìm thấy BlueStacks {instanceName} và ADB chưa xác nhận được trạng thái ({adbProbe.Diagnostic}); chưa tắt.");
         }
 
         if (mappedSerials.All(serial => !adbProbe.States.ContainsKey(serial)))
@@ -600,13 +600,13 @@ internal static class BlueStacksStopPolicy
             return new StopDecision(
                 StopAction.AlreadyStopped,
                 0,
-                $"Instance {instanceName} đã tắt; ADB không còn serial của nó.");
+                $"BlueStacks {instanceName} đã tắt; ADB không còn kết nối.");
         }
 
         return new StopDecision(
             StopAction.RejectNoProcessWithSerialPresent,
             0,
-            $"ADB vẫn thấy {instanceName}, nhưng không tìm được tiến trình HD-Player khớp chính xác; chưa tắt.");
+            $"ADB vẫn thấy BlueStacks {instanceName} nhưng không tìm được chương trình khớp; chưa tắt.");
     }
 
     public static StopConfirmationResult EvaluateConfirmation(
@@ -620,7 +620,7 @@ internal static class BlueStacksStopPolicy
         {
             return new StopConfirmationResult(
                 StopConfirmationOutcome.ConfirmedStopped,
-                $"Đã tắt tiến trình đúng instance {instanceName} (PID {processId}); ADB xác nhận serial đã ngắt.");
+                $"Đã tắt BlueStacks {instanceName}; ADB xác nhận đã ngắt kết nối.");
         }
 
         if (!deadlineExpired)
@@ -630,11 +630,11 @@ internal static class BlueStacksStopPolicy
         {
             return new StopConfirmationResult(
                 StopConfirmationOutcome.FailedStillPresent,
-                $"Đã dừng tiến trình HD-Player của {instanceName} (PID {processId}), nhưng ADB vẫn còn serial sau thời gian chờ xác nhận.");
+                $"Đã dừng BlueStacks {instanceName} nhưng ADB vẫn còn serial sau thời gian chờ.");
         }
 
         return new StopConfirmationResult(
             StopConfirmationOutcome.FailedAdbUnavailable,
-            $"Đã dừng tiến trình HD-Player của {instanceName} (PID {processId}), nhưng ADB không xác nhận được serial đã ngắt: {adbProbe.Diagnostic}");
+            $"Đã dừng BlueStacks {instanceName} nhưng ADB không xác nhận được đã ngắt kết nối: {adbProbe.Diagnostic}");
     }
 }

@@ -104,8 +104,8 @@ internal sealed class ActivityConfigurationPanel : Panel
                 MarkDirty();
                 SaveRequested();
                 LogRequested(closeEvent.Checked
-                    ? "Đã bật xử lý banner sự kiện khi vào game. Nhấn Lưu để ghi cấu hình riêng của giả lập."
-                    : "Đã tắt xử lý banner sự kiện; lần vào game tiếp theo sẽ bỏ qua.", row);
+                    ? "Đã bật đóng banner sự kiện khi vào game."
+                    : "Đã tắt đóng banner sự kiện.", row);
             };
             body.Controls.Add(closeEvent);
 
@@ -159,8 +159,8 @@ internal sealed class ActivityConfigurationPanel : Panel
                 MarkDirty();
                 SaveRequested();
                 LogRequested(restartOnConflict.Checked
-                    ? $"Đã bật restart khi phát hiện tài khoản đăng nhập ở thiết bị khác; chờ {delayMinutes.Value} phút. Nhấn Lưu để lưu cấu hình."
-                    : "Đã tắt restart khi phát hiện tài khoản đăng nhập ở thiết bị khác.", row);
+                    ? $"Đã bật tự khởi động lại khi tài khoản đăng nhập nơi khác; chờ {delayMinutes.Value} phút."
+                    : "Đã tắt tự khởi động lại khi tài khoản đăng nhập nơi khác.", row);
             };
             delayMinutes.ValueChanged += (_, _) =>
             {

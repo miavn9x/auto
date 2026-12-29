@@ -111,35 +111,35 @@ public sealed class LdPlayerInstanceService
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(instanceName) || consolePath is null)
-            return EmulatorCommandResult.Unsupported("Không tìm thấy console LDPlayer hoặc instance chưa được ánh xạ.");
+            return EmulatorCommandResult.Unsupported("Không tìm thấy LDPlayer hoặc chưa xác định được giả lập.");
 
         var serialSet = serials.Where(serial => !string.IsNullOrWhiteSpace(serial))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (serialSet.Count == 0)
-            return EmulatorCommandResult.Unsupported("Không có serial ADB để xác nhận đúng instance LDPlayer.");
+            return EmulatorCommandResult.Unsupported("Chưa có kết nối ADB để xác nhận đúng giả lập LDPlayer.");
 
         try
         {
             var mappedName = await ResolveInstanceNameAsync(serialSet, cancellationToken);
             if (!string.Equals(mappedName, instanceName, StringComparison.OrdinalIgnoreCase))
-                return EmulatorCommandResult.Unsupported("Instance LDPlayer không còn ánh xạ duy nhất tới serial đã lưu; chưa gửi lệnh mở.");
+                return EmulatorCommandResult.Unsupported("Không xác định được đúng giả lập LDPlayer; chưa mở.");
 
             var current = await devices.FindKnownConnectionsAsync(serialSet, cancellationToken);
             if (current.Any(device => device.State == "device"))
-                return EmulatorCommandResult.Success($"LDPlayer {instanceName} đã online qua ADB.");
+                return EmulatorCommandResult.Success($"LDPlayer {instanceName} đã kết nối ADB.");
 
             var result = await RunConsoleAsync(["launch", "--name", instanceName], cancellationToken);
             if (result.ExitCode != 0)
-                return EmulatorCommandResult.Failed(FormatCommandError("Không mở được instance LDPlayer", result));
+                return EmulatorCommandResult.Failed(FormatCommandError("Không mở được LDPlayer", result));
 
             var online = await WaitForStateAsync(serialSet, expectOnline: true, StartTimeout, cancellationToken);
             return online
-                ? EmulatorCommandResult.Success($"LDPlayer {instanceName} đã online qua ADB.")
-                : EmulatorCommandResult.Failed($"Đã gửi lệnh mở LDPlayer {instanceName}, nhưng ADB chưa xác nhận serial online sau {StartTimeout.TotalSeconds:0} giây.");
+                ? EmulatorCommandResult.Success($"LDPlayer {instanceName} đã kết nối ADB.")
+                : EmulatorCommandResult.Failed($"Đã gửi lệnh mở LDPlayer {instanceName} nhưng ADB chưa xác nhận sau {StartTimeout.TotalSeconds:0} giây.");
         }
         catch (OperationCanceledException)
         {
-            return EmulatorCommandResult.Failed("Đã hủy thao tác mở LDPlayer.");
+            return EmulatorCommandResult.Failed("Đã hủy mở LDPlayer.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception or TimeoutException or ArgumentException)
         {
@@ -155,26 +155,26 @@ public sealed class LdPlayerInstanceService
         var serialSet = serials.Where(serial => !string.IsNullOrWhiteSpace(serial))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(instanceName) || consolePath is null || serialSet.Count == 0)
-            return EmulatorCommandResult.Unsupported("Không có instance LDPlayer và serial duy nhất để xác nhận; chưa gửi lệnh tắt.");
+            return EmulatorCommandResult.Unsupported("Chưa xác định được giả lập LDPlayer để tắt.");
 
         try
         {
             var mappedName = await ResolveInstanceNameAsync(serialSet, cancellationToken);
             if (!string.Equals(mappedName, instanceName, StringComparison.OrdinalIgnoreCase))
-                return EmulatorCommandResult.Unsupported("Instance LDPlayer không còn ánh xạ duy nhất tới serial đã lưu; chưa gửi lệnh tắt.");
+                return EmulatorCommandResult.Unsupported("Không xác định được đúng giả lập LDPlayer; chưa tắt.");
 
             var result = await RunConsoleAsync(["quit", "--name", instanceName], cancellationToken);
             if (result.ExitCode != 0)
-                return EmulatorCommandResult.Failed(FormatCommandError("Không tắt được instance LDPlayer", result));
+                return EmulatorCommandResult.Failed(FormatCommandError("Không tắt được LDPlayer", result));
 
             var stopped = await WaitForStateAsync(serialSet, expectOnline: false, StopTimeout, cancellationToken);
             return stopped
-                ? EmulatorCommandResult.Success($"LDPlayer {instanceName} đã ngắt serial ADB.")
-                : EmulatorCommandResult.Failed($"Đã gửi lệnh tắt LDPlayer {instanceName}, nhưng serial vẫn online sau {StopTimeout.TotalSeconds:0} giây.");
+                ? EmulatorCommandResult.Success($"LDPlayer {instanceName} đã ngắt kết nối ADB.")
+                : EmulatorCommandResult.Failed($"Đã gửi lệnh tắt LDPlayer {instanceName} nhưng ADB vẫn thấy kết nối sau {StopTimeout.TotalSeconds:0} giây.");
         }
         catch (OperationCanceledException)
         {
-            return EmulatorCommandResult.Failed("Đã hủy thao tác tắt LDPlayer.");
+            return EmulatorCommandResult.Failed("Đã hủy tắt LDPlayer.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception or TimeoutException or ArgumentException)
         {
@@ -198,7 +198,7 @@ public sealed class LdPlayerInstanceService
         if (consolePath is null) return [];
         var result = await RunConsoleAsync(["list"], cancellationToken);
         if (result.ExitCode != 0)
-            throw new IOException(FormatCommandError("Không liệt kê được instance LDPlayer", result));
+            throw new IOException(FormatCommandError("Không liệt kê được giả lập LDPlayer", result));
 
         return ParseInstanceNames(result.Output);
     }
@@ -208,7 +208,7 @@ public sealed class LdPlayerInstanceService
         if (consolePath is null) return [];
         var result = await RunConsoleAsync(["runninglist"], cancellationToken);
         if (result.ExitCode != 0)
-            throw new IOException(FormatCommandError("Không liệt kê được instance LDPlayer đang chạy", result));
+            throw new IOException(FormatCommandError("Không liệt kê được giả lập LDPlayer đang chạy", result));
 
         return ParseInstanceNames(result.Output);
     }
@@ -256,7 +256,7 @@ public sealed class LdPlayerInstanceService
         CancellationToken cancellationToken)
     {
         if (consolePath is null || !File.Exists(consolePath))
-            throw new FileNotFoundException("Không tìm thấy ldconsole.exe/dnconsole.exe cạnh adb.exe của LDPlayer.", consolePath);
+            throw new FileNotFoundException("Không tìm thấy công cụ điều khiển LDPlayer.", consolePath);
 
         var startInfo = new ProcessStartInfo(consolePath)
         {
