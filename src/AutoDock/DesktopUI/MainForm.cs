@@ -33,7 +33,7 @@ internal sealed partial class MainForm : Form
     private readonly LdPlayerInstanceService ldPlayerInstances = new(AdbPath);
     private readonly GameRuntimeMonitor gameRuntimeMonitor = new(AdbPath);
     private readonly GameLaunchService gameLauncher = new(AdbPath);
-    private readonly CocosTaskPanelOpener cocosTaskPanelOpener = new();
+    private readonly CocosTaskPanelOpener cocosTaskPanelOpener = new(AdbPath);
     private readonly GameEventBannerService gameEventBannerService = new(AdbPath);
     private readonly GameAccountConflictService gameAccountConflictService = new(AdbPath);
     private readonly DeviceOperationCoordinator deviceOperations = new();

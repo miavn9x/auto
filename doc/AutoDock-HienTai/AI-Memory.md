@@ -7,9 +7,9 @@
 - App duy nhất: `src/AutoDock/AutoDock.csproj`; source nằm dưới `src/AutoDock/<Module>/`.
 - Danh sách giả lập lưu JSON schema 2; discovery dùng một ADB chính ổn định, ưu tiên Android SDK trước ADB vendor để tránh client cũ restart server chung làm mất serial; phân loại provider từng dòng và route lifecycle theo provider. Công tắc auto tổng khởi tạo OFF; bật chưa đồng nghĩa quest chạy.
 - Nhịp discovery hiện là 15 giây; deep game process/activity/ANR checks chỉ chạy cho giả lập có công tắc auto tổng ON, giảm lệnh ADB nặng khi auto OFF.
-- DailyQuest có cấu hình và logic/model offline. Khi master giả lập ON, dispatcher xét activity ON theo thứ tự hiển thị; `Làm nhiệm vụ ngày` mở TaskView rồi gọi handler `btn_daily` và xác nhận tab index 1. Activity khác chưa có executor. Master OFF chỉ lưu cấu hình; reader trạng thái, quest executor và claim vẫn `Unsupported`.
+- DailyQuest có cấu hình và logic/model offline. Khi master giả lập ON, dispatcher xét activity ON theo thứ tự hiển thị; `Làm nhiệm vụ ngày` dùng `CocosTaskPanelOpener` native C# mở TaskView, gọi handler `btn_daily` và xác nhận tab index 1, rồi tìm row/model task 1001; bỏ qua nếu `rewardClaimed=true`/state index 2 hoặc chưa đủ tiến độ, chỉ gọi `_onBtnOperate()` một lần khi state index 1 và chưa claimed, chờ tối đa 30 giây tín hiệu `rewardClaimed=true`; thiếu xác nhận trả `Unknown`, không retry. `progress==targetProgress` chỉ là hoàn thành tiến độ, không phải đã nhận. Activity khác chưa có executor. Master OFF chỉ lưu cấu hình; reader trạng thái, quest executor tổng quát và server readback vẫn `Unsupported`.
 - Ngoại lệ runtime chỉ áp dụng cho `com.thegioinuoc.vn`, task `1001` trên LDPlayer; chỉ dẫn trực tiếp ngày 2026-12-29 cũng cho phép đúng task này trên BlueStacks. Không mở rộng package/gameplay. Claim cần server response/readback.
-- Mở TaskView đã được tích hợp bằng Cocos JavaScript/Java helper; không có public IPC/deep link. Không suy rộng opener thành hỗ trợ đọc hoặc thực thi quest.
+- Mở TaskView và thử claim task 1001 đã được tích hợp bằng native C# + Java JDI helper nhúng (`CocosGameThreadInvoke.java`); không có public IPC/deep link. Client callback không chứng minh server đã ghi nhận; không báo `Claimed` khi thiếu server readback, không suy rộng thành hỗ trợ đọc hoặc thực thi quest khác.
 
 ## Nguồn nào dùng cho việc gì
 

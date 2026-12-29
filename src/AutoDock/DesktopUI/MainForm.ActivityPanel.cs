@@ -25,7 +25,7 @@ internal sealed partial class MainForm
             if (!item.Enabled)
             {
                 if (activeDevice is not null) dailyTaskPanelDispatchedKeys.Remove(activeDevice.Key);
-                AddLog("Đã tắt Làm nhiệm vụ ngày; activity sẽ không được dispatch.", activeDevice);
+                AddLog("Đã tắt Làm nhiệm vụ ngày; chức năng này sẽ không được chạy.", activeDevice);
             }
             else if (activeDevice is null)
             {
@@ -47,11 +47,11 @@ internal sealed partial class MainForm
             ? $"Đã tắt chức năng: {item.Title}"
             : activeDevice is null || !activeDevice.Selected
                 ? $"Đã bật cấu hình con: {item.Title}. CHƯA CHẠY — công tắc tổng giả lập đang OFF."
-                : $"Đã bật cấu hình con: {item.Title}; công tắc tổng đang ON. Chưa có executor cho chức năng này.";
+                : $"Đã bật cấu hình con: {item.Title}; công tắc tổng đang ON. Chức năng này chưa được hỗ trợ.";
         AddLog(logMessage, activeDevice);
     }
 
-    private async Task OpenDailyTaskPanelForActivityAsync(
+    private async Task ClaimLoginTask1001ForActivityAsync(
         DeviceRow row,
         ActivityItem item,
         string serial,
@@ -62,9 +62,9 @@ internal sealed partial class MainForm
             var message = await deviceOperations.EnqueueAsync(serial, async () =>
             {
                 if (shuttingDown || !item.Enabled || (requireMasterEnabled && !row.Selected))
-                    return "Đã bỏ qua yêu cầu mở bảng vì activity/công tắc tổng đã tắt hoặc AutoDock đang thoát.";
+                    return "Bỏ qua nhận thưởng Nhiệm vụ Đăng nhập vì chức năng hoặc công tắc tổng đã tắt, hoặc AutoDock đang thoát.";
 
-                return await cocosTaskPanelOpener.OpenDailyTaskPanelAsync(serial);
+                return await cocosTaskPanelOpener.ClaimLoginTask1001Async(serial);
             });
 
             if (!shuttingDown && !IsDisposed) AddLog(message, row);
@@ -72,7 +72,7 @@ internal sealed partial class MainForm
         catch (Exception ex)
         {
             if (!shuttingDown && !IsDisposed)
-                AddLog($"Không mở được bảng Nhiệm Vụ Hàng Ngày trên {serial}: {ex.Message}", row);
+                AddLog($"Không nhận được thưởng Nhiệm vụ Đăng nhập trên {serial}: {ex.Message}", row);
         }
     }
 

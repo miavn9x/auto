@@ -140,8 +140,8 @@ internal sealed partial class MainForm
         var dailyQuestEnabled = row.Activities.Any(activity =>
             activity.Title == "Làm nhiệm vụ ngày" && activity.Enabled);
         AddLog(dailyQuestEnabled
-            ? "Làm nhiệm vụ ngày có thể mở bảng; đọc tiến độ và xử lý/nhận thưởng vẫn chưa có executor đã xác minh."
-            : "Activity được chọn chưa có executor game đã xác minh.", row);
+            ? "Làm nhiệm vụ ngày sẽ thử nhận thưởng Nhiệm vụ Đăng nhập một lần; không đọc tiến độ hay nhận các nhiệm vụ khác."
+            : "Chức năng đã chọn chưa được hỗ trợ.", row);
     }
 
     private async Task DispatchEnabledActivitiesAsync(DeviceRow row)
@@ -149,8 +149,8 @@ internal sealed partial class MainForm
         if (shuttingDown || !row.Selected) return;
 
         // Walk the visible activity order and dispatch only checked activities.
-        // Currently the daily activity has a verified panel opener; other
-        // activities are reported unsupported instead of being marked complete.
+        // Currently the daily activity performs the bounded task 1001 login
+        // reward attempt once; other activities stay unsupported.
         foreach (var item in row.Activities)
         {
             if (shuttingDown || !row.Selected) return;
@@ -163,20 +163,20 @@ internal sealed partial class MainForm
                 {
                     var waitingKey = row.Key + "|daily-waiting-for-serial";
                     if (unsupportedActivityLoggedKeys.Add(waitingKey))
-                        AddLog("Làm nhiệm vụ ngày đang chờ serial ADB online và duy nhất; chưa gửi lệnh mở bảng.", row);
+                        AddLog("Làm nhiệm vụ ngày đang chờ xác định giả lập qua ADB; chưa thử nhận thưởng Nhiệm vụ Đăng nhập.", row);
                     continue;
                 }
 
                 unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
                 dailyTaskPanelDispatchedKeys.Add(row.Key);
-                AddLog($"Dispatch activity Làm nhiệm vụ ngày theo thứ tự; yêu cầu mở bảng trên {serial}.", row);
-                await OpenDailyTaskPanelForActivityAsync(row, item, serial, requireMasterEnabled: true);
+                AddLog($"Bắt đầu Làm nhiệm vụ ngày theo thứ tự; thử nhận thưởng Nhiệm vụ Đăng nhập một lần trên {serial}.", row);
+                await ClaimLoginTask1001ForActivityAsync(row, item, serial, requireMasterEnabled: true);
                 continue;
             }
 
             var unsupportedKey = row.Key + "|" + item.Title;
             if (unsupportedActivityLoggedKeys.Add(unsupportedKey))
-                AddLog($"Đã bật activity {item.Title}, nhưng activity này chưa có executor; chưa báo hoàn tất.", row);
+                AddLog($"Đã bật {item.Title}, nhưng chức năng này chưa được hỗ trợ; chưa báo hoàn tất.", row);
         }
     }
 

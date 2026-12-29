@@ -15,9 +15,8 @@
   <ItemGroup>
     <Compile Remove="..\..\archive\**\*.cs" />
     <EmbeddedResource Include="GameConnection\Resources\*.png" />
-    <Content Include="..\..\tools\open-daily-task-v3.ps1" Link="tools\open-daily-task-v3.ps1"
-             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\tools\CocosGameThreadInvoke.java" Link="tools\CocosGameThreadInvoke.java"
-             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="GameConnection\Resources\CocosGameThreadInvoke.java"
+                      LogicalName="AutoDock.GameConnection.Resources.CocosGameThreadInvoke.java" />
+    <InternalsVisibleTo Include="AutoDock.Tests" />
   </ItemGroup>
 </Project>

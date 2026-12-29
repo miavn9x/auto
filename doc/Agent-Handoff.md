@@ -2032,3 +2032,35 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Kết quả: ADB online, Game PID 4167, tạo JDWP forward tcp:58156, JDI attach thành công, Cocos game-thread callback chạy, `Cocos evalString returned: 1`, đã gọi handler task 1001 một lần ở state index 1.
 - Sau 8 giây không quan sát được response callback; tool báo `trang thai nhan Unknown` và thoát mã 1; không retry, không báo đã nhận thưởng. Kiểm tra sau đó game vẫn PID 4167; forward đã được dọn.
 - Việc còn lại: điều tra vì sao response callback `row._task.rewardClaimed` không đổi hoặc xác minh server readback trước khi thử lại; không gọi lại khi chưa có xác minh.
+
+### Luật 224 - OpenCode - 2026-12-29 - Áp dụng luồng nhận quà đăng nhập task 1001 vào AutoDock C#
+
+- Nền tảng: OpenCode. Mục tiêu: áp dụng luồng nhận quà đăng nhập task 1001 từ V3 vào code AutoDock C# trong `src/AutoDock`.
+- Đã sửa: `src/AutoDock/GameConnection/Services/CocosTaskPanelOpener.cs` chuyển sang native C# dùng ADB/JDI, nhúng `GameConnection/Resources/CocosGameThreadInvoke.java` vào assembly; `AutoDock.csproj` bỏ link PowerShell/Java cũ, nhúng resource Java và thêm `InternalsVisibleTo` cho `AutoDock.Tests`; `DesktopUI/MainForm.cs`, `MainForm.ActivityPanel.cs`, `MainForm.DeviceRuntime.cs` đổi activity `Làm nhiệm vụ ngày` sang `ClaimLoginTask1001ForActivityAsync`/`ClaimLoginTask1001Async` (một lần, state index 1, chờ callback tối đa 8 giây, thiếu callback thì `Unknown`/không retry/không báo Claimed); thêm `tests/AutoDock.Tests/CocosTaskPanelOpenerTests.cs` (CL01-CL05); cập nhật `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/{README,AI-Memory,NhiemVuNgay-FlowMap,07-NghienCuu-KyThuat-Memory-RE}.md`.
+- Kiểm chứng: `build.cmd verify test` pass 0 warning, 0 error; 124/124 test pass. Chưa chạy bản dùng thật, chưa chạy claim thực tế trên game/BlueStacks/LDPlayer.
+- Việc còn lại: chạy thử trên giả lập game để xác minh marker/callback thực tế; nếu callback không về thì outcome là Unknown và không tự retry; cần server response/readback độc lập trước khi báo Claimed. Chưa build `build.cmd` vào bản dùng thật.
+
+### Luật 225 - OpenCode - 2026-12-29 - Quét read-only trạng thái task 1001 sau claim trên hai BlueStacks
+
+- Nền tảng: OpenCode. Mục tiêu: quét read-only `TaskView` tab ngày, model `_mc_daily_task._taskResp`/`_dailyTasks` trên `emulator-5554` và `emulator-5564`, không gọi claim lần nữa.
+- `emulator-5554`: row hiển thị `1002..1007` (state 0, progress 0), không còn row 1001; model `_taskResp.dailyTask` có `{id:1001, progress:1, targetProgress:1, rewardClaimed:true}`, `dailyActivity=5`, `weeklyActivity=5`; PID game 4167 giữ nguyên.
+- `emulator-5564`: row hiển thị `1002,1003,1004,1005,1006,1008` (state 1), không còn row 1001; model task 1001 `{progress:1, targetProgress:1, rewardClaimed:true}`, `dailyActivity=5`, `weeklyActivity=5`; PID 4058 giữ nguyên.
+- Ý nghĩa: sau lần gọi `_onBtnOperate()` ở Luật 223, response/callback đã về sau mốc chờ 8 giây; client cập nhật task 1001 thành đã nhận, cộng 5 activity và refresh ẩn row 1001 khỏi danh sách đang render. Cửa sổ 8 giây vì vậy báo `Unknown` dù kết quả cuối đã nhận. Log game không ghi chuỗi toast/thông báo UI nào; chưa có server readback độc lập kiểu đăng nhập lại.
+- Không sửa source; không gọi claim lại. Việc còn lại: cân nhắc nới thời gian chờ hoặc đọc lại `_taskResp`/`_dailyTasks` sau callback; muốn xác nhận server tuyệt đối cần relogin/readback từ server.
+
+### Luật 226 - OpenCode - 2026-12-29 - Phân biệt tiến độ 1/1 với đã nhận và bỏ qua task 1001 đã claimed
+
+- Nền tảng: OpenCode. Người dùng hỏi cách xác định đã nhận hay chưa (vì 1/1 có thể chưa nhận hoặc đã nhận) và yêu cầu nhận xong phải bỏ qua để vào nhiệm vụ khác.
+- Đã sửa `src/AutoDock/GameConnection/Services/CocosTaskPanelOpener.cs`: mở rộng `CocosTaskClaimMarker` với `AlreadyClaimed`, `RewardClaimedObserved`, `ProgressComplete`; JS đọc thêm model `_mc_daily_task._taskResp.dailyTask`/`dailyTasks` và `_dailyTasks`; coi đã nhận khi `rewardClaimed=true` ở row/model hoặc state index `2`; bỏ qua không gọi lại nếu đã claimed; bỏ qua không gọi handler nếu state index `0` hoặc `progressComplete=false`; chỉ gọi `_onBtnOperate()` một lần khi state index `1` và chưa claimed; chờ tối đa 30 giây (logcat tail 3000, `LogcatWaitTimeout` 45 giây) để thấy `rewardClaimed=true`; timeout/không thấy xác nhận vẫn trả `Unknown`, không retry, không báo `Claimed` khi chưa có server readback. `progress==targetProgress` chỉ là hoàn thành tiến độ, không phải đã nhận.
+- Đã cập nhật `tests/AutoDock.Tests/CocosTaskPanelOpenerTests.cs`: CL01 kiểm tra model/claimed/30s, CL03 kiểm tra `rewardClaimed=true`, CL04 vẫn Unknown, CL05 bỏ qua task chưa đủ tiến độ, thêm CL06 bỏ qua task đã claimed dù row ẩn.
+- Đã cập nhật tài liệu: `AGENTS.md`, `src/AutoDock/AGENTS.md`, `doc/AutoDock-HienTai/{README,AI-Memory,NhiemVuNgay-FlowMap,07-NghienCuu-KyThuat-Memory-RE}.md`.
+- Kiểm chứng: `build.cmd verify test` pass 0 warning, 0 error; 125/125 test pass. Chưa chạy live lại trên giả lập, chưa build `build.cmd` vào `bin/AutoDock.exe`.
+- Việc còn lại: build bản dùng thật khi đóng AutoDock đang mở; test live nếu cần; muốn xác nhận server tuyệt đối vẫn cần response/readback server. Các task khác ngoài task 1001 vẫn chưa được phép tự động thao tác theo scope hiện tại.
+### Luật 227 - OpenCode - 2026-12-29 - Viết lại log hiển thị task 1001 thành tiếng Việt tự nhiên
+
+- Nền tảng: OpenCode. Mục tiêu: sửa log hiển thị còn dùng thuật ngữ nội bộ (task 1001, handler, row, stateIndex, rewardClaimed=true, Cocos, client/server readback, Unknown) theo yêu cầu trực tiếp của người dùng.
+- Đã sửa `src/AutoDock/GameConnection/Services/CocosTaskPanelOpener.cs`: toàn bộ thông báo trả về/ném ra dùng tên game `Nhiệm vụ Đăng nhập` và cách diễn đạt tự nhiên như `bấm nhận thưởng`, `Chưa xác định`, `chưa kiểm tra lại từ máy chủ`; bỏ helper không dùng `FormatAdbError`/`FormatProcessDetails`.
+- Đã sửa log UI trong `src/AutoDock/DesktopUI/MainForm.ActivityPanel.cs` và `src/AutoDock/DesktopUI/MainForm.DeviceRuntime.cs`: bỏ `serial`, `dispatch`, `executor`, `task 1001` khỏi câu hiển thị; giữ nguyên hành vi.
+- Đã cập nhật `tests/AutoDock.Tests/CocosTaskPanelOpenerTests.cs` (CL03-CL06) theo lời mới và kiểm tra log người dùng không còn lộ thuật ngữ nội bộ.
+- Kiểm chứng: `build.cmd verify test` thành công, 0 warning, 0 error; 125/125 test pass. Chưa chạy live lại trên giả lập; chưa chạy `build.cmd` nên `bin/AutoDock.exe` chưa cập nhật.
+- Việc còn lại: build bản dùng thật khi đóng AutoDock đang mở; có thể chạy thử live để xem log mới trên giả lập; muốn xác nhận nhận thưởng tuyệt đối vẫn cần readback server độc lập. Các task khác ngoài task 1001 vẫn `Unsupported`.
