@@ -2422,3 +2422,10 @@ unninglist/list → LDPlayer; list3 --index 0 →  ,LDPlayer,0,900,1600,320; ldc
 - Rà `HeroRecruitmentTask1002Executor`: mode dùng thẻ tiếp tục qua CTA popup x1 khi progress còn thiếu và preflight đủ thẻ; đọc lại progress sau mỗi lượt; dừng khi đạt target, thiếu thẻ hoặc readback không xác nhận. Mode free-only không dùng CTA tiếp tục để tránh tiêu thẻ. `CocosTaskPanelOpener` chạm theo tọa độ CTA đã quan sát, scale theo `wm size`; bố cục khác chưa live-verified.
 - Tài liệu `AGENTS.md`, `src/AutoDock/AGENTS.md`, README, AI-Memory và FlowMap được khôi phục khỏi ký tự biến dạng rồi cập nhật lại phạm vi task 1002. Chỉ thay tài liệu trong lượt này; không sửa source.
 - Không chạy build/test/live draw trong lượt này; source trước đó đã qua `build.cmd verify` theo Lượt 272/273. Bản AutoDock dùng thật chưa được cập nhật/kiểm chứng sau thay đổi.
+
+### Lượt 275 - Codex - 2026-12-30 - Đóng màn Chiêu Mộ còn sót khi task đã đủ 2/2
+
+- Nền tảng: Codex. Mục tiêu: sửa tình trạng task1002 đã `2/2` nhưng UI còn kẹt ở màn Chiêu Mộ.
+- Nguyên nhân: nhánh task đã đủ trả `navigatedToRecruitView=false`; executor chỉ quay về TaskView khi cờ route này true, nên UI Chiêu Mộ từ lần chạy trước bị bỏ mặc.
+- `HeroRecruitmentTask1002Executor` nay khi task đã đủ sẽ đọc trạng thái cửa sổ Chiêu Mộ; nếu còn mở thì bấm back tối đa hai lần và đọc lại sau mỗi lần, dừng khi cửa sổ đóng. Không gọi handler quay. Log báo đã quay về TaskView hoặc chưa xác nhận đóng được.
+- Đồng bộ AGENTS/README/AI-Memory/FlowMap với cách dọn UI. `build.cmd verify` thành công, 0 lỗi, 2 cảnh báo ProjectData do quyền ghi `%LOCALAPPDATA%`. Không chạy test hay live action. Process AutoDock PID32740 đang chạy; chưa cập nhật production binary. Cần đóng app rồi chạy `build.cmd build`, sau đó xác nhận log/UI thực tế.

@@ -27,7 +27,9 @@ public sealed class HeroRecruitmentTask1002Executor(CocosTaskPanelOpener cocos)
         var latestProgress = result.ReadbackProgress ?? result.Progress;
         var followupDraws = 0;
         string? followupStatus = null;
+        string? cleanupStatus = null;
         var resultPopupOpen = result.DrawInvoked;
+        var returnedFromExistingRecruitView = false;
 
         if (!useFreeAttempt && result.DrawInvoked && result.ProgressConfirmed &&
             latestProgress is not null && result.TargetProgress is not null &&
@@ -75,12 +77,34 @@ public sealed class HeroRecruitmentTask1002Executor(CocosTaskPanelOpener cocos)
         {
             await cocos.ReturnFromRecruitmentToTaskViewAsync(serial, resultPopupOpen, cancellationToken);
         }
+        else if (latestProgress is not null && result.TargetProgress is not null &&
+            latestProgress >= result.TargetProgress)
+        {
+            // A previous attempt may have left the recruitment window (or its result popup) open.
+            // The early 2/2 return above never navigates through the task row, so explicitly unwind it.
+            var state = await ReadRecruitmentStateAsync(serial, marker, -1, cancellationToken);
+            var foundExistingRecruitView = state.RecruitWindowFound;
+            for (var backAttempt = 0; state.RecruitWindowFound && backAttempt < 2; backAttempt++)
+            {
+                await cocos.ReturnFromRecruitmentToTaskViewAsync(
+                    serial, resultPopupOpen: false, cancellationToken: cancellationToken);
+                state = await ReadRecruitmentStateAsync(serial, marker, -1, cancellationToken);
+            }
+
+            returnedFromExistingRecruitView = foundExistingRecruitView && !state.RecruitWindowFound;
+            if (state.RecruitWindowFound)
+                cleanupStatus = "task đã đủ nhưng chưa xác nhận được màn Chiêu Mộ đã đóng";
+        }
 
         var freeRetryRequired = useFreeAttempt && result.NeedsRecruitment &&
             latestProgress is not null && result.TargetProgress is not null &&
             latestProgress < result.TargetProgress &&
             (result.SkipReason == "FreeUnavailable" || result.DrawInvoked);
         var message = FormatResult(result, useFreeAttempt);
+        if (returnedFromExistingRecruitView)
+            message += "\nChiêu Mộ Anh Hùng: task đã đủ; đã đóng màn Chiêu Mộ và quay lại TaskView.";
+        if (cleanupStatus is not null)
+            message += $"\nChiêu Mộ Anh Hùng: {cleanupStatus}.";
         if (followupDraws > 0 || followupStatus is not null)
         {
             message += $"\nChiêu Mộ Anh Hùng: đã xử lý thêm {followupDraws} lượt qua nút popup x1; tiến độ hiện tại {FormatProgress(latestProgress)}/2";
