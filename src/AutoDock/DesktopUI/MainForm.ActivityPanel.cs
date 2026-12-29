@@ -24,7 +24,12 @@ internal sealed partial class MainForm
         {
             if (!item.Enabled)
             {
-                if (activeDevice is not null) dailyTaskPanelDispatchedKeys.Remove(activeDevice.Key);
+                if (activeDevice is not null)
+                {
+                    dailyTaskPanelDispatchedKeys.Remove(activeDevice.Key);
+                    CancelLoginClaim(activeDevice);
+                    ClearLoginLogs(activeDevice);
+                }
                 AddLog("Đã tắt Làm nhiệm vụ ngày.", activeDevice);
             }
             else if (activeDevice is null)
@@ -51,28 +56,78 @@ internal sealed partial class MainForm
         AddLog(logMessage, activeDevice);
     }
 
+    private static bool IsLoginQuestSelected(DeviceRow row) =>
+        row.Profile.EnabledDailyQuestIds.Contains("login", StringComparer.Ordinal);
+
+    private bool IsLoginClaimAllowed(DeviceRow row, ActivityItem item, bool requireMasterEnabled) =>
+        !shuttingDown &&
+        item.Enabled &&
+        (!requireMasterEnabled || row.Selected) &&
+        IsLoginQuestSelected(row);
+
     private async Task ClaimLoginTask1001ForActivityAsync(
         DeviceRow row,
         ActivityItem item,
         string serial,
         bool requireMasterEnabled = false)
     {
+        if (!IsLoginClaimAllowed(row, item, requireMasterEnabled)) return;
+
+        var cancellation = new CancellationTokenSource();
+        if (loginClaimCancellations.Remove(row.Key, out var previous))
+        {
+            try
+            {
+                previous.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+        loginClaimCancellations[row.Key] = cancellation;
+
         try
         {
             var message = await deviceOperations.EnqueueAsync(serial, async () =>
             {
-                if (shuttingDown || !item.Enabled || (requireMasterEnabled && !row.Selected))
-                    return "Nhiệm vụ Đăng nhập: chưa nhận được.";
+                if (cancellation.IsCancellationRequested ||
+                    !IsLoginClaimAllowed(row, item, requireMasterEnabled))
+                    return string.Empty;
 
-                return await cocosTaskPanelOpener.ClaimLoginTask1001Async(serial);
+                return await cocosTaskPanelOpener.ClaimLoginTask1001Async(serial, cancellation.Token);
             });
 
-            if (!shuttingDown && !IsDisposed) AddLog(message, row);
+            if (!cancellation.IsCancellationRequested &&
+                IsLoginClaimAllowed(row, item, requireMasterEnabled) &&
+                !shuttingDown &&
+                !IsDisposed &&
+                !string.IsNullOrEmpty(message))
+            {
+                AddLog(message, row);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Turning the login switch off cancels the attempt without writing a result log.
         }
         catch (Exception)
         {
-            if (!shuttingDown && !IsDisposed)
+            if (!cancellation.IsCancellationRequested &&
+                IsLoginClaimAllowed(row, item, requireMasterEnabled) &&
+                !shuttingDown &&
+                !IsDisposed)
+            {
                 AddLog("Nhiệm vụ Đăng nhập: chưa nhận được.", row);
+            }
+        }
+        finally
+        {
+            if (loginClaimCancellations.TryGetValue(row.Key, out var current) &&
+                ReferenceEquals(current, cancellation))
+            {
+                loginClaimCancellations.Remove(row.Key);
+            }
+            cancellation.Dispose();
         }
     }
 
@@ -265,7 +320,22 @@ internal sealed partial class MainForm
                     },
                     toolTip,
                     DarkPalette.PanelBg,
-                    DarkPalette.TextPrimary));
+                    DarkPalette.TextPrimary,
+                    (questId, selected) =>
+                    {
+                        if (questId != "login") return;
+                        dailyTaskPanelDispatchedKeys.Remove(row.Key);
+                        unsupportedAutoLoggedKeys.Remove(row.Key);
+                        unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
+                        if (!selected)
+                        {
+                            CancelLoginClaim(row);
+                            ClearLoginLogs(row);
+                            return;
+                        }
+                        if (row.Selected && row.State == "ONLINE")
+                            _ = DispatchEnabledActivitiesAsync(row);
+                    }));
             }
         }
 

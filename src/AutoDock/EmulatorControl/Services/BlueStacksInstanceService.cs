@@ -20,6 +20,14 @@ public sealed class BlueStacksInstanceService
     private readonly Func<int, CancellationToken, Task> terminatePlayerProcessAsync;
     private readonly TimeSpan stopConfirmationTimeout;
     private readonly TimeSpan stopPollInterval;
+    private readonly Dictionary<int, DateTimeOffset> connectRetryAfterUtc = [];
+    private readonly object connectCooldownLock = new();
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan ConnectFailureCooldown = TimeSpan.FromSeconds(60);
+    private readonly object configCacheLock = new();
+    private DateTime lastConfigWriteUtc;
+    private long lastConfigLength = -1;
+    private IReadOnlyList<BlueStacksConfigInstance> cachedInstances = [];
 
     public BlueStacksInstanceService() : this(null)
     {
@@ -216,6 +224,76 @@ public sealed class BlueStacksInstanceService
             : started;
     }
 
+    public async Task<bool> EnsureRunningInstancesConnectedAsync(
+        IEnumerable<string> onlineSerials,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(adbPath) || !File.Exists(adbPath)) return false;
+
+        BlueStacksConfigInstance[] missing;
+        try
+        {
+            missing = SelectMissingRunningInstances(ReadInstances(), onlineSerials);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        if (missing.Length == 0) return false;
+
+        var now = DateTimeOffset.UtcNow;
+        var candidates = new List<BlueStacksConfigInstance>();
+        lock (connectCooldownLock)
+        {
+            foreach (var instance in missing)
+            {
+                if (connectRetryAfterUtc.TryGetValue(instance.AdbPort, out var retryAfter) && retryAfter > now)
+                    continue;
+                candidates.Add(instance);
+            }
+        }
+        if (candidates.Count == 0) return false;
+
+        var adb = new AdbCommandRunner(adbPath);
+        using var gate = new SemaphoreSlim(2, 2);
+        var attempts = await Task.WhenAll(candidates.Select(async instance =>
+        {
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                var result = await adb.RunAsync(
+                    ["connect", $"127.0.0.1:{instance.AdbPort}"], ConnectTimeout, cancellationToken);
+                var output = (result.Output + " " + result.Error).Trim();
+                var success = result.ExitCode == 0 &&
+                              output.Contains("connected to", StringComparison.OrdinalIgnoreCase) &&
+                              !output.Contains("cannot connect", StringComparison.OrdinalIgnoreCase) &&
+                              !output.Contains("failed to connect", StringComparison.OrdinalIgnoreCase);
+                lock (connectCooldownLock)
+                {
+                    if (success) connectRetryAfterUtc.Remove(instance.AdbPort);
+                    else connectRetryAfterUtc[instance.AdbPort] = DateTimeOffset.UtcNow.Add(ConnectFailureCooldown);
+                }
+                return success;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or
+                                           Win32Exception or InvalidOperationException)
+            {
+                lock (connectCooldownLock)
+                    connectRetryAfterUtc[instance.AdbPort] = DateTimeOffset.UtcNow.Add(ConnectFailureCooldown);
+                return false;
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }));
+        return attempts.Any(success => success);
+    }
+
     private async Task<AdbProbeResult> ReadAdbStatesAsync(CancellationToken cancellationToken)
     {
         // Probe through the single primary ADB chosen by AutoDock instead of launching
@@ -306,13 +384,37 @@ public sealed class BlueStacksInstanceService
         }
     }
 
-    private IReadOnlyList<BlueStacksInstance> ReadInstances()
+    private IReadOnlyList<BlueStacksConfigInstance> ReadInstances()
     {
-        if (!File.Exists(configPath)) return [];
-
-        var instances = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in File.ReadLines(configPath))
+        lock (configCacheLock)
         {
+            if (!File.Exists(configPath))
+            {
+                lastConfigWriteUtc = default;
+                lastConfigLength = -1;
+                cachedInstances = [];
+                return cachedInstances;
+            }
+
+            var info = new FileInfo(configPath);
+            if (info.LastWriteTimeUtc == lastConfigWriteUtc &&
+                info.Length == lastConfigLength &&
+                cachedInstances is not null)
+                return cachedInstances;
+
+            cachedInstances = ParseConfig(File.ReadLines(configPath));
+            lastConfigWriteUtc = info.LastWriteTimeUtc;
+            lastConfigLength = info.Length;
+            return cachedInstances;
+        }
+    }
+
+    internal static BlueStacksConfigInstance[] ParseConfig(IEnumerable<string> lines)
+    {
+        var propertiesByName = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rawLine in lines)
+        {
+            var line = rawLine.Trim();
             if (!line.StartsWith("bst.instance.", StringComparison.Ordinal)) continue;
             var remainder = line[13..];
             var propertySeparator = remainder.IndexOf('.');
@@ -320,11 +422,41 @@ public sealed class BlueStacksInstanceService
             var name = remainder[..propertySeparator];
             var assignment = remainder[(propertySeparator + 1)..];
             var valueSeparator = assignment.IndexOf('=');
-            if (valueSeparator <= 0 || assignment[..valueSeparator] != "adb_port" ||
-                !TryReadQuotedInt(line, out var port)) continue;
-            instances[name] = port;
+            if (valueSeparator <= 0) continue;
+            var property = assignment[..valueSeparator].Trim();
+            if (property is not ("adb_port" or "status.adb_port" or "status.session_id")) continue;
+            if (!TryReadQuotedInt(line, out var value)) continue;
+            if (!propertiesByName.TryGetValue(name, out var properties))
+            {
+                properties = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                propertiesByName.Add(name, properties);
+            }
+            properties[property] = value;
         }
-        return instances.Select(pair => new BlueStacksInstance(pair.Key, pair.Value)).ToArray();
+
+        var results = new List<BlueStacksConfigInstance>();
+        foreach (var pair in propertiesByName)
+        {
+            if (!pair.Value.TryGetValue("adb_port", out var adbPort) || adbPort <= 0) continue;
+            var isRunning = (pair.Value.TryGetValue("status.adb_port", out var statusPort) && statusPort > 0) ||
+                            (pair.Value.TryGetValue("status.session_id", out var sessionId) && sessionId > 0);
+            results.Add(new BlueStacksConfigInstance(pair.Key, adbPort, isRunning));
+        }
+        return results.ToArray();
+    }
+
+    internal static BlueStacksConfigInstance[] SelectMissingRunningInstances(
+        IReadOnlyList<BlueStacksConfigInstance> instances,
+        IEnumerable<string> onlineSerials)
+    {
+        var online = onlineSerials
+            .Where(serial => !string.IsNullOrWhiteSpace(serial))
+            .Select(serial => serial.Trim())
+            .ToArray();
+        return instances
+            .Where(instance => instance.IsRunning && instance.AdbPort > 0 &&
+                !online.Any(serial => SerialMapsToInstance(serial, instance)))
+            .ToArray();
     }
 
     private int[] FindRunningPlayerProcessIds(string instanceName)
@@ -366,7 +498,7 @@ public sealed class BlueStacksInstanceService
         return false;
     }
 
-    private static bool SerialMapsToInstance(string serial, BlueStacksInstance instance)
+    private static bool SerialMapsToInstance(string serial, BlueStacksConfigInstance instance)
     {
         return TryReadPort(serial, out var port, out var isEmulatorSerial) &&
             (instance.AdbPort == port || (isEmulatorSerial && instance.AdbPort == port + 1));
@@ -511,7 +643,7 @@ public sealed class BlueStacksInstanceService
         }
     }
 
-    private sealed record BlueStacksInstance(string Name, int AdbPort);
+    internal sealed record BlueStacksConfigInstance(string Name, int AdbPort, bool IsRunning);
 }
 
 internal enum AdbProbeStatus

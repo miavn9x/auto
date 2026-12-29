@@ -428,4 +428,69 @@ internal static class EmulatorDiscoveryTests
             try { Directory.Delete(root, recursive: true); } catch (IOException) { }
         }
     }
+
+    [TestCase("ED12")]
+    public static void ED12_SharedIdentityDisambiguatesDistinctEndpoints()
+    {
+        Check.Equal("tcp:5555", AdbDeviceService.NormalizeEndpoint("emulator-5554"), "emulator console port maps to guest ADB port");
+        Check.Equal("tcp:5555", AdbDeviceService.NormalizeEndpoint("127.0.0.1:5555"), "host TCP alias shares endpoint with emulator serial");
+        Check.Equal("tcp:5555", AdbDeviceService.NormalizeEndpoint("localhost:5555"), "localhost alias shares endpoint");
+        Check.Equal("tcp:5565", AdbDeviceService.NormalizeEndpoint("emulator-5564"), "second instance maps to next guest port");
+
+        var devices = AdbDeviceService.DisambiguateSharedIdentities(
+        [
+            new AdbDevice("android-1", "AndroidId", "emulator-5554", "emulator-5554", "device", "1.2.4", true),
+            new AdbDevice("android-1", "AndroidId", "emulator-5564", "emulator-5564", "device", "1.2.4", true),
+            new AdbDevice("android-2", "AndroidId", "emulator-5574", "emulator-5574", "device", "1.2.4", true)
+        ]);
+
+        Check.Equal(3, devices.Length, "distinct clones are not collapsed by a shared Android ID");
+        Check.Equal("android-1@tcp:5555", devices[0].Key, "first clone keeps a stable endpoint suffix");
+        Check.Equal("android-1@tcp:5565", devices[1].Key, "second clone gets its own endpoint suffix");
+        Check.Equal("android-2", devices[2].Key, "unique identity stays unchanged");
+    }
+
+    [TestCase("ED13")]
+    public static void ED13_BlueStacksClonesWithDifferentInstancesStaySeparateAcrossReload()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "AutoDock.Tests." + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var path = Path.Combine(root, "device-research.json");
+            var emulators = Path.Combine(root, "emulators.json");
+            var service = new DeviceResearchService(new DeviceResearchStore(path, emulators));
+            service.Load();
+            const string rawAndroidId = "android-1";
+            service.ApplySuccessfulDiscovery(
+            [
+                new DeviceResearchObservation(
+                    rawAndroidId + "@tcp:5555", "AndroidId", rawAndroidId + "@tcp:5555",
+                    "BlueStacks · Pie64 · emulator-5554", EmulatorProviderClassifier.BlueStacks,
+                    ["emulator-5554"], "ONLINE", "1.2.4", "Pie64", null),
+                new DeviceResearchObservation(
+                    rawAndroidId + "@tcp:5565", "AndroidId", rawAndroidId + "@tcp:5565",
+                    "BlueStacks · Pie64_1 · emulator-5564", EmulatorProviderClassifier.BlueStacks,
+                    ["emulator-5564"], "ONLINE", "1.2.4", "Pie64_1", null)
+            ]);
+
+            Check.Equal(2, service.Devices.Count, "two BlueStacks clones with distinct instances both stay in the list");
+            Check.True(service.Devices.All(record => record.IsPresent), "both clones are marked present");
+            Check.Sequence(["Pie64", "Pie64_1"],
+                service.Devices.Select(record => record.BlueStacksInstanceName!).ToArray(),
+                "each clone retains its own BlueStacks instance name");
+
+            service.Save();
+            var reloaded = new DeviceResearchService(new DeviceResearchStore(path, emulators));
+            reloaded.Load();
+            Check.Equal(2, reloaded.Devices.Count, "reload does not merge BlueStacks clones with different instances");
+            Check.Sequence(["Pie64", "Pie64_1"],
+                reloaded.Devices.Select(record => record.BlueStacksInstanceName!).ToArray(),
+                "saved clone instance names remain separate");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
 }

@@ -26,12 +26,21 @@ public sealed record GameRuntimeSnapshot(
 public sealed class GameRuntimeMonitor(string adbPath)
 {
     private readonly AdbCommandRunner adb = new(adbPath);
+    private readonly SemaphoreSlim gate = new(2, 2);
+
+    public Task<GameRuntimeSnapshot> CheckAsync(
+        string serial,
+        bool gameInstalled,
+        CancellationToken cancellationToken = default) =>
+        CheckAsync(serial, gameInstalled, includeAnrCheck: true, cancellationToken);
 
     public async Task<GameRuntimeSnapshot> CheckAsync(
         string serial,
         bool gameInstalled,
+        bool includeAnrCheck,
         CancellationToken cancellationToken = default)
     {
+        await gate.WaitAsync(cancellationToken);
         try
         {
             if (!gameInstalled)
@@ -60,16 +69,20 @@ public sealed class GameRuntimeMonitor(string adbPath)
                 .FirstOrDefault(line => line.Contains("mResumedActivity:", StringComparison.Ordinal));
             var isForeground = resumedLine?.Contains(AdbDeviceService.GamePackage, StringComparison.OrdinalIgnoreCase) == true;
 
-            var anr = await adb.RunAsync(
-                ["-s", serial, "shell", "dumpsys", "activity", "lastanr"],
-                TimeSpan.FromSeconds(5), cancellationToken);
-            var anrPid = anr.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim())
-                .Where(line => line.StartsWith("PID:", StringComparison.OrdinalIgnoreCase))
-                .Select(line => line.Split(':', 2).Last().Trim())
-                .FirstOrDefault();
-            var matchingAnr = anr.Output.Contains(AdbDeviceService.GamePackage, StringComparison.OrdinalIgnoreCase) &&
+            var matchingAnr = false;
+            if (includeAnrCheck)
+            {
+                var anr = await adb.RunAsync(
+                    ["-s", serial, "shell", "dumpsys", "activity", "lastanr"],
+                    TimeSpan.FromSeconds(5), cancellationToken);
+                var anrPid = anr.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                    .Select(line => line.Trim())
+                    .Where(line => line.StartsWith("PID:", StringComparison.OrdinalIgnoreCase))
+                    .Select(line => line.Split(':', 2).Last().Trim())
+                    .FirstOrDefault();
+                matchingAnr = anr.Output.Contains(AdbDeviceService.GamePackage, StringComparison.OrdinalIgnoreCase) &&
                               anrPid == processId;
+            }
             if (matchingAnr)
                 return Snapshot(GameRuntimeState.AnrRecorded, serial, processId, isForeground,
                     $"Game bị treo (ANR) trên {serial}.");
@@ -94,6 +107,10 @@ public sealed class GameRuntimeMonitor(string adbPath)
         catch (Win32Exception ex)
         {
             return Snapshot(GameRuntimeState.Unknown, null, null, false, "Không chạy được ADB: " + ex.Message);
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 

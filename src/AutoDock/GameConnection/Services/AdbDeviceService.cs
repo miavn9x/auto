@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+
 namespace AutoDock.GameConnection.Services;
 
 public sealed record AdbDevice(
@@ -8,7 +11,10 @@ public sealed record AdbDeviceConnection(string Serial, string State);
 public sealed class AdbDeviceService(string adbPath)
 {
     public const string GamePackage = "com.thegioinuoc.vn";
+    private static readonly TimeSpan ProbeCacheLifetime = TimeSpan.FromMinutes(30);
     private readonly AdbCommandRunner adb = new(adbPath);
+    private readonly ConcurrentDictionary<string, CachedProbe> probeCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim probeGate = new(2, 2);
 
     public async Task<IReadOnlyList<AdbDeviceConnection>> FindKnownConnectionsAsync(
         IReadOnlyCollection<string> knownSerials,
@@ -22,55 +28,139 @@ public sealed class AdbDeviceService(string adbPath)
     public async Task<IReadOnlyList<AdbDevice>> DiscoverAsync(CancellationToken cancellationToken = default)
     {
         var devices = ParseConnections(await RunAsync(["devices"], cancellationToken));
+        var groups = devices
+            .GroupBy(device => NormalizeEndpoint(device.Serial), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
-        var results = await Task.WhenAll(devices.Select(async device =>
+        var results = await Task.WhenAll(groups.Select(async group =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (device.State != "device")
-                return new AdbDevice(device.Serial, "AdbSerial", device.Serial, device.Serial, device.State, null, false);
+            var entries = group.ToArray();
+            var primary = entries
+                .Where(device => device.State == "device")
+                .OrderBy(device => device.Serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(device => device.Serial, StringComparer.Ordinal)
+                .FirstOrDefault()
+                ?? entries.OrderBy(device => device.Serial, StringComparer.Ordinal).First();
+            var aliases = string.Join(" · ", entries
+                .Select(device => device.Serial)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(serial => serial, StringComparer.Ordinal));
 
-            string[] details;
-            try
+            if (primary.State != "device")
+                return new AdbDevice(primary.Serial, "AdbSerial", primary.Serial, aliases, primary.State, null, false);
+
+            var endpoint = NormalizeEndpoint(primary.Serial);
+            if (!TryGetCachedProbe(endpoint, out var probe))
             {
-                details = await Task.WhenAll(
-                    RunAsync(["-s", device.Serial, "shell", "settings", "get", "secure", "android_id"], cancellationToken),
-                    RunAsync(["-s", device.Serial, "shell", "getprop", "ro.boot.serialno"], cancellationToken),
-                    RunAsync(["-s", device.Serial, "shell", "dumpsys", "package", GamePackage], cancellationToken));
+                await probeGate.WaitAsync(cancellationToken);
+                try
+                {
+                    if (!TryGetCachedProbe(endpoint, out probe))
+                    {
+                        var hasStaleProbe = probeCache.TryGetValue(endpoint, out var staleProbe) && staleProbe is not null;
+                        string[] identityDetails;
+                        try
+                        {
+                            identityDetails = await Task.WhenAll(
+                                RunAsync(["-s", primary.Serial, "shell", "settings", "get", "secure", "android_id"], cancellationToken),
+                                RunAsync(["-s", primary.Serial, "shell", "getprop", "ro.boot.serialno"], cancellationToken));
+                        }
+                        catch (TimeoutException)
+                        {
+                            if (hasStaleProbe)
+                                return StaleDevice(primary, aliases, staleProbe!);
+                            return new AdbDevice(primary.Serial, "AdbSerial", primary.Serial, aliases, "unresponsive", null, false);
+                        }
+                        catch (IOException)
+                        {
+                            // A device can disappear after `adb devices` reports it. Keep the scan useful
+                            // for other instances and let DeviceResearch match this serial to its saved ID.
+                            if (hasStaleProbe)
+                                return StaleDevice(primary, aliases, staleProbe!);
+                            return new AdbDevice(primary.Serial, "AdbSerial", primary.Serial, aliases, "offline", null, false);
+                        }
+
+                        var androidId = identityDetails[0].Trim();
+                        var bootSerial = identityDetails[1].Trim();
+                        var identityKind = !string.IsNullOrWhiteSpace(androidId) && androidId != "null" ? "AndroidId"
+                            : !string.IsNullOrWhiteSpace(bootSerial) ? "BootSerial" : "AdbSerial";
+                        var key = identityKind switch
+                        {
+                            "AndroidId" => androidId,
+                            "BootSerial" => bootSerial,
+                            _ => primary.Serial
+                        };
+                        string? package = null;
+                        try
+                        {
+                            package = await RunAsync(
+                                ["-s", primary.Serial, "shell", "dumpsys", "package", GamePackage],
+                                cancellationToken);
+                        }
+                        catch (Exception ex) when (ex is TimeoutException or IOException)
+                        {
+                            // Package metadata is optional. A slow dumpsys must never drop a
+                            // reachable BlueStacks instance from discovery.
+                        }
+                        var version = package?.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                            .Select(line => line.Trim())
+                            .FirstOrDefault(line => line.StartsWith("versionName=", StringComparison.Ordinal))?
+                            .Split('=', 2).Last();
+                        probe = new CachedProbe(identityKind, key, version, version is not null,
+                            DateTimeOffset.UtcNow + CacheLifetime(endpoint));
+                        probeCache[endpoint] = probe;
+                    }
+                }
+                finally
+                {
+                    probeGate.Release();
+                }
             }
-            catch (TimeoutException)
-            {
-                return new AdbDevice(device.Serial, "AdbSerial", device.Serial, device.Serial, "unresponsive", null, false);
-            }
-            catch (IOException)
-            {
-                // A device can disappear after `adb devices` reports it. Keep the scan useful
-                // for other instances and let DeviceResearch match this serial to its saved ID.
-                return new AdbDevice(device.Serial, "AdbSerial", device.Serial, device.Serial, "offline", null, false);
-            }
-            var androidId = details[0].Trim();
-            var bootSerial = details[1].Trim();
-            var identityKind = !string.IsNullOrWhiteSpace(androidId) && androidId != "null" ? "AndroidId"
-                : !string.IsNullOrWhiteSpace(bootSerial) ? "BootSerial" : "AdbSerial";
-            var key = identityKind switch
-            {
-                "AndroidId" => androidId,
-                "BootSerial" => bootSerial,
-                _ => device.Serial
-            };
-            var package = details[2];
-            var version = package.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim())
-                .FirstOrDefault(line => line.StartsWith("versionName=", StringComparison.Ordinal))?
-                .Split('=', 2).Last();
-            return new AdbDevice(key, identityKind, device.Serial, device.Serial, device.State, version, version is not null);
+
+            return new AdbDevice(probe.Key, probe.IdentityKind, primary.Serial, aliases, primary.State,
+                probe.GameVersion, probe.GameInstalled);
         }));
 
-        return results.GroupBy(device => device.Key, StringComparer.Ordinal)
-            .Select(group =>
-            {
-                var online = group.FirstOrDefault(device => device.State == "device") ?? group.First();
-                return online with { Aliases = string.Join(" · ", group.Select(device => device.Serial).Order(StringComparer.Ordinal)) };
-            })
+        return DisambiguateSharedIdentities(results);
+    }
+
+    internal static string NormalizeEndpoint(string serial)
+    {
+        var value = serial.Trim();
+        const string emulatorPrefix = "emulator-";
+        if (value.StartsWith(emulatorPrefix, StringComparison.OrdinalIgnoreCase) &&
+            int.TryParse(value.AsSpan(emulatorPrefix.Length), NumberStyles.None,
+                CultureInfo.InvariantCulture, out var consolePort))
+            return "tcp:" + (consolePort + 1).ToString(CultureInfo.InvariantCulture);
+
+        var colon = value.LastIndexOf(':');
+        if (colon > 0 &&
+            int.TryParse(value.AsSpan(colon + 1), NumberStyles.None,
+                CultureInfo.InvariantCulture, out var port))
+        {
+            var host = value[..colon];
+            if (host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
+                host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+                return "tcp:" + port.ToString(CultureInfo.InvariantCulture);
+        }
+        return value.ToLowerInvariant();
+    }
+
+    internal static AdbDevice[] DisambiguateSharedIdentities(IReadOnlyList<AdbDevice> devices)
+    {
+        var counts = new Dictionary<(string Key, string IdentityKind), int>();
+        foreach (var device in devices)
+        {
+            var identity = (device.Key, device.IdentityKind);
+            counts[identity] = counts.GetValueOrDefault(identity) + 1;
+        }
+
+        var shared = counts.Where(pair => pair.Value > 1).Select(pair => pair.Key).ToHashSet();
+        return devices.Select(device =>
+                shared.Contains((device.Key, device.IdentityKind))
+                    ? device with { Key = $"{device.Key}@{NormalizeEndpoint(device.Serial)}" }
+                    : device)
             .OrderBy(device => device.Serial, StringComparer.Ordinal)
             .ToArray();
     }
@@ -106,10 +196,34 @@ public sealed class AdbDeviceService(string adbPath)
         return connections.ToArray();
     }
 
+    private static AdbDevice StaleDevice(AdbDeviceConnection primary, string aliases, CachedProbe staleProbe) =>
+        new(staleProbe.Key, staleProbe.IdentityKind, primary.Serial, aliases, primary.State,
+            staleProbe.GameVersion, staleProbe.GameInstalled);
+
+    private bool TryGetCachedProbe(string endpoint, out CachedProbe probe)
+    {
+        if (probeCache.TryGetValue(endpoint, out probe!) && probe.ExpiresUtc > DateTimeOffset.UtcNow)
+            return true;
+        probe = null!;
+        return false;
+    }
+
+    private static TimeSpan CacheLifetime(string endpoint)
+    {
+        var hash = 17;
+        foreach (var character in endpoint)
+            hash = unchecked(hash * 31 + character);
+        var jitterSeconds = (hash & 0x7fffffff) % 300;
+        return ProbeCacheLifetime + TimeSpan.FromSeconds(jitterSeconds);
+    }
+
     private async Task<string> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var result = await adb.RunAsync(arguments, TimeSpan.FromSeconds(12), cancellationToken);
         if (result.ExitCode != 0) throw new IOException($"ADB lỗi: {result.Error.Trim()}");
         return result.Output;
     }
+
+    private sealed record CachedProbe(
+        string IdentityKind, string Key, string? GameVersion, bool GameInstalled, DateTimeOffset ExpiresUtc);
 }

@@ -137,7 +137,7 @@ internal sealed partial class MainForm
     private void ReportAutoUnsupported(DeviceRow row)
     {
         if (!unsupportedAutoLoggedKeys.Add(row.Key)) return;
-        var dailyQuestEnabled = row.Activities.Any(activity =>
+        var dailyQuestEnabled = IsLoginQuestSelected(row) && row.Activities.Any(activity =>
             activity.Title == "Làm nhiệm vụ ngày" && activity.Enabled);
         AddLog(dailyQuestEnabled
             ? "Nhiệm vụ Đăng nhập: đang kiểm tra..."
@@ -158,6 +158,12 @@ internal sealed partial class MainForm
 
             if (item.Title == "Làm nhiệm vụ ngày")
             {
+                if (!IsLoginQuestSelected(row))
+                {
+                    dailyTaskPanelDispatchedKeys.Remove(row.Key);
+                    unsupportedActivityLoggedKeys.Remove(row.Key + "|daily-waiting-for-serial");
+                    continue;
+                }
                 if (dailyTaskPanelDispatchedKeys.Contains(row.Key)) continue;
                 if (row.CurrentSerialAmbiguous || row.CurrentSerial is not { Length: > 0 } serial)
                 {
@@ -187,6 +193,7 @@ internal sealed partial class MainForm
         if (serial is null)
         {
             await CheckGameRuntimeAsync(row);
+            runtimeCheckCompletedUtc[row.Key] = DateTimeOffset.UtcNow;
             return;
         }
         if (!runtimeCheckQueuedKeys.Add(row.Key)) return;
@@ -198,8 +205,16 @@ internal sealed partial class MainForm
         finally
         {
             runtimeCheckQueuedKeys.Remove(row.Key);
+            runtimeCheckCompletedUtc[row.Key] = DateTimeOffset.UtcNow;
         }
     }
+
+    private bool IsRuntimeCheckDue(string key) =>
+        !runtimeCheckCompletedUtc.TryGetValue(key, out var completedUtc) ||
+        DateTimeOffset.UtcNow - completedUtc >= RuntimeCheckInterval;
+
+    private string BuildDeviceListSignature() => string.Join("\n", rows.Select(row =>
+        $"{row.Key}|{row.Name}|{row.State}|{row.Serials}|{row.Game}|{row.RuntimeStatus}"));
 
     private async Task CheckGameRuntimeAsync(DeviceRow row, string? queuedSerial = null)
     {
@@ -209,15 +224,20 @@ internal sealed partial class MainForm
              !string.Equals(row.CurrentSerial, queuedSerial, StringComparison.OrdinalIgnoreCase)))
             return;
 
+        var recovery = row.Selected ? GetGameRecoveryState(row.Key) : null;
+        var includeAnrCheck = recovery is null || recovery.LastAnrCheckUtc is null ||
+            DateTimeOffset.UtcNow - recovery.LastAnrCheckUtc >= AnrCheckInterval;
         var snapshot = row.CurrentSerialAmbiguous
             ? new GameRuntimeSnapshot(GameRuntimeState.AmbiguousSerial, null, null, false,
                 "Nhiều giả lập trùng hồ sơ; bỏ qua để tránh nhầm máy.")
             : row.CurrentSerial is null
                 ? new GameRuntimeSnapshot(GameRuntimeState.Disconnected, null, null, false,
                     "Chưa có kết nối ADB cho giả lập này.")
-                : await gameRuntimeMonitor.CheckAsync(row.CurrentSerial, row.GameInstalled);
+                : await gameRuntimeMonitor.CheckAsync(row.CurrentSerial, row.GameInstalled, includeAnrCheck);
         if (shuttingDown) return;
-        var recovery = row.Selected ? GetGameRecoveryState(row.Key) : null;
+        if (recovery is not null && includeAnrCheck && row.CurrentSerial is not null && !row.CurrentSerialAmbiguous &&
+            snapshot.State is not (GameRuntimeState.Disconnected or GameRuntimeState.AdbUnresponsive or GameRuntimeState.Unknown))
+            recovery.LastAnrCheckUtc = DateTimeOffset.UtcNow;
         if (row.Selected) ReportAutoUnsupported(row);
 
         if (recovery is { LastLaunchAccepted: true } &&
@@ -248,7 +268,6 @@ internal sealed partial class MainForm
         if (shuttingDown) return;
         if (row.Selected && snapshot.State == GameRuntimeState.Running && snapshot.IsForeground && row.Profile.CloseEventBanner)
             await HandleEventBannerAsync(row, snapshot);
-        if (shuttingDown) return;
         if (shuttingDown) return;
         if (recovery is null) return;
 
@@ -532,8 +551,9 @@ internal sealed partial class MainForm
     private void SetRuntimeStatus(DeviceRow row, GameRuntimeSnapshot snapshot)
     {
         var previous = row.RuntimeStatus;
+        var changed = previous is null || previous != snapshot;
         row.RuntimeStatus = snapshot;
-        deviceListPanel.Invalidate();
+        if (changed) deviceListPanel.Invalidate();
 
         if (previous is null || previous.State != snapshot.State || previous.IsForeground != snapshot.IsForeground)
             AddLog(snapshot.Message, row);
@@ -571,16 +591,36 @@ internal sealed partial class MainForm
             // Use the single primary ADB for discovery. Vendor ADB binaries share
             // host port 5037; alternating LDPlayer adb (v41) and BlueStacks HD-Adb
             // (v36) makes each client kill/restart the server and devices vanish.
-            var devices = await new AdbDeviceService(AdbPath).DiscoverAsync();
+            var devices = await adbDevices.DiscoverAsync();
             if (shuttingDown) return;
 
-            IReadOnlyDictionary<string, string[]> ldPlayerRunningMappings;
-            try
+            var onlineSerials = devices
+                .Where(device => device.State == "device")
+                .SelectMany(device => device.Aliases
+                    .Split(" · ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Prepend(device.Serial))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (await blueStacksInstances.EnsureRunningInstancesConnectedAsync(onlineSerials))
             {
-                ldPlayerRunningMappings = await ldPlayerInstances.ReadRunningInstanceMappingsAsync();
+                devices = await adbDevices.DiscoverAsync();
+                if (shuttingDown) return;
             }
-            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or
-                                       InvalidOperationException or Win32Exception or ArgumentException)
+
+            IReadOnlyDictionary<string, string[]> ldPlayerRunningMappings;
+            if (ldPlayerInstances.IsAvailable)
+            {
+                try
+                {
+                    ldPlayerRunningMappings = await ldPlayerInstances.ReadRunningInstanceMappingsAsync();
+                }
+                catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or
+                                           InvalidOperationException or Win32Exception or ArgumentException)
+                {
+                    ldPlayerRunningMappings = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+                }
+            }
+            else
             {
                 ldPlayerRunningMappings = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
             }
@@ -624,6 +664,7 @@ internal sealed partial class MainForm
                     foundDevice.LdPlayerInstanceName);
             }).ToArray();
             deviceResearchService.ApplySuccessfulDiscovery(observations);
+            var listSignatureBefore = BuildDeviceListSignature();
             SyncDeviceRows();
 
             var checks = rows.Select(async row =>
@@ -642,7 +683,8 @@ internal sealed partial class MainForm
                     // calls. Keep discovery light while the master auto switch is OFF.
                     if (row.Selected)
                     {
-                        await QueueRuntimeCheckAsync(row);
+                        if (IsRuntimeCheckDue(row.Key))
+                            await QueueRuntimeCheckAsync(row);
                         await DispatchEnabledActivitiesAsync(row);
                     }
                 }
@@ -681,8 +723,11 @@ internal sealed partial class MainForm
                 RenderActiveLogs();
             }
 
-            deviceListPanel.Invalidate();
-            UpdateCount();
+            if (BuildDeviceListSignature() != listSignatureBefore)
+            {
+                deviceListPanel.Invalidate();
+                UpdateCount();
+            }
 
             titleBar?.SetAdbBadge($"ADB · {DateTime.Now:HH:mm:ss}", DarkPalette.OnlineBlue);
 
@@ -728,5 +773,6 @@ internal sealed partial class MainForm
         public DateTimeOffset ForegroundRetryAfterUtc { get; set; }
         public bool ForegroundRequestAccepted { get; set; }
         public bool ForegroundExhausted { get; set; }
+        public DateTimeOffset? LastAnrCheckUtc { get; set; }
     }
 }

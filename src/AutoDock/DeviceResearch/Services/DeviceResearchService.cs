@@ -27,11 +27,13 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
             if (IsObservationExcluded(observation)) continue;
 
             var exactMatches = document.Devices.Where(candidate =>
-                (candidate.IdentityKind == "LegacyKey" && candidate.Key == observation.Key) ||
-                (SameProvider(candidate.EmulatorProvider, observation.EmulatorProvider) &&
-                 candidate.IdentityKind == observation.IdentityKind &&
-                 candidate.IdentityValue == observation.IdentityValue)).ToArray();
+                !ConflictsByInstance(candidate, observation) &&
+                ((candidate.IdentityKind == "LegacyKey" && candidate.Key == observation.Key) ||
+                 (SameProvider(candidate.EmulatorProvider, observation.EmulatorProvider) &&
+                  candidate.IdentityKind == observation.IdentityKind &&
+                  candidate.IdentityValue == observation.IdentityValue))).ToArray();
             var serialMatches = document.Devices.Where(candidate =>
+                !ConflictsByInstance(candidate, observation) &&
                 SameProvider(candidate.EmulatorProvider, observation.EmulatorProvider) &&
                 SerialsOverlap(candidate.Serials, observation.Serials)).ToArray();
             var instanceMatches = document.Devices.Where(candidate =>
@@ -41,6 +43,7 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
             // shared server. Let the first stable, provider-classified identity
             // upgrade that legacy row instead of creating an offline duplicate.
             var legacySerialMatches = document.Devices.Where(candidate =>
+                !ConflictsByInstance(candidate, observation) &&
                 candidate.IdentityKind == "AdbSerial" &&
                 SerialsOverlap(candidate.Serials, observation.Serials)).ToArray();
 
@@ -143,9 +146,22 @@ public sealed class DeviceResearchService(DeviceResearchStore store)
         document.Devices = consolidated;
     }
 
+    private static bool ConflictsByInstance(DeviceResearchRecord candidate, DeviceResearchObservation observation) =>
+        HasDifferentExplicitName(candidate.BlueStacksInstanceName, observation.BlueStacksInstanceName) ||
+        HasDifferentExplicitName(candidate.LdPlayerInstanceName, observation.LdPlayerInstanceName);
+
+    private static bool ConflictsByInstance(DeviceResearchRecord left, DeviceResearchRecord right) =>
+        HasDifferentExplicitName(left.BlueStacksInstanceName, right.BlueStacksInstanceName) ||
+        HasDifferentExplicitName(left.LdPlayerInstanceName, right.LdPlayerInstanceName);
+
+    private static bool HasDifferentExplicitName(string? left, string? right) =>
+        !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
+        !string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+
     private static bool AreLikelySameRecord(DeviceResearchRecord left, DeviceResearchRecord right)
     {
         if (!SameProvider(left.EmulatorProvider, right.EmulatorProvider)) return false;
+        if (ConflictsByInstance(left, right)) return false;
         if (!string.IsNullOrWhiteSpace(left.IdentityValue) &&
             !string.IsNullOrWhiteSpace(right.IdentityValue) &&
             left.IdentityKind == right.IdentityKind &&

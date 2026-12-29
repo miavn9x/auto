@@ -15,9 +15,12 @@ internal sealed partial class MainForm
     private void RemoveDeviceRow(DeviceRow row)
     {
         CancelAccountConflictRestart(row);
+        CancelLoginClaim(row);
         deviceResearchService.Remove(row.Key);
         startRequestedKeys.Remove(row.Key);
         unsupportedAutoLoggedKeys.Remove(row.Key);
+        unsupportedActivityLoggedKeys.RemoveWhere(key => key.StartsWith(row.Key + "|", StringComparison.Ordinal));
+        dailyTaskPanelDispatchedKeys.Remove(row.Key);
         gameRecoveryStates.Remove(row.Key);
         rows.Remove(row);
         MarkListDirty();
@@ -99,6 +102,8 @@ internal sealed partial class MainForm
             dailyTaskPanelDispatchedKeys.Remove(row.Key);
             gameRecoveryStates.Remove(row.Key);
             CancelAccountConflictRestart(row);
+            CancelLoginClaim(row);
+            ClearLoginLogs(row);
             row.RuntimeStatus = null;
             AddLog($"Đã tắt công tắc tự động của {row.Name}; giữ nguyên cấu hình chức năng.", row);
             return;

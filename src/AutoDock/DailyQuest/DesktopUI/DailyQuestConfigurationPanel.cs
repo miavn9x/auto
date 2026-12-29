@@ -13,7 +13,8 @@ public static class DailyQuestConfigurationPanel
         Action save,
         ToolTip toolTip,
         Color background,
-        Color foreground)
+        Color foreground,
+        Action<string, bool>? questSelectionChanged = null)
     {
         var enabledQuestIds = profile.EnabledDailyQuestIds.ToHashSet(StringComparer.Ordinal);
         var list = new FlowLayoutPanel
@@ -94,6 +95,7 @@ public static class DailyQuestConfigurationPanel
                     .Select(option => option.Id)
                     .ToArray();
                 save();
+                questSelectionChanged?.Invoke(quest.Id, questCheck.Checked);
             };
             list.Controls.Add(questCheck);
 

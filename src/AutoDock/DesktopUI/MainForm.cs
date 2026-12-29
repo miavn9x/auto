@@ -12,6 +12,8 @@ namespace AutoDock.DesktopUI;
 internal sealed partial class MainForm : Form
 {
     private static readonly string AdbPath = AdbExecutableLocator.Resolve();
+    private static readonly TimeSpan RuntimeCheckInterval = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan AnrCheckInterval = TimeSpan.FromMinutes(5);
 
     private readonly List<DeviceRow> rows = [];
     private readonly HashSet<string> startRequestedKeys = new(StringComparer.Ordinal);
@@ -19,7 +21,9 @@ internal sealed partial class MainForm : Form
     private readonly HashSet<string> unsupportedActivityLoggedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> dailyTaskPanelDispatchedKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> runtimeCheckQueuedKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CancellationTokenSource> loginClaimCancellations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GameRecoveryState> gameRecoveryStates = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> runtimeCheckCompletedUtc = new(StringComparer.Ordinal);
     private readonly List<string> globalLogs = [];
     private readonly System.Windows.Forms.Timer refreshTimer = new() { Interval = 15000 };
     internal readonly DeviceListView deviceListPanel = new();
@@ -30,6 +34,7 @@ internal sealed partial class MainForm : Form
     private readonly Label activeDeviceBadge = new();
     private readonly ToolTip toolTip = new();
     private readonly BlueStacksInstanceService blueStacksInstances = new(AdbPath);
+    private readonly AdbDeviceService adbDevices = new(AdbPath);
     private readonly LdPlayerInstanceService ldPlayerInstances = new(AdbPath);
     private readonly GameRuntimeMonitor gameRuntimeMonitor = new(AdbPath);
     private readonly GameLaunchService gameLauncher = new(AdbPath);
@@ -112,7 +117,7 @@ internal sealed partial class MainForm : Form
         LoadSavedEmulators();
         AddLog("AutoDock 1.0.0.0");
         AddLog("Đã mở AutoDock. Công tắc tự động mặc định tắt; cấu hình chức năng được giữ nguyên.");
-        AddLog("Danh sách giả lập tự cập nhật mỗi 5 giây; chọn giả lập để theo dõi.");
+        AddLog("Danh sách giả lập tự cập nhật mỗi 15 giây; chọn giả lập để theo dõi.");
         AddLog("Theo dõi game và tự khởi động lại khi công tắc tự động bật.");
         AddLog("Hỗ trợ thử nhận Nhiệm vụ Đăng nhập khi bật Làm nhiệm vụ ngày.");
         AddLog("Thu nhỏ sẽ chạy nền trong khay; bấm X để thoát hẳn.");

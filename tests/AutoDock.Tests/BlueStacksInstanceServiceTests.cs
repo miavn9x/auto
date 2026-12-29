@@ -312,6 +312,77 @@ internal static class BlueStacksInstanceServiceTests
         Check.Null(service.ResolveInstanceName(["emulator-5558"]), "serial without unique port mapping resolves null");
     }
 
+    [TestCase("B18")]
+    public static void B18_ParseConfigReadsPortsAndRunningStatus()
+    {
+        var instances = BlueStacksInstanceService.ParseConfig(
+        [
+            "bst.instance.Pie64.adb_port=\"5555\"",
+            "bst.instance.Pie64.status.adb_port=\"5555\"",
+            "bst.instance.Pie64.status.session_id=\"33\"",
+            "bst.instance.Pie64_1.adb_port=\"5565\"",
+            "bst.instance.Pie64_1.status.adb_port=\"5565\"",
+            "bst.instance.Pie64_1.status.session_id=\"45\"",
+            "bst.instance.Stopped.adb_port=\"5595\"",
+            "bst.instance.Stopped.status.session_id=\"0\""
+        ]);
+
+        Check.Equal(3, instances.Length, "all configured instances with a valid ADB port are parsed");
+        var pie64 = instances.Single(instance => instance.Name == "Pie64");
+        Check.Equal(5555, pie64.AdbPort, "primary instance port is parsed");
+        Check.True(pie64.IsRunning, "active status port/session marks instance running");
+        var pie64_1 = instances.Single(instance => instance.Name == "Pie64_1");
+        Check.Equal(5565, pie64_1.AdbPort, "cloned instance port is parsed");
+        Check.True(pie64_1.IsRunning, "second active instance is running");
+        var stopped = instances.Single(instance => instance.Name == "Stopped");
+        Check.Equal(5595, stopped.AdbPort, "stopped instance port is parsed");
+        Check.True(!stopped.IsRunning, "zero session id marks instance not running");
+    }
+
+    [TestCase("B19")]
+    public static void B19_SelectMissingRunningInstancesSkipsMappedAndStopped()
+    {
+        var instances = BlueStacksInstanceService.ParseConfig(
+        [
+            "bst.instance.Pie64.adb_port=\"5555\"",
+            "bst.instance.Pie64.status.adb_port=\"5555\"",
+            "bst.instance.Pie64.status.session_id=\"33\"",
+            "bst.instance.Pie64_1.adb_port=\"5565\"",
+            "bst.instance.Pie64_1.status.adb_port=\"5565\"",
+            "bst.instance.Pie64_1.status.session_id=\"45\"",
+            "bst.instance.Pie64_2.adb_port=\"5575\"",
+            "bst.instance.Pie64_2.status.adb_port=\"5575\"",
+            "bst.instance.Pie64_2.status.session_id=\"9\"",
+            "bst.instance.Stopped.adb_port=\"5595\"",
+            "bst.instance.Stopped.status.session_id=\"0\""
+        ]);
+
+        var missing = BlueStacksInstanceService.SelectMissingRunningInstances(
+            instances, ["emulator-5554", "127.0.0.1:5555"]);
+
+        Check.Sequence(["Pie64_1", "Pie64_2"],
+            missing.Select(instance => instance.Name).ToArray(),
+            "already mapped running instance and stopped instance are skipped");
+    }
+
+    [TestCase("B20")]
+    public static void B20_ConfigCacheReloadsWhenConfigChanges()
+    {
+        using var directory = new TestDirectory(
+            "bst.instance.Pie64.adb_port=\"5555\"\n");
+        var service = CreateService(
+            directory,
+            _ => Task.FromResult(States()),
+            findProcessIds: _ => []);
+
+        Check.Equal("Pie64", service.ResolveInstanceName(["emulator-5554"]), "initial config maps primary instance");
+        File.WriteAllText(
+            directory.ConfigPath,
+            "bst.instance.Pie64.adb_port=\"5555\"\n" +
+            "bst.instance.Pie64_1.adb_port=\"5565\"\n");
+        Check.Equal("Pie64_1", service.ResolveInstanceName(["emulator-5564"]), "updated config is reloaded despite cache");
+    }
+
     private static BlueStacksInstanceService CreateService(
         TestDirectory directory,
         Func<CancellationToken, Task<AdbProbeResult>> readAdbStates,

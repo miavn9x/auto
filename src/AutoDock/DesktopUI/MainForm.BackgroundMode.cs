@@ -44,6 +44,10 @@ internal sealed partial class MainForm
     {
         shuttingDown = true;
         refreshTimer.Stop();
-        foreach (var row in rows) CancelAccountConflictRestart(row);
+        foreach (var row in rows)
+        {
+            CancelAccountConflictRestart(row);
+            CancelLoginClaim(row);
+        }
     }
 }

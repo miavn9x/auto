@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -30,6 +31,7 @@ public sealed class CocosTaskPanelOpener(string adbPath)
     private static readonly TimeSpan LogcatWaitTimeout = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan LogcatPollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan LogcatCommandTimeout = TimeSpan.FromSeconds(8);
+    private static readonly SemaphoreSlim HelperCompileGate = new(1, 1);
     private readonly AdbCommandRunner adb = new(adbPath);
 
     public async Task<string> ClaimLoginTask1001Async(
@@ -49,26 +51,11 @@ public sealed class CocosTaskPanelOpener(string adbPath)
 
         var javacPath = FindJavaTool("javac.exe");
         var javaPath = FindJavaTool("java.exe");
-        var temporaryDirectory = Path.Combine(
-            Path.GetTempPath(),
-            "autodock-cocos-js-native-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(temporaryDirectory);
+        var classDirectory = await EnsureCompiledHelperAsync(javacPath, cancellationToken);
         int? forwardPort = null;
 
         try
         {
-            var helperPath = Path.Combine(temporaryDirectory, "CocosGameThreadInvoke.java");
-            await ExtractHelperAsync(helperPath, cancellationToken);
-
-            var compiled = await RunProcessAsync(
-                javacPath,
-                ["--add-modules", "jdk.jdi", "-d", temporaryDirectory, helperPath],
-                CompileTimeout,
-                cancellationToken);
-            if (compiled.ExitCode != 0)
-                throw new InvalidOperationException(
-                    "Không khởi tạo được kết nối điều khiển game.");
-
             var forwardResult = await adb.RunAsync(
                 ["-s", serial, "forward", "tcp:0", $"jdwp:{gamePid}"],
                 AdbTimeout,
@@ -90,7 +77,7 @@ public sealed class CocosTaskPanelOpener(string adbPath)
                 javaPath,
                 [
                     "--add-modules", "jdk.jdi",
-                    "-cp", temporaryDirectory,
+                    "-cp", classDirectory,
                     "CocosGameThreadInvoke",
                     port.ToString(CultureInfo.InvariantCulture),
                     javascript
@@ -139,16 +126,86 @@ public sealed class CocosTaskPanelOpener(string adbPath)
                 }
             }
 
+        }
+    }
+
+    private static async Task<string> EnsureCompiledHelperAsync(
+        string javacPath,
+        CancellationToken cancellationToken)
+    {
+        var assembly = typeof(CocosTaskPanelOpener).Assembly;
+        var resourceName = assembly.GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith("CocosGameThreadInvoke.java", StringComparison.Ordinal));
+        if (resourceName is null)
+            throw new InvalidOperationException("Thiếu thành phần kết nối game trong AutoDock.");
+
+        await using var resource = assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException("Không đọc được thành phần kết nối game.");
+        using var helperBytes = new MemoryStream();
+        await resource.CopyToAsync(helperBytes, cancellationToken);
+
+        var cacheKeyBytes = helperBytes.ToArray()
+            .Concat(Encoding.UTF8.GetBytes(javacPath))
+            .ToArray();
+        var cacheKey = Convert.ToHexString(SHA256.HashData(cacheKeyBytes));
+        var cacheDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AutoDock",
+            "cocos-js-helper",
+            cacheKey);
+        var compiledClassPath = Path.Combine(cacheDirectory, "CocosGameThreadInvoke.class");
+        if (File.Exists(compiledClassPath)) return cacheDirectory;
+
+        await HelperCompileGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (File.Exists(compiledClassPath)) return cacheDirectory;
+
+            var stagingDirectory = Path.Combine(
+                Path.GetTempPath(),
+                "autodock-cocos-js-compile-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(stagingDirectory);
             try
             {
-                if (Directory.Exists(temporaryDirectory))
-                    Directory.Delete(temporaryDirectory, recursive: true);
+                var helperPath = Path.Combine(stagingDirectory, "CocosGameThreadInvoke.java");
+                await File.WriteAllBytesAsync(helperPath, helperBytes.ToArray(), cancellationToken);
+                var compiled = await RunProcessAsync(
+                    javacPath,
+                    ["--add-modules", "jdk.jdi", "-d", stagingDirectory, helperPath],
+                    CompileTimeout,
+                    cancellationToken);
+                if (compiled.ExitCode != 0)
+                    throw new InvalidOperationException(
+                        "Không khởi tạo được kết nối điều khiển game.");
+
+                Directory.CreateDirectory(cacheDirectory);
+                foreach (var classFile in Directory.GetFiles(stagingDirectory, "*.class"))
+                {
+                    File.Copy(
+                        classFile,
+                        Path.Combine(cacheDirectory, Path.GetFileName(classFile)),
+                        overwrite: true);
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            finally
             {
-                // A locked temporary helper file must not mask the operation result.
+                try
+                {
+                    if (Directory.Exists(stagingDirectory))
+                        Directory.Delete(stagingDirectory, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A locked temporary compile directory must not mask the result.
+                }
             }
         }
+        finally
+        {
+            HelperCompileGate.Release();
+        }
+
+        return cacheDirectory;
     }
 
     internal static string BuildClaimJavascript(string resultMarker)

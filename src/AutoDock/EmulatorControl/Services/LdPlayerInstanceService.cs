@@ -28,6 +28,8 @@ public sealed class LdPlayerInstanceService
             .FirstOrDefault(File.Exists);
     }
 
+    public bool IsAvailable => consolePath is not null;
+
     public async Task<string?> ResolveInstanceNameAsync(
         IEnumerable<string> serials,
         CancellationToken cancellationToken = default)
